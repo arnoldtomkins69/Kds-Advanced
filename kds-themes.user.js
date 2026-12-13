@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.22
+// @version      1.23
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -386,6 +386,12 @@ const classicCss = `
   body blockquote { background:#ececec !important; border:1px solid #777 !important;
     padding:6px 8px !important; margin:6px 0 !important; }
   body blockquote cite { font-weight:bold !important; font-style:normal !important; }
+  body blockquote.blockquote-collapse:not(.click_readmore)
+    { background:linear-gradient(#ececec 70%, #f4f4f4) !important; }
+  body [data-kds-qhead] { display:block !important; margin:0 0 4px !important;
+    font:bold 11px Verdana, sans-serif !important; color:#000 !important;
+    -webkit-text-fill-color:#000 !important; }
+  body [data-kds-qhead] a { text-decoration:none !important; }
   body h2::before, body h3::before { content:"› "; }
   body h2 > a, body h3 > a { display:inline !important; }
   body .forum_description a:not(#x), body .forum-description a:not(#x)
@@ -417,10 +423,16 @@ function classicDress(all) {
                padding: '4px 6px' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
     row.querySelectorAll('[data-kds-btn]').forEach(b => {
-      set(b, { 'background-color': '#6a9a66', color: '#fff', '-webkit-text-fill-color': '#fff',
-        border: '1px solid #3c5a3c', 'text-transform': 'uppercase', 'font-weight': 'bold',
+      // the old picture buttons: raised dark green bevel, small white capitals
+      set(b, { 'background-color': '#4f7f4b',
+        'background-image': 'linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c)',
+        color: '#fff', '-webkit-text-fill-color': '#fff',
+        border: '1px solid', 'border-color': '#a9cf9f #23391f #23391f #a9cf9f',
+        outline: '1px solid #23391f', 'outline-offset': '0',
+        'text-transform': 'uppercase', 'font-weight': 'bold', 'font-family': 'Verdana, sans-serif',
         'text-decoration': 'none', 'letter-spacing': '1px', 'font-size': '10px',
-        padding: '3px 5px' });
+        'line-height': '14px', padding: '1px 6px', margin: '1px', 'min-height': '0',
+        height: 'auto' });
       b.querySelectorAll('*').forEach(el =>
         set(el, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-size': '10px',
                   'text-transform': 'uppercase', 'letter-spacing': '1px',
@@ -433,10 +445,27 @@ function classicDress(all) {
     const name = box.querySelector('a[href*="viewprofile"], [class*="username"]');
     if (name) set(name, { 'font-weight': 'bold' });
   });
+  // quotes as the old board wrote them: QUOTE (name @ time) above the box
+  document.querySelectorAll('blockquote cite').forEach(cite => {
+    if (cite.dataset.kdsDone) return;
+    cite.dataset.kdsDone = '1';
+    const name = [...cite.childNodes].filter(n => n.nodeType === 3)
+      .map(n => n.nodeValue).join(' ').replace(/\s*wrote:?\s*$/i, '').trim();
+    if (!name) return;
+    const when = cite.querySelector('.responsive-hide');
+    const head = document.createElement('div');
+    head.dataset.kdsQhead = '1';
+    head.textContent = 'QUOTE (' + name + (when && when.textContent.trim()
+      ? ' @ ' + when.textContent.trim() : '') + ') ';
+    const jump = cite.querySelector('a[href]');
+    if (jump) head.appendChild(jump.cloneNode(true));
+    cite.before(head);
+    set(cite, { display: 'none' });
+  });
   // quotes: grey box with dark green writing
   document.querySelectorAll('blockquote').forEach(q =>
     [q, ...q.querySelectorAll('*')].forEach(el => {
-      if (el.matches('img, a')) return;
+      if (el.matches('img, a, [data-kds-qhead]')) return;
       set(el, { color: '#1e4620', '-webkit-text-fill-color': '#1e4620' });
     }));
 }
@@ -499,6 +528,9 @@ const tidy = text => text.replace(/\s+/g, ' ').trim();
 // the biggest piece of text on the page that reads like a match title
 function findMatchTitle() {
   const size = e => parseFloat(getComputedStyle(e).fontSize);
+  // the forum's own title bar first (it's only about 17px on a phone)
+  const bar = document.querySelector('h2.topic-title');
+  if (bar && bar.offsetHeight && matchTitle.test(tidy(bar.textContent))) return bar;
   return [...document.querySelectorAll('h1, h2, h3, h4, a, div, span')]
     .filter(e => e.textContent.length < 300 && matchTitle.test(tidy(e.textContent)) &&
                  e.offsetHeight && size(e) >= 18)   // not the hidden copy inside post #1
@@ -579,6 +611,9 @@ function scoreboard() {
         align-items:start; padding-top:0; }
       .emote { display:flex; justify-content:center; padding:0 0 8px; }
       .emote:empty { display:none; }
+      .clips { padding:0 0 8px; font-size:13px; }
+      .clips:empty { display:none; }
+      .clips a { color:#ffd966; -webkit-text-fill-color:#ffd966; font-weight:bold; }
     </style>
     <div class="board">
       <div class="hoops"></div>
@@ -592,6 +627,7 @@ function scoreboard() {
         <div id="homeNames"></div><div></div><div id="awayNames"></div>
       </div>
       <div class="emote"></div>
+      <div class="clips"></div>
       <div class="hoops"></div>
     </div>`;
 
@@ -611,6 +647,17 @@ function scoreboard() {
 
   if ((isRangers(home) || isRangers(away)) && (status === 'FT' || status === 'AET'))
     addEmote(q('.emote'));
+
+  // once it's over: a Google search for the highlights (real team names, not swapped)
+  if (status === 'FT' || status === 'AET') {
+    const clip = document.createElement('a');
+    clip.textContent = '▶ Highlights';
+    clip.href = 'https://www.google.com/search?q=' +
+      encodeURIComponent(home + ' v ' + away + ' highlights');
+    clip.target = '_blank';
+    clip.rel = 'noopener';
+    q('.clips').appendChild(clip);
+  }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
 }
@@ -784,6 +831,9 @@ function hideVip() {
         box = box.parentElement;
       set(box, { display: 'none' });
     });
+  // the "Get VIP+" button in the profile's "Viewed My Profile" box (the box stays)
+  document.querySelectorAll('.vip-plus-btn-event, button.profile-upgrade')
+    .forEach(b => set(b, { display: 'none' }));
   // with the advert gone the right-hand column is empty: let the posts use the width
   const side = document.getElementById('rightcolumn');
   const main = document.getElementById('contentcolumn');
@@ -956,17 +1006,30 @@ function tidyPager() {
   const offLimits = 'h1, h2, kds-score, kds-pager';
   const posts = postNumbers();
 
+  const hasNumbers = el => [...el.querySelectorAll('a')].some(a =>
+    /^\d+$/.test(a.textContent.trim()) && key(new URL(a.href, location)) === key(location));
+  const blocks = [];
   counts.forEach(count => {
     // the smallest block holding both the post count and the page numbers
     let block = count.parentElement;
-    const hasNumbers = el => [...el.querySelectorAll('a')].some(a =>
-      /^\d+$/.test(a.textContent.trim()) && key(new URL(a.href, location)) === key(location));
     while (block && block !== document.body && !hasNumbers(block)) block = block.parentElement;
-    if (!block || block === document.body || block.querySelector(offLimits) ||
-        posts.some(n => block.contains(n))) return;
+    if (block && block !== document.body)
+      blocks.push({ block, total: count.textContent.trim() });
+  });
+  // the bottom bar: its post count is loose text, not an element of its own
+  document.querySelectorAll('.pagination').forEach(block => {
+    const total = (block.textContent.match(/[\d,]+\s+posts/i) || [])[0];
+    if (total && hasNumbers(block) && !blocks.some(b => b.block.contains(block) || block.contains(b.block)))
+      blocks.push({ block, total });
+  });
+
+  blocks.forEach(({ block, total }) => {
+    if (block.dataset.kdsPaged || block.closest('[data-kds-paged]') ||
+        block.querySelector(offLimits) || posts.some(n => block.contains(n))) return;
+    block.dataset.kdsPaged = '1';
 
     const host = document.createElement('kds-pager');
-    host.style.cssText = 'display:block;clear:both;width:100%;margin:12px 0;';
+    host.style.cssText = 'display:block;clear:both;width:100%;flex:1 1 100%;margin:12px 0;';
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
@@ -997,7 +1060,7 @@ function tidyPager() {
       link.textContent = unread.textContent.trim();
       link.href = unread.href;
     }
-    root.querySelector('.total').textContent = count.textContent.trim() +
+    root.querySelector('.total').textContent = total +
       (current === 'Classic' ? ' · Pages: (' + last + ')' : '');
 
     const row = root.querySelector('.row');
@@ -1252,7 +1315,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.22</div>
+      <div>Version 1.23</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1523,8 +1586,8 @@ function tidyButtons() {
       .filter(Boolean);
     if (!buttons.length) return;
     row.dataset.kdsActions = '1';
-    set(row, { display: 'flex', 'flex-wrap': 'nowrap', 'justify-content': 'space-between',
-               'align-items': 'center' });
+    set(row, { display: 'flex', 'flex-wrap': 'nowrap', 'justify-content': 'flex-start',
+               'align-items': 'center', gap: '6px' });
     buttons.forEach(b => {
       b.dataset.kdsBtn = '1';
       set(b, { 'white-space': 'nowrap' });
@@ -1546,8 +1609,8 @@ function tidyButtons() {
     if (mine.length > 5 || mine.filter(e => e.textContent.trim() === 'Reply').length > 1) return;
     row.dataset.kdsActions = '1';
     mine.forEach(b => b.dataset.kdsBtn = '1');
-    set(row, { display:'flex', 'flex-wrap':'nowrap',
-               'justify-content':'space-between', 'align-items':'center' });
+    set(row, { display:'flex', 'flex-wrap':'nowrap', 'justify-content':'flex-start',
+               'align-items':'center', gap:'6px' });
     mine.forEach(b => {
       for (let p = b.parentElement; p !== row; p = p.parentElement)
         set(p, { display:'contents' });
@@ -1611,7 +1674,7 @@ window.addEventListener('resize', () => {
   settleTimer = setTimeout(settle, 250);
 });
 setTimeout(tapToLoad, 2000);
-[500, 2000, 5000].forEach(ms => setTimeout(() => { closeGaps(); trimPosts(); moveShare(); settle(); }, ms));
+[500, 2000, 5000].forEach(ms => setTimeout(() => { tidyPager(); closeGaps(); trimPosts(); moveShare(); settle(); }, ms));
 if (location.hash === '#kdsEnd') setTimeout(scrollToLast, 2500);
 const wanted = (location.hash.match(/^#kdsPost=(\d+)/) || [])[1];
 if (wanted) [2500, 5500].forEach(ms => setTimeout(() => goToPost(wanted), ms));

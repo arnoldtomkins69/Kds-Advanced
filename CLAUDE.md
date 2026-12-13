@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.22. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.23. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -64,7 +64,7 @@ Current version: 1.22. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16 and 1.17
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17 and 1.23
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -77,3 +77,7 @@ Rangers emote, avatar trim straight away after leaving Original, less lag when s
 1.20: stop hiding row links/unread markers, no tap button for hidden Twitter frames, save button includes stylesheets.
 1.21: real-thread fixes (post box, button row, share link, scoreboard placement, full width, poster colours).
 1.22: Classic forum descriptions not underlined, New Topic / Post Reply buttons green with white writing.
+1.23: Get VIP+ button hidden on profiles (box kept), bottom page numbers tidied like the top, Highlights
+link on finished scoreboards (Google search "home v away highlights"), post buttons packed left instead
+of spread out, Classic: old-style bevelled buttons and "QUOTE (name @ time)" quote headers, faded edge on
+long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic-title is used first).
