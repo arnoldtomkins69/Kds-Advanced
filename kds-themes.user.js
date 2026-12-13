@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.34
+// @version      1.35
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1182,12 +1182,12 @@ const reactionGuesses = {
 // the forum's smilies, { ':lol:': 'https://...gif' }, kept for a week
 function smileyList() {
   const kept = load('kdsSmilies', null);
-  return kept && kept.list && kept.v === 2 ? kept.list : smileyMem || {};
+  return kept && kept.list && kept.v === 3 ? kept.list : smileyMem || {};
 }
 let smileyFetch, smileyMem;
 function fetchSmilies(force) {
   const kept = load('kdsSmilies', null);
-  if (!force && kept && kept.list && kept.v === 2 && Date.now() - kept.time < 7 * 864e5)
+  if (!force && kept && kept.list && kept.v === 3 && Date.now() - kept.time < 7 * 864e5)
     return Promise.resolve(kept.list);
   if (smileyFetch) return smileyFetch;
   smileyFetch = fetch('/posting.php?mode=smilies&f=5', { credentials: 'include' })
@@ -1200,13 +1200,16 @@ function fetchSmilies(force) {
         const src = ['data-src', 'data-original', 'src'].map(a => img.getAttribute(a))
           .find(u => u && !/^data:/.test(u));
         if (!src || !/^:\S+:?$|^[:;8][\S]{1,3}$/.test(code)) return;
-        list[code] = new URL(src, location.origin + '/').href.replace(/^http:/, 'https:');
+        // the forum's smilies page puts its folder in front of the real address
+        // (.../smilies/https://groups.tapatalk-cdn.com/...), so keep the last full address
+        const full = new URL(src, location.origin + '/').href;
+        list[code] = full.match(/https?:\/\/(?:(?!https?:\/\/).)*$/)[0].replace(/^http:/, 'https:');
       });
       // ones seen in posts on this page too
       document.querySelectorAll('img.smilies[alt^=":"]').forEach(img => {
         if (!list[img.alt] && /^https?:/.test(img.src)) list[img.alt] = img.src;
       });
-      if (Object.keys(list).length) { smileyMem = list; save('kdsSmilies', { time: Date.now(), v: 2, list }); }
+      if (Object.keys(list).length) { smileyMem = list; save('kdsSmilies', { time: Date.now(), v: 3, list }); }
       return list;
     })
     .catch(() => smileyList());
@@ -1943,7 +1946,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.34</div>
+      <div>Version 1.35</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

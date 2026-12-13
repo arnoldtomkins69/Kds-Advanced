@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.34. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.35. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -76,7 +76,7 @@ Current version: 1.34. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.34
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.35
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -110,3 +110,9 @@ Also covers lone emojis inside .reaction-summary-list / .reaction-popup-tabs / .
 1.34: 1.33 hid the emojis but showed no smiley on the phone. Smiley boxes now get a fixed size (20px, picker 34px,
 inline-block) so they can't collapse once the text is size 0; smiley addresses read from data-src/data-original/src (no data: placeholders),
 https forced; kdsSmilies cache now has v:2 so lists saved by 1.32/1.33 are fetched again. Not yet confirmed on the real site.
+1.35: real cause found from an uploaded page: the forum's smilies page gives addresses like
+https://kerrydalestreet.co.uk/forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/...gif;
+only the last full address is kept now (kdsSmilies cache v:3). Real reaction markup: count pills are
+div.box.reaction-summary[aria-label="haha: 5"] > div.icon.emotion-icons > span.reaction-emoji.reaction-emoji-sm[data-reaction-emoji=haha]
++ span.reaction-count; pop-up tabs use span.reaction-emoji-md. Forum smilies seen: like 1536808127.082, haha 1536808142.0932 (:carrot:),
+sad 1536808121.8459, love 1536808126.0718, wow 1536808126.5215, angry 1536808123.8141, hug 1536808112.5403 (the user's picks).
