@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.15. I use Tampermonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.15. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -34,7 +34,7 @@ Current version: 1.15. I use Tampermonkey on an Android phone, sometimes with th
 
 ## Things to know
 
-- Tampermonkey updates the script from the main branch (`@updateURL`), so a change only
+- Violentmonkey updates the script from the main branch (`@updateURL`), so a change only
   reaches my phone once it is on main with a higher `@version`.
 - The real forum's HTML has never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
