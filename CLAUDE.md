@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.38. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.39. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -89,7 +89,7 @@ Current version: 1.38. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.38
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38 and 1.39
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -146,3 +146,8 @@ watch/unwatch link, Email this topic = share, Print this topic = view=print link
 old Fast Reply (green title bar, grey box, avatar bubble hidden) and a FAST REPLY button (t_qr.gif) beside ADD REPLY jumping to it.
 Post button bar may wrap in Classic (PM/TOP drop to a second line on phones). All themes: 📍 Pinned taskbar list, green edge on
 my posts / topics I started, settings backup and restore.
+1.39: real 2008 icons sent by the user replace the drawn ones (blue parts turned green): green folders (f_old plain, f_new with
+star, f_hot / f_hot_no flame bright / faded, f_closed / f_closed_no red lock, f_moved red arrow, 16x16), hoops shirt for forum rows
+on the index (strip_off.gif, strip_on.gif with star, 29x25), breadcrumb arrow tri.gif (16x16), toolbar Help/Search/Members
+(atb_*.gif), nav_m.gif (8x8) at the start of every green title bar. atb_calendar.gif and lock_sm.gif (small grey padlock) are
+saved but unused: the forum has no calendar, and where the padlock went isn't known.
