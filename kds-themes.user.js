@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.46
+// @version      1.47
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1603,7 +1603,7 @@ function classicCompactPosts() {
     const css = document.createElement('style');
     css.id = 'kds-compact';
     css.textContent = `
-      [data-kds-av], [data-kds-mini], [data-kds-br] { display:none !important; }
+      [data-kds-av], [data-kds-mini], [data-kds-br], [data-kds-spacer] { display:none !important; }
       /* TOP in the grey strip: on the right of the line on wide screens */
       a[data-kds-up="strip"] { float:right; margin:1px 0 0 6px; }
       @media (max-width: 699px) {
@@ -1615,12 +1615,16 @@ function classicCompactPosts() {
           top:50% !important; transform:translateY(-50%) !important; float:none !important; }
         [data-kds-mini] { display:inline !important; }
         [data-kds-br] { display:block !important; height:0; }
-        p.author[data-kds-compact] { display:block !important; padding:4px 50px 0 50px !important;
-          min-height:58px !important; box-sizing:border-box !important; }
-        p.author[data-kds-compact] a.unread { position:static !important; }
-        p.author[data-kds-compact] button[data-kds-mark] { position:absolute !important; right:9px !important;
-          top:32px !important; margin:0 !important; }
-        a[data-kds-up="strip"] { position:absolute !important; right:46px !important; top:13px !important;
+        p.author[data-kds-compact] { display:block !important; padding:4px 8px 0 50px !important;
+          min-height:50px !important; box-sizing:border-box !important; }
+        /* top right: the "..." button, then TOP at the very edge, level with each other; a spacer keeps
+           the name line clear of them, the lines under it use the full width */
+        [data-kds-spacer] { display:block !important; float:right; width:92px; height:14px; }
+        div.post .pb1[data-kds-compact] > ul.post-buttons { right:48px !important; top:0 !important;
+          height:30px !important; }
+        div.post .pb1[data-kds-compact] > ul.post-buttons a.post-action-trigger { height:30px !important;
+          min-height:0 !important; }
+        a[data-kds-up="strip"] { position:absolute !important; right:6px !important; top:5px !important;
           float:none !important; margin:0 !important; }
       }`;
     document.head.appendChild(css);
@@ -1632,6 +1636,9 @@ function classicCompactPosts() {
     if (!posted || !profile || author.dataset.kdsCompact) return;
     author.dataset.kdsCompact = '1';
     author.parentElement.dataset.kdsCompact = '1';
+    const spacer = document.createElement('span');
+    spacer.dataset.kdsSpacer = '1';
+    author.prepend(spacer);
     // a small copy of the picture on the left
     const pic = profile.querySelector('a.avatar');
     if (pic) {
@@ -3283,7 +3290,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.46</div>
+      <div>Version 1.47</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

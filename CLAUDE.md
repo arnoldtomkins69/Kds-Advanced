@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.46. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.47. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.46. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45 and 1.46
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46 and 1.47
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -213,3 +213,6 @@ and the pages right (top kds-pager has data-kds-top: its own info hidden; on pho
 "Pages: (n)" lead), first post 6px under it; lime bar under posts the same distance in from both sides. Phone post strip:
 avatar centred down the left (absolute, 50%), TOP level with the "..." (absolute, right 46px), bookmark straight under the
 "..." (right 9px, top 32px), strip text min-height 58px.
+1.47: phone post strip as the user's mock-up: the "..." button (ul.post-buttons, right 48px, 30px tall) then TOP at the very
+right edge (right 6px), both centred 15px down; the bookmark back after "#n" on the Posted line; a float spacer
+(data-kds-spacer, 92x14) keeps only the name line clear of them.
