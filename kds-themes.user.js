@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.36
+// @version      1.37
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -437,7 +437,8 @@ function retroDress() {
   });
 
   // close any space left above a row
-  const lines = [...document.querySelectorAll('li.header, li.row')].filter(e => e.offsetHeight);
+  const lines = [...document.querySelectorAll('li.header, li.row, li[data-kds-pinhead]')]
+    .filter(e => e.offsetHeight);
   lines.forEach((row, i) => {
     if (!i || !row.matches('li.row')) return;
     const gap = row.getBoundingClientRect().top - lines[i - 1].getBoundingClientRect().bottom;
@@ -523,6 +524,13 @@ const oldButtons = {
   folderNew: 'data:image/gif;base64,R0lGODlhFAAQAIIAAP/8BJ//qXSzZ09/S/8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAUABAAQAhjAAkIHEiwIIECAwsIWMiwocOFCA8GmEgxYkIAGBEqfMiRoUWDBgtgBKCRosmTFQNo7MhS44CXMGPKfPkRZEGRHwvo3HlzZMYCKCfuHEpS4EaWD1ciTXpwKdOjTiEeHEq1Ks+AADs=',
   folderOld: 'data:image/gif;base64,R0lGODlhFAAQAIIAAPDw8L29vYqKiv8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAAUABAAQAhYAAcIHEiwYEECARIqXMgwIQGBBABInPjQIEGEDTMqrGix48WJIEOGfIhRY0aSAlKqXMkyJUePMAcQmEkzpkyREmnqnAnRpEaSPk/KDNoQKNGFJHcqXTogIAA7',
   locked: 'data:image/gif;base64,R0lGODlhUQAZAIMAAP/////8BMi+AJ//qY3ilnW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAACH5BAEAAAkALAAAAABRABkAQAj/ABMIHEiwoMGDCBMqXMiQ4AIDECMuCECxosUADyNq3Mixo8ePIDcuEJgxpEkDCAAAUHAAYsqVCBAoUKngZc2IL2kiQKkTwQGbM1e2NDCyodGjSJMeXDCgqdOmCwAwhSr1qdWrWLNq3cq1aEmJFyda/IqT5lCUQXW6TAuTZtCaKuPClbtTIsmTeA/o3TuUr16NfgMLHnyWKMOocaUqXcx4aYHHkB9HXQB5cuTLmDNr3sy5s1eOYiuGpkgWr+nTHj+LvMi6NE+hLnvanL03J8yfbn3ONgtRNeqOtoXGTFxT73C6OpMTt118qO/f0KOjLrpwgXXrjbNnv879ukrvUruLrR9Pvrz5891JEljPfv1k9u/by59Pv779+/ef90Yvvb9p/UQFIMCABBKIkX8IhgTgRAYyOOCBHMl0k0YSKjDhWhbWJGFMFnKYoYYf1mVXAqU5WGCDwPGGlnIgymZTTy7SpFZvd4nEX4Qq2mQci3+9dhtucgE5F0s0kpjgaxnGBJRsbmkoI0xAObmSTs7ViKCSWLaEZUw9bunll2D6dBaAR5b5m1fopanmmmySl0BAADs=',
+  hot: 'data:image/gif;base64,R0lGODlhFAAQAIIAAP/8BJ//qXSzZ/+WFE9/S/8A/9YoFAAAACH5BAEAAAUALAAAAAAUABAAQAhyAAsIHEiQ4IGCBwQoXMhQ4YGHEAUeCECx4sECBwwYGDBAo4GHDUOGvFiwZMaPGD9OrMiSYsYBAGJ2BCmypoCDBwjo3Mmzp06SJRGixDgQYsSiHk8+bGnx4UaYHFXadAhTJs6pIq9ibah160KcRsOKjRgQADs=',
+  hotOld: 'data:image/gif;base64,R0lGODlhFAAQAIIAAPDw8P/8BL29vf+WFIqKiv8A/9YoFAAAACH5BAEAAAUALAAAAAAUABAAQAhyAAsIHEiQ4IGCBwQoXMhQ4YGHEAUeAECx4sECBwwYGDBAo4GHDUOGvFiwZMaPGD9OrMiSYsYBAWJ2BCmypoCDBwjo3Mmzp06SJRGixDgQYsSiHk8+bGnx4UaYHFXadAhTJs6pIq9ibah160KcRsOKjRgQADs=',
+  pinned: 'data:image/gif;base64,R0lGODlhDAAQAIIAAP++qqqqqtYoFP8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAAMABAAAAhBAAcIHEigIIGBCAkIWCjgYEIBABg2fChxIsWFDgkqxJhxwMaKHQ2KREgwQEeSBEySLHkyocqVHl/CLAizps2VAQEAOw==',
+  lastPost: 'data:image/gif;base64,R0lGODlhCwAJAIIAAP///3SzZ2KdaP8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAALAAkAAAg1AAkIHEhggMEBBAAoVFjwYEIBEAEUbJhwoUSEEwFAJCgQ4UICAUKGFKhRAMeMFieq5IjQYEAAOw==',
+  tri: 'data:image/gif;base64,R0lGODlhBgALAIEAAHSzZ/8A/wAAAAAAACH5BAEAAAEALAAAAAAGAAsAAAgjAAUEGDhQgECCAgAcDJBQYUEAEAU2jDhRYsSHCw0SZLgxQEAAOw==',
+  pm: 'data:image/gif;base64,R0lGODlhNAAZAIMAAP///5//qY3ilr29vXW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAAA0ABkAQAj/ABEIHEiwoMGDCBMiVFCgoUMFACJCHKBAwQAAECU63Mixo8cCCgQy/Eiy5IGICQ6oNHASQMqWCQw0DKmwps2bBxUE2MnTYsaIQIH65Em0qNGjAWiO3GhxgNOnUJ8uddgS6EuUBxKglAlSZMmvHw2I5dpwrEyzMxP+DMpWIs63CgjInZuRYluLEufq3cu3LwGlHSGuvYsRrOGuCKYeNolSq8uqQWOmTbzYMEyyly9PVly5c0maOSuKHk0a9NuapUW3vZu6tevRIgXInj1xsNCLCmbr3s27twDAHH9SzFjxokbPHoEzlQjUqdDjyIN7DW6bdcesCbKnLID9APfs3jcHMn5N+jrW8yitclUenSPkxzBdbhXf3rxLs5nnI+ZcX+VKqv6xFCB99RW4H3kIJpggAgEBADs=',
+  up: 'data:image/gif;base64,R0lGODlhOgAZAIMAAP/////8BMi+AJ//qY3ilnW6e2KdaFCBVf8A/xclGA0UDQAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAAA6ABkAQAj/ABEIHEiwoMGDCBMqJLjAgMOHCyJGDEAxgMSIDzNq3Mixo4EFAht6HMkxAQAACg4YMIkyQQIFJxWwlOnygMqPC3Pq3KlwwYCfQIEuqFjRZ9CjSJMqRQoSgciOQwUIsOiR5cmYB15ebblyK1eHTZ+SHOvQps2MZs2WVauxac6hFnnKXbiggN27BeASJVoXr9+/gAPjDTsy6lSxZBNzJOzRMFWPWbFGbuky5kyYKG8yVjxy5s3KV2VOTrlxM+fTqN2+VT23NcOLsCcWjU27tm3bIQno3q1b794FvIMLH05cuGmwe5M/Rp34eNsAUpcz5+w8o2PEGV8q2L49gUPt3b9zRA8PMWRh6IergqaptaXlmZ7Bmm8Mm2R8z6OtWtY8f7rG+5e9J9lZ8jnl30Yu1fRQggnaxOBN1vV34ISlhXTbhRhmiFtAADs=',
 };
 
 // show one of the old pictures on a button. The button's own insides are only hidden,
@@ -680,6 +688,81 @@ function classicDress(all) {
   classicSidebar();
   classicFolders();
   classicWelcome();
+  classicPostLinks();
+  classicCrumbs();
+}
+
+// under each post, as in 2008: PM the poster on the left, TOP on the right
+function classicPostLinks() {
+  document.querySelectorAll('[data-kds-actions]').forEach(row => {
+    if (row.querySelector('[data-kds-pm], [data-kds-up]')) return;
+    const post = row.closest('.post') || row.closest('[id^="p"]');
+    const profile = post && post.querySelector('dl.postprofile a[href*="viewprofile"], .postprofile a[href*="viewprofile"]');
+    const id = profile && (profile.href.match(/[?&]u=(\d+)/) || [])[1];
+    set(row, { 'flex-wrap': 'wrap' });
+    const pic = (src, alt) => {
+      const a = document.createElement('a');
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = alt;
+      set(img, { display: 'block', width: 'auto', height: '25px', 'max-width': 'none',
+                 border: '0', margin: '0', padding: '0', 'border-radius': '0' });
+      a.appendChild(img);
+      set(a, { display: 'inline-block', 'line-height': '0', margin: '1px', padding: '0',
+               'background-color': 'transparent', border: '0' });
+      return a;
+    };
+    if (id) {
+      const pm = pic(oldButtons.pm, 'PM');
+      pm.dataset.kdsPm = id;
+      pm.href = '/ucp.php?i=pm&mode=compose&u=' + id;
+      pm.title = 'Send a private message';
+      row.appendChild(pm);
+    }
+    const up = pic(oldButtons.up, 'Top');
+    up.dataset.kdsUp = '1';
+    up.href = '#';
+    up.title = 'Back to the top';
+    up.addEventListener('click', e => { e.preventDefault(); window.scrollTo(0, 0); });
+    set(up, { 'margin-left': 'auto' });
+    row.appendChild(up);
+  });
+}
+
+// the trail at the top: a small triangle, then bold names joined by "->"
+function classicCrumbs() {
+  document.querySelectorAll('.breadcrumbs').forEach(trail => {
+    const crumbs = [...trail.querySelectorAll(':scope > span.crumb, :scope span.crumb')];
+    if (!crumbs.length || trail.querySelector('[data-kds-tri]')) return;
+    const tri = document.createElement('img');
+    tri.dataset.kdsTri = '1';
+    tri.src = oldButtons.tri;
+    tri.alt = '';
+    set(tri, { width: '6px', height: '11px', border: '0', 'border-radius': '0', 'max-width': 'none',
+               display: 'inline', 'vertical-align': 'baseline', margin: '0 5px 0 0' });
+    crumbs[0].before(tri);
+    set(trail, { 'max-width': 'none', overflow: 'visible', 'white-space': 'normal', display: 'block',
+                 'line-height': '1.5', height: 'auto' });
+    crumbs.forEach((crumb, n) => {
+      crumb.querySelectorAll('i, .icono-caretRight').forEach(i => set(i, { display: 'none' }));
+      set(crumb, { 'font-weight': 'bold', 'font-size': '11px', 'background-color': 'transparent',
+                   'background-image': 'none', padding: '0', margin: '0', border: '0' });
+      // the forum shortens the names ("Kerry…"); the old trail showed them in full
+      [crumb, ...crumb.querySelectorAll('a, span')].forEach(el => set(el, { 'font-weight': 'bold',
+        'background-color': 'transparent', 'background-image': 'none', padding: '0', border: '0',
+        'max-width': 'none', width: 'auto', overflow: 'visible', 'text-overflow': 'clip',
+        'white-space': 'normal', display: 'inline', 'vertical-align': 'baseline',
+        'line-height': '1.5', margin: '0', position: 'static' }));
+      if (n < crumbs.length - 1 && !crumb.querySelector('[data-kds-arrow]')) {
+        const arrow = document.createElement('span');
+        arrow.dataset.kdsArrow = '1';
+        arrow.textContent = '->';
+        set(arrow, { 'font-weight': 'bold', margin: '0 1px', 'vertical-align': 'baseline',
+                     'line-height': '1.5', display: 'inline', position: 'static' });
+        crumb.appendChild(arrow);
+      }
+    });
+  });
 }
 
 // folder pictures in topic and forum lists: green with a star for new posts, grey for none
@@ -688,14 +771,35 @@ function classicFolders() {
     const name = row.querySelector('dt.item-name');
     if (!name || name.querySelector('[data-kds-folder]')) return;
     const fresh = /_unread/.test(row.className) || /^unread/i.test(name.title || '');
+    const hot = /_hot/.test(row.className);
     const img = document.createElement('img');
     img.dataset.kdsFolder = '1';
-    img.src = fresh ? oldButtons.folderNew : oldButtons.folderOld;
-    img.alt = fresh ? 'new posts' : 'no new posts';
+    img.src = hot ? (fresh ? oldButtons.hot : oldButtons.hotOld)
+      : fresh ? oldButtons.folderNew : oldButtons.folderOld;
+    img.alt = (hot ? 'hot topic, ' : '') + (fresh ? 'new posts' : 'no new posts');
     img.title = img.alt;
     set(img, { float: 'left', width: '20px', height: '16px', margin: '3px 8px 0 0',
                border: '0', 'border-radius': '0', 'max-width': 'none' });
     name.prepend(img);
+    // pinned topics: the old pin beside the folder, and "Sticky:" before the title
+    if (/sticky|announce/.test(row.className)) {
+      const pin = document.createElement('img');
+      pin.dataset.kdsFolder = 'pin';
+      pin.src = oldButtons.pinned;
+      pin.alt = pin.title = 'Sticky';
+      set(pin, { float: 'left', width: '12px', height: '16px', margin: '2px 6px 0 -2px',
+                 border: '0', 'border-radius': '0', 'max-width': 'none' });
+      img.after(pin);
+      const title = name.querySelector('a.topictitle');
+      name.querySelectorAll('.topic-status-chip--sticky').forEach(c => set(c, { display: 'none' }));
+      if (title && !title.parentElement.querySelector('[data-kds-sticky]')) {
+        const word = document.createElement('b');
+        word.dataset.kdsSticky = '1';
+        word.textContent = 'Sticky: ';
+        title.before(word);
+        set(title, { 'font-weight': 'bold' });
+      }
+    }
     // the forum's own unread markers aren't needed now
     const item = row.closest('li.row');
     item.querySelectorAll('.forum-unread-mark').forEach(m => set(m, { display: 'none' }));
@@ -876,9 +980,23 @@ function classicLastPosts() {
       if (a.getAttribute('style')) c.setAttribute('style', a.getAttribute('style'));
       return c;
     };
+    // the old little arrow that jumps to the last post
+    const arrow = () => {
+      const a = document.createElement('a');
+      a.href = jump ? jump.href : (subject || who).href;
+      a.title = 'Go to the last post';
+      const img = document.createElement('img');
+      img.src = oldButtons.lastPost;
+      img.alt = 'Last Post';
+      set(img, { width: '11px', height: '9px', border: '0', 'border-radius': '0',
+                 'max-width': 'none', 'vertical-align': 'middle', margin: '0 3px 0 0',
+                 display: 'inline' });
+      a.appendChild(img);
+      return a;
+    };
     if (when) line(when);
     if (subject) {
-      line('In: ', copy(subject));
+      line('In: ', arrow(), copy(subject));
       line('By: ', copy(who));
     } else {
       const by = document.createElement('a');
@@ -886,7 +1004,7 @@ function classicLastPosts() {
       by.textContent = 'Last Post by:';
       const name = document.createElement('b');
       name.appendChild(copy(who));
-      line(by, ' ', name);
+      line(arrow(), by, ' ', name);
     }
     set(box, { 'font-size': '10px', 'line-height': '1.5', 'text-align': 'left' });
     [...cell.children].forEach(el => set(el, { display: 'none' }));
@@ -1255,6 +1373,151 @@ function reactionSmilies() {
                 '-webkit-text-fill-color': 'transparent', 'text-shadow': 'none',
                 'min-width': '20px', 'min-height': '20px' });
   });
+}
+
+// ---------- My pinned topics ----------
+// Topics you pin yourself, shown in their own section under the forum's pinned
+// topics and above the rest (first page of the topic list only). Kept in kdsPins.
+const pinPath = 'M12 2l6 6-2 1-3 4 1 4-2 2-4-4-5 5-1-1 5-5-4-4 2-2 4 1 4-3z';
+function pinIcon(on) {
+  return '<svg width="18" height="18" viewBox="0 0 22 22"><path d="' + pinPath +
+    '" stroke="#018749" stroke-width="1.8" stroke-linejoin="round" fill="' +
+    (on ? '#018749' : 'none') + '"/></svg>';
+}
+function pinButton(topic) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.kdsPin = topic.id;
+  b.title = 'Pin to the top of this forum (just for you)';
+  b.innerHTML = pinIcon(load('kdsPins', []).some(p => p.id === topic.id));
+  b.style.cssText = 'position:relative;z-index:5;margin:0 0 0 6px;padding:2px 3px;' +
+    'background:transparent;border:none;box-shadow:none;vertical-align:middle;cursor:pointer;line-height:0;';
+  b.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pins = load('kdsPins', []);
+    const was = pins.some(p => p.id === topic.id);
+    save('kdsPins', was ? pins.filter(p => p.id !== topic.id) : [...pins, topic]);
+    document.querySelectorAll('[data-kds-pin="' + topic.id + '"]')
+      .forEach(x => { x.innerHTML = pinIcon(!was); });
+    arrangePins();
+  });
+  return b;
+}
+
+function pinListRows() {
+  const list = document.querySelector('ul.topiclist.topics');
+  const forum = lastId(location.pathname, 'f');
+  if (!list || !forum || threadId) return;
+  const pins = load('kdsPins', []);
+  let changed = false, added = false;
+  list.querySelectorAll(':scope > li.row').forEach((li, n) => {
+    if (li.dataset.kdsPinrow) return;
+    if (!li.dataset.kdsOrder) li.dataset.kdsOrder = n;
+    const title = li.querySelector('a.topictitle[data-topic_id]');
+    if (!title || li.querySelector('[data-kds-pin]')) return;
+    const topic = { id: 't' + title.dataset.topic_id, forum,
+      title: title.textContent.trim(), url: title.href.split(/[?#]/)[0] };
+    // keep the saved title up to date (match scores change it)
+    const kept = pins.find(p => p.id === topic.id);
+    if (kept && kept.title !== topic.title) { kept.title = topic.title; changed = true; }
+    // at the end of the "by name · time" line, so it doesn't take a line of its own
+    const by = li.querySelector('.topic-poster');
+    if (by) by.appendChild(pinButton(topic));
+    else title.after(pinButton(topic));
+    added = true;
+  });
+  if (changed) save('kdsPins', pins);
+  // only when new rows turn up: moving rows is itself a change the page watcher sees
+  if (added) arrangePins();
+}
+
+function pinHeading(words, kind) {
+  const li = document.createElement('li');
+  li.dataset.kdsPinhead = kind;
+  li.textContent = words;
+  const old = current === 'Classic';
+  set(li, old
+    ? { 'list-style': 'none', display: 'block', padding: '6px', 'font-family': 'Verdana, sans-serif',
+        'font-size': '11px', 'font-weight': 'bold', 'background-color': '#aed9a7',
+        'background-image': 'none', color: '#003000', '-webkit-text-fill-color': '#003000',
+        'border-top': '1px solid #fff', 'border-bottom': '0', height: 'auto', 'min-height': '0' }
+    : { 'list-style': 'none', display: 'block', padding: '8px 10px 6px', 'font-weight': 'bold',
+        'border-bottom': '2px solid #018749', height: 'auto', 'min-height': '0' });
+  return li;
+}
+
+function arrangePins() {
+  const list = document.querySelector('ul.topiclist.topics');
+  const forum = lastId(location.pathname, 'f');
+  if (!list || !forum || threadId) return;
+  const firstPage = !offset(location);
+  const pins = load('kdsPins', []).filter(p => p.forum === forum);
+  const ids = pins.map(p => p.id);
+  list.querySelectorAll('[data-kds-pinhead], [data-kds-pinrow]').forEach(el => el.remove());
+  const rows = [...list.querySelectorAll(':scope > li.row')];
+  const idOf = li => { const a = li.querySelector('a.topictitle[data-topic_id]');
+                       return a ? 't' + a.dataset.topic_id : ''; };
+  const sticky = rows.filter(li => li.matches('.sticky, .announce, .global-announce'));
+  const rest = rows.filter(li => !sticky.includes(li))
+    .sort((a, b) => a.dataset.kdsOrder - b.dataset.kdsOrder);
+  const mine = firstPage ? rest.filter(li => ids.includes(idOf(li))) : [];
+  const others = rest.filter(li => !mine.includes(li));
+  // pinned topics that aren't on this page: a plain row with the title
+  const missing = firstPage ? pins.filter(p => !rows.some(li => idOf(li) === p.id)) : [];
+  const extra = missing.map(p => {
+    const li = document.createElement('li');
+    li.className = 'row bg1';
+    li.dataset.kdsPinrow = p.id;
+    const dl = document.createElement('dl');
+    dl.className = 'row-item topic_read';
+    const dt = document.createElement('dt');
+    dt.className = 'item-name';
+    const inner = document.createElement('div');
+    inner.className = 'list-inner';
+    const a = document.createElement('a');
+    a.className = 'topictitle';
+    a.href = p.url + '?view=unread#unread';
+    a.textContent = p.title;
+    const note = document.createElement('div');
+    note.textContent = 'Not on this page: tap to open at your first unread post';
+    note.style.cssText = 'font-size:11px;opacity:.75;';
+    inner.append(a, pinButton(p), note);
+    dt.appendChild(inner);
+    dl.appendChild(dt);
+    li.appendChild(dl);
+    li.style.cssText = 'list-style:none;padding:8px 10px;';
+    return li;
+  });
+  // put everything in order, leaving anything else in the list (adverts) where it was
+  const old = current === 'Classic' && firstPage;
+  const seq = [];
+  if (old && sticky.length) seq.push(pinHeading('Important Topics', 'sticky'), ...sticky);
+  else seq.push(...sticky);
+  if (mine.length || extra.length)
+    seq.push(pinHeading(old ? 'My Pinned Topics' : '📌 My pinned topics', 'mine'), ...mine, ...extra);
+  if (old && (sticky.length || mine.length || extra.length)) seq.push(pinHeading('Forum Topics', 'rest'));
+  seq.push(...others);
+  let at = null;
+  seq.forEach(el => {
+    if (at) at.after(el);
+    else list.prepend(el);
+    at = el;
+  });
+  if (current === 'Classic') classicFolders();
+}
+
+// a pin beside the thread title too, so a topic can be pinned while reading it
+function pinThreadTitle() {
+  const bar = document.querySelector('h2.topic-title');
+  if (!bar || !threadId || bar.querySelector('[data-kds-pin]')) return;
+  const crumbs = [...document.querySelectorAll('.crumb[data-forum-id]')];
+  const last = crumbs[crumbs.length - 1];
+  if (!last) return;
+  const forum = 'f' + last.dataset.forumId;
+  const link = bar.querySelector('a') || bar;
+  const url = (link.href || location.href).split(/[?#]/)[0].replace(/-s\d+(?=\.html)/, '');
+  bar.appendChild(pinButton({ id: threadId, forum, title: bar.textContent.trim(), url }));
 }
 
 // ---------- Signatures, avatars, media ----------
@@ -1946,7 +2209,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.36</div>
+      <div>Version 1.37</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -2330,12 +2593,14 @@ new MutationObserver(() => {
   vipTimer = setTimeout(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
-    tidyButtons(); moveShare(); retroDress(); reactionSmilies();
+    tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
 tidyPager();
 reactionSmilies();
+pinListRows();
+pinThreadTitle();
 addBookmarkButtons();
 trimPosts();
 moveShare();

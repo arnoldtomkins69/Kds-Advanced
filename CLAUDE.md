@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.36. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.37. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -36,6 +36,10 @@ Current version: 1.36. I use Violentmonkey on an Android phone, sometimes with t
 - Tidied pagination, hidden VIP box and footer links (keep "Back to top"), no big gaps,
   page stays covered while themes apply so the change isn't seen.
 - "Back to where you were" was removed for now.
+- My own pinned topics (all themes): pin button (outline pin, filled green when pinned) at the end of each
+  topic row's "by name · time" line and beside the thread title. Pinned topics get their own "📌 My pinned
+  topics" section under the forum's sticky topics and above the rest, first page of that forum only.
+  Kept in localStorage kdsPins [{id:'t123', forum:'f5', title, url}]; ones not on the page get a plain row.
 
 ## Things to know
 
@@ -76,7 +80,15 @@ Current version: 1.36. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.36
+## Classic ideas saved for later
+
+From the 2008 pages, not done yet: top toolbar next to the logo with Help / Search / Members icons
+(atb_*.gif); "Powered by Invision Power Board v1.3 Final © 2003" footer line; Topic Options bar
+(Track / Email / Print this topic, t_options.gif); Fast Reply box with a green title bar;
+small stats.gif / user.gif icons in Board Statistics. Joined date / member number can't be done
+(not in thread pages). 2008 also had f_closed.gif (locked) and f_moved.gif folders.
+
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.37
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -117,3 +129,10 @@ div.box.reaction-summary[aria-label="haha: 5"] > div.icon.emotion-icons > span.r
 + span.reaction-count; pop-up tabs use span.reaction-emoji-md. Forum smilies seen: like 1536808127.082, haha 1536808142.0932 (:carrot:),
 sad 1536808121.8459, love 1536808126.0718, wow 1536808126.5215, angry 1536808123.8141, hug 1536808112.5403 (the user's picks).
 1.36: smilies 1.35 confirmed working on the phone. Settings reaction pickers no longer full width (max 170px, preview right beside).
+1.37: Classic: hot topics (row-item class *_hot*) get flame folders (classic-buttons/f_hot.gif, f_hot_no.gif); sticky rows
+(li.sticky, row-item sticky_*) get the 2008 pin picture (f_pinned.gif) and a bold "Sticky:" before the title, the forum's
+.topic-status-chip--sticky badge hidden; "Important Topics" / "Forum Topics" headings (#AED9A7) as in 2008; last post arrow
+(lastpost.gif) before "Last Post by:" / after "In:"; PM (ucp.php?i=pm&mode=compose&u=ID from dl.postprofile) and TOP buttons
+(p_pm.gif, p_up.gif) in the bar under each post, TOP on the right; breadcrumb (.breadcrumbs span.crumb) as 2008:
+tri.gif triangle then bold names joined by "->", full names (the forum shortens them). All themes: my own pinned topics
+(see above). Retro/Classic's gap-closing treats the pin section headings as rows.
