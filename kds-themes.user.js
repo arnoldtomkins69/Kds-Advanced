@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.41
+// @version      1.42
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -576,7 +576,8 @@ const oldButtons = {
   navM: 'data:image/gif;base64,R0lGODlhDAAMAIMAAP////n6+WKdaFOFWD5kQv8A/zldPTlcPStFLhkoGgAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAUALAAAAAAMAAwAAAhHAAsQGEiQIAKBBAYoXKjQQIKEAwRInKjwAIEAADJqzBhgIMaNGjsmnEhSwICBEUtKPHkRZEiPLjmiTElSIUGGDAciLFiwQEAAOw==',
   stripOff: 'data:image/gif;base64,R0lGODlhHQAZAIIAAP///+3t7bKyskxzJv8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAdABkAQAiqAAkIHEiwoMGDAgsAWDigocOHEBsuBFAAYcKIEAsIsMixo0eFECeGrNixQIACDwuoRNlQo8mNJVfKnAnTIwGZAAZSXPlR4sSfQBkOIGlQ4UKjQScifclxaVKNNhMm/Qk1qtWrWC0iXRhAIFCiWoVifHgUIUifKr8adUixqMixEZUGqDlQYdqgS+3O5SiA5dCVKTfSDTv16OCmcFseJly4alQBkCNLjpy1ckAAOw==',
   stripOn: 'data:image/gif;base64,R0lGODlhHQAZAIQAAP///+3t7f/8BLKysobKe4DIdHzFcHjCbHfAa3S+aHG8ZW65Ymm1XVOZSVN7Qkt5OlB1QUxzJkVtN/8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAABMALAAAAAAdABkAQAjMACcIHEiwoMEJEB5MoECQAoCHESJKnEgx4kMADA8KpFCRIoUBGkOKHNkQAMWLJwsYoCCgZcaGAThKpEBTZoSPFAKAHFmzp8+PJAf2BDAQY80JDRywdNnQ4sWnUB8iULCAwUuhFx1GfaoVo06RXbty3RlU7FagQdOqVSuhQQOWV0s+DSAQKgUCS1sKuKq1Y0UABg4kgFtS4kOadvtajLsQpd+/h78WdIg4aljKkjUOsNlzIlCyYLeOVWvTL9qyorOCJjmgtevXrtfKJhgQADs=',
-  twitter: 'data:image/gif;base64,R0lGODdhGQAZAIcAAP///////f/+///9//3//P7+/v39/fz++/z8/Pv7++//8Ob75+X55+T55eP55OD44t754dz53dr529f42NX819D70sz7zsz7zcv9zMr8y8r6zMn8y8n7ysn4y9X31tT21dP21dL21NH11ND008z1zsr2zMj6ysj6ycf5yMT6xsP6xsP5xcL5xcb2yb/6wcD5wr75wL36vrv7vLr6u7j6urn5u7f7uLT6trP6tbL5tK/5sa35r7H4s7D4sq/4sa/3sa74sK73sK33r7P2tbL2tLHus6r6q6v5rar4rKv3rqr3raz2rqr2ran2rKj2q6P3paH4o6L2pJ/4oZ35n573oJ33n5z3npv5nZn3m6n1rKj1q6f1qqfuqqjtrKbtqqnsrafsq6X1qaX1qJj0m6Ptp5zvnaHspZfsm6vrr6bqq5nqnZjrnJjqnZfrm5fqnJfqm5zpoJnpnZfpnJron5vnoJnnnpfonJfnnJflnJb2mZb1mZbrm5brmpbqm5bqmpbpm5bpmpbom5bnm5bmnJbmm5L3lZD4ko74kJP2lZH2lJTrmJXqmpPqmJXpmpXpmZTpmZPpmJXompTomZXnmpTnmZXmmpTmmZPlmI35j434j433j4z3jov2job2iIT1ho30kIT0hoP0hYDzgnXtd3TtdnXreHbqeHTqd27mcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAGQAZAEAI/wAFTZJDsKDBgwf9vHGk8I9DADUi1qBRY4aMiTRo2BDw543DPwrd/GEzwBAiRIkKXXlxAgWHDB0ATGjo8A0hPzhz6tzJ09HNN5EqMQKAQcMFCwDgyPnItGnDpQCiRHkiBoAAAgCsFgDw4U8dPx8Vgr3jqFGDAGVQqV2rtggAsGHfuLkTZw8JBAVCnPlzyVHTvzT/AFihgkWKAmm4gPHSpQsZRW/WLIq79E8AIUKOIDlypAkTJDuWADESQNCjuH/cyAFQZQoVKwDQ3DmztNGfQWrgOhQLSBAeAaI6eRpO3FOoUKAAMPwYqPLf500ZgYzkEbr1uAojAWrEAACFClkZOcVyDl1ho0V+ALTYYGLDgS+By1cXDMMFDBgKABjICmCrAC+NzBcYADcUeAMOORDRgw86+PDDEAAs0gdqDzmhxRZaMJFFGEwkwYQSQSyQAB+UxBUJVFJAkSIAZvwx2VJtCPKHHKftVp0lAIyhRx5Y8CCAByOA8IEIJdDxhh1rxMXGInJAEAMmnGSCySeHHKLJJpwcgokAkDClkEdgPeCAKaSUYuaZpZwyCkdxxCVIIG9IMtkcEfBnJwASCLJGmw7Bed11i/gVEAA7',
+  // the old Twitter bird in its real blue (you asked for it as it was)
+  twitter: 'data:image/gif;base64,R0lGODlhGQAZAPcAAJbl6Zbl6pfk6pfl6f///27R5v/+/4Tg9ZXm6pXk6XXY6/j9/5bm57ny+ZXm6bTw+v7//7jx+pXk6I7l+I3l+avt+Zjl65fl55fm6r7z+Zbk6JPm6pnk6f///ZPm9vX9/6bq7Zfk7Mn2/Pf8/5bk5qrs+Krv9oPf9KLq9qjp7a3t95bj6fb+/6Hr+Kjs9Z/r+NTz9pjm6vj+/pTl6Yvn9qrt9sL1+YTf9Jbq9ZTk6//9/5jn9JXm55zf79X4/LPv+qft9aXu9Zbm5aPr98n1+NP19pvq+eb6+8b29pno99D5++T4+fz++/b8/Jrl6Jnk58T1+qnt9pPk5fH6//f9/cP2+rvx+6nq7LPu9sfy+Zfm68Dy+dX095bn65fn6JXl5q/u9/79/3TZ7azs9tL09uX5+OD4+K/v+dr2+eP4+aju9q7u96/v+JHn9qvu95Pn6aru9/n9/8j1+pbo9pzq99H19cz1++/9/8rx9rfw+6Ho7Pb//Jvn59759PL9/5fl5bHt+Ibh9pzm6bLu+afo7P3//K/t+KXr9Y3m+Mjz+pLo9/f///7+/vT+/6rs+sP0+brw+pDn+Jbn6pTl5sn0+/X+/Yzl9/H7+qbq6cr3+qPo7YDf843k963t+bDv+Pr+/9f0+Jnk6nbX6r3v+v7+/6nu9XTX6p3p+afo7o3m9ND09Mzy9cry/Kvo65Tj57Hm7sz4+57q93XY7dz1+bLu9pTl6L/0+sv2/Zbj653p967u+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAAAAAAALAAAAAAZABkAAAj/ABnwGECwoMGDBwMISCBBAICHECNKnKhQIYYLHLqsaiKDTAgAUhJMlKhQwgoHZVj4UOInzIYEA0ZGLPllA4FbmezAgiAopkyICh0gCEAAiQg5IphcUfjzIdOHBB5VsQFFBiZUhECkSKEphwALCIA6hJrBVoYMdxpRWfSBRaU9BkA4GAvgKQACDfI2iNAAkpW9ESLkMQCArl0CDxI/+DGIlidDZ9iAwQIBgSSxPjuoUFGhRIUKUWqU6DRGl6MODGaIhUhAjQsgLkyUCmLCTQ04a45cwuVqdUwCKFAMORTHQCECBAwwIgADwJMAYiX8ftGC+gc9AMLG1MIAwADVTh1izRhAKtepWHSmtLoQIqYDAEJCQV8NYBKEHTjmJAFkgIuqIjDUgQcfAnhhgVgYABCDDpF44EEbihixRSJZUMIKEQSAYpdCMSAwQB+jUEADIhSkMsEEnFhCwwQUGPDGTAIEsAIDfxiwSSAH5KjjASeccAMECcxXlwAOQWdGGqKIocCSTCpgiiyEcSAWdBck4MASHfRQwJZcbvnKJ0IOyYAGAtQSlhOzLKDmmiOMgAYDFkj5kAY+NSXTBnWRaedPCIgkAAkBBCrooIQWmgAJAQEAOw==',
   help: 'data:image/gif;base64,R0lGODlhEAAPAIYAAPz8/Pv7+/r6+vHw5fHv5Ozr4ejn3eDj4uLi4uHg19D00snxyb/twN/f37fmt6nrqbXftt7e3t7c09nZ2dfX19bVy9PT09LRx77Yvs7Ozs3OzcTExLLMsru7u6PpqKTjpKbdpp/loI7djobfiX7jhXjffHfifo/Wj4TQhIDPgH3TfXjReHnNeqfHp5fMl5/BnovKi47AjpG8kYq6ipC4kHvGe4PBg4a+hoO7gnHicWXiZV/nYF3hXXHed2zccWTdZGjZbGfYa1/YYVrbWlnZWXHUcWnWbmnSaWXSaWPVZlrRW1bTVlXOVV/NYlPLU1bIV1bFWFvEW3XCdHG8cHa4d2m4aVu4WVi/WFHFUU/BT1G4UE24TUW6RIuui2C1XVGgUE+mTk6xTU2tSkasRkWsREWeRUS1Q0GxQP8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAGgALAAAAAAQAA8AAAi4ANEIHDgwBMGDBEcEARKkBMKBHnogQQEiChQjTRCS8PEkywoHAFRkGcOBoIkkTlIWERHgwxYqLDCgEeJjic0lCwQweKBkS4cyLaxcyYKFyBAFD34MGYIFR5cvaMS82FADi5McOnjwIBLlJw00XnBcqJABBRMmO3YwcTEDzEAyMTRISDDhhJIlRyyQkUGwChkbFAwUQAChAYwwD6ecqRFhAIEDZm48FCjFjJQGKbRMJiiFC5fNoAUGBAA7',
   search: 'data:image/gif;base64,R0lGODlhDwAPAIYAAP////7+/vz8/Pr6+vn5+fj4+N//497/4tv/39v93tj/3df+29T/2dT619n53NX52NH51dP41s/708760sv5z8n5zcj6zMb6yvf39/b29tL01c/00vPz8+fn59PT08zuz73mwbjivLLhtqjbrLLTs6HTpfy8PvS3PMTExKjAqJ3SoJK/lInBjIq+jZC5kZC4ke6yO6OWh6KVhqKVhZe2l6GTgJqJcYOvhIGwg4ymi4Okg4KhgYGggH+gfn6zgXiueXuje3mfeWubbH2ZfHGZcWaXZ3OWcnGScGWRZl2SXnGJcVyJXMKAIbt/KLl7JLV7JqZzHpttFppvHYJxW4FwV4FuVZZtIJZsHJlnF3xrUmdjY2ViYXVYLmpJIXhHDHFBCnFBCWtFGGA7Ef8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAGMALAAAAAAPAA8AAAiXAMcIHChwh5EeBBOOSaHDQwcSQHgoHIOCRgAACA4kcJFDYZACCy5UgJBgAxGFLwxYoBDBwQANNxSuUDDhQQECAz7gUPiDQYMBAwRkCCEk4YwtKiRkwMABRIsjBGdEgaKFxQgRJXwsIRjDigkmYpQUSYJkCEEZV040+VJl4hgbUmA8ATPF7RguWJx4yWJ3TI0uYaj0HZwwIAA7',
   members: 'data:image/gif;base64,R0lGODlhEwAPAIYAAP////T09Nzc3LD/uKbTtOvOnZ76onfteoHlg4Tjf2/+aHDTb2bPaf+7VP+wSf+uR/OuRuK8etK4hYzIoHzFd3K0hGT/WFj4TU/1RFzzVFLuSlXrT2TpYl7lX1bqU0TkPFHVTTHOKmPHXWK/ZFPHU0bBRjSwMS6rK/+jOumqQ/iUKNyiPuacNtaqY8epb8eaTtKULsiYQf2RMfSPMPiKLe2GLdSIIr+NRu59JsaDKtNqI7uqh6mpqb2URquLQJubm4mJiXSZW7qGJqGGW5drGJGCZXl5eXJycnJvZ2CqZFOogEOWRECUTyqTLl2LWGSEZD2RdR6MHmtqajxwMCZxNRRxFP8A/7ZlGrdSGmdhW4JSImFhYZBEGZczD34rLmZCOHkjDF8bAV5aWlNTU0REREk1KywsLEwoTVcnERQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAFYALAAAAAATAA8AAAjuAK0IHEhQoAsJLnYUtLJFihQxQAb2iFCgQIwiBMkc+cHDiJkjVnYIedGiRQwiA8mMGSPmSxcuZay8gLAiBQQIMJAINEOmzBUcMlBckdmgaFEWWXaa0UJjxowaWKzccED1wYMcUgSmScNFh1cdXKwMQUGWrJaIVraiwcIWCxiBNlTIvTKG4NYwXbqAKfMkSZAbOXxMWXjijBcvTk5ASTAhgIAKDJYQ3KDAAwIDBxRoUEIBAIERC0gMtgLCggIFHQYcyGCBiYjPDEiUiCIwBAbTGQ5wsICBiokmJUqYMFFF4IkQHy5Y+BAixMLn0KEHBAA7',
@@ -744,6 +745,7 @@ function classicDress(all) {
   classicProfile();
   classicForms();
   classicTwitter();
+  classicBottom();
   classicBarIcons();
   classicTopicOptions();
   classicFastReply();
@@ -970,6 +972,105 @@ function classicTwitter() {
     'background-image': `url("${oldButtons.twitter}")`, 'background-size': 'contain',
     'background-repeat': 'no-repeat', 'background-position': 'center', 'background-color': 'transparent',
     color: 'transparent', '-webkit-text-fill-color': 'transparent', 'min-width': '25px', 'min-height': '25px' }));
+}
+
+// the bottom of the old pages: theme chooser, the trail home, a bar of forum links and a radio bar
+function classicBottom() {
+  if (document.querySelector('[data-kds-bottom]')) return;
+  const box = document.createElement('div');
+  box.dataset.kdsBottom = '1';
+  set(box, { margin: '12px 0', 'font-family': 'Verdana, sans-serif', clear: 'both' });
+
+  // Choose a theme
+  const chooser = document.createElement('div');
+  const label = document.createElement('span');
+  label.textContent = 'Choose a theme: ';
+  const pick = document.createElement('select');
+  names.forEach(n => {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = 'KDS ' + n;
+    o.selected = n === current;
+    pick.appendChild(o);
+  });
+  pick.addEventListener('change', () => {
+    if (isNight()) save('kdsNightPick', { theme: pick.value, until: nightEnds() });
+    else localStorage.setItem('kdsTheme', pick.value);
+    location.reload();
+  });
+  set(pick, { 'font-family': 'Verdana, sans-serif', 'font-size': '11px', 'background-color': '#fff',
+    color: '#000', '-webkit-text-fill-color': '#000', border: '1px solid #999', 'border-radius': '0',
+    padding: '1px 2px', height: 'auto', width: 'auto', 'max-width': '60%', margin: '0 0 0 6px' });
+  chooser.append(label, pick);
+  set(chooser, { border: '2px solid #ccc', 'background-color': '#f7f7f7', color: '#555',
+    '-webkit-text-fill-color': '#555', 'font-size': '11px', padding: '5px 8px', margin: '0 0 14px',
+    display: 'flex', 'align-items': 'center' });
+  set(label, { color: '#555', '-webkit-text-fill-color': '#555', 'font-size': '11px' });
+
+  // the trail home
+  const trail = document.createElement('div');
+  const tri = document.createElement('img');
+  tri.src = oldButtons.tri;
+  tri.alt = '';
+  set(tri, { width: '16px', height: '16px', border: '0', 'border-radius': '0', 'max-width': 'none',
+             display: 'inline', 'vertical-align': 'middle', margin: '0 4px 0 0' });
+  const home = document.createElement('a');
+  home.href = '/';
+  home.textContent = 'Kerrydale Street - A Celtic Football Club forum';
+  set(home, { color: '#000', '-webkit-text-fill-color': '#000', 'text-decoration': 'underline',
+              'font-size': '12px' });
+  trail.append(tri, home);
+  set(trail, { margin: '0 0 10px', 'font-size': '12px' });
+
+  // the green bars of links
+  const bar = (items, lead) => {
+    const strip = document.createElement('div');
+    if (lead) {
+      const b = document.createElement('strong');
+      b.textContent = lead;
+      set(b, { color: '#000', '-webkit-text-fill-color': '#000', 'font-size': '10px', padding: '0 4px 0 8px' });
+      strip.appendChild(b);
+    }
+    items.forEach(([words, href], i) => {
+      const a = document.createElement('a');
+      a.textContent = words;
+      a.href = href;
+      if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+      set(a, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-weight': 'bold', 'font-size': '10px',
+        'text-decoration': 'none', padding: '0 5px', 'line-height': '18px', 'white-space': 'nowrap',
+        'border-right': i < items.length - 1 ? '1px solid #fff' : '0', display: 'inline-block' });
+      a.addEventListener('pointerenter', () => set(a, { 'background-color': '#000' }));
+      a.addEventListener('pointerleave', () => set(a, { 'background-color': 'transparent' }));
+      strip.appendChild(a);
+    });
+    set(strip, { 'background-color': '#629d68', border: '1px solid #000', padding: '3px 2px',
+                 margin: '0 0 10px', 'line-height': '18px' });
+    return strip;
+  };
+  const forums = bar([['All', '/'],
+    ['Celtic', '/celtic-football-club-discussion-forum-f5/'],
+    ['Tickets/Travel', '/cscs-tickets-and-travel-forum-f8/'],
+    ['Wiki', '/celtic-wiki-f10/'],
+    ['General', '/general-discussion-forum-f6/'],
+    ['Sport', '/sport-f19/'],
+    ['F&D', '/food-drink-f11/'],
+    ['Entertainment', '/entertainment-forum-f13/'],
+    ['Travel', '/travel-forum-f14/'],
+    ['Tipsters', '/tipsters-competitions-f15/'],
+    ['Tech', '/tech-and-games-f16/'],
+    ['KDS', '/site-suggestions-announcements-help-and-feedback-f17/'],
+    ['Repository', '/repository-for-exceptional-threads-f18/']]);
+  const radio = bar([['Radio Scotland', 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_scotland_fm'],
+    ['Clyde 1', 'https://planetradio.co.uk/clyde-1/'],
+    ['talkSPORT', 'https://talksport.com/radio/']], 'Radio:');
+
+  box.append(chooser, trail, forums, radio);
+  // after the page's own content (the wrapper round it lays its parts out in its own order)
+  const body = document.querySelector('#page-body');
+  const footer = document.querySelector('footer#footer, footer.site-footer');
+  if (body) body.after(box);
+  else if (footer) footer.before(box);
+  else document.body.appendChild(box);
 }
 
 // the old line at the very bottom
@@ -2864,7 +2965,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.41</div>
+      <div>Version 1.42</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
