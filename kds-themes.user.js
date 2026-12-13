@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.43
+// @version      1.44
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -733,6 +733,7 @@ function classicDress(all) {
     }));
   classicPostHeaders();
   classicPosterDetails();
+  classicCompactPosts();
   classicHeadings();
   classicLastPosts();
   classicSidebar();
@@ -1071,8 +1072,8 @@ function classicBottom() {
     ['KDS', '/site-suggestions-announcements-help-and-feedback-f17/'],
     ['Repository', '/repository-for-exceptional-threads-f18/']]);
   const radio = bar([['Radio Scotland', 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_scotland_fm'],
-    ['Clyde 1', 'https://planetradio.co.uk/clyde-1/'],
-    ['talkSPORT', 'https://talksport.com/radio/']], 'Radio:');
+    ['Clyde 1', 'https://radioplayer.planetradio.co.uk/'],
+    ['talkSPORT', 'https://talksport.com/']], 'Radio:');
 
   box.append(chooser, trail, forums, radio);
   // after the page's own content (the wrapper round it lays its parts out in its own order)
@@ -1103,7 +1104,7 @@ function classicActionBar() {
       'font-family': 'Verdana, sans-serif', 'margin-left': '4px' }));
     const search = barTop.querySelector('.search-box');
     if (search) {
-      set(search, { flex: '1 1 160px', 'max-width': '260px', 'margin-left': 'auto', padding: '0', border: '0',
+      set(search, { flex: '1 1 120px', 'max-width': '260px', 'margin-left': 'auto', padding: '0', border: '0',
                     'background-color': 'transparent', 'box-shadow': 'none', height: 'auto' });
       search.querySelectorAll('form, fieldset').forEach(f => set(f, { display: 'flex', margin: '0', padding: '0',
         border: '0', 'background-color': 'transparent', height: 'auto', 'align-items': 'stretch' }));
@@ -1119,27 +1120,30 @@ function classicActionBar() {
           'font-size': '11px', 'background-color': 'transparent' }));
       }
     }
-    // "46974 topics" small, on the right of the line
+    // "Mark topics read • 46974 topics" and the page numbers on one line underneath
     barTop.querySelectorAll('.pagination').forEach(p => {
       if (getComputedStyle(p).display === 'none') return;
-      set(p, { 'flex-basis': '100%', 'text-align': 'right', 'font-size': '11px', margin: '0', padding: '0',
-               'min-height': '0', display: 'block' });
+      set(p, { 'flex-basis': '100%', 'font-size': '11px', margin: '0', padding: '0', 'min-height': '0',
+               display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', 'justify-content': 'flex-end',
+               gap: '2px 6px', 'text-align': 'right' });
       // "Mark topics read • 46974 topics" on one line
       p.querySelectorAll(':scope > .viewforum-mark-actions, :scope > .viewforum-topic-count, ' +
                          ':scope > .viewforum-mark-actions > *').forEach(el => {
         // left alone if hidden (the "Hide Mark topics read" setting)
         if (getComputedStyle(el).display === 'none') return;
         set(el, { display: 'inline', 'font-size': '11px', margin: '0', padding: '0', float: 'none',
-                  position: 'static' });
+                  position: 'static', flex: '0 1 auto', width: 'auto', height: 'auto', 'min-height': '0',
+                  'line-height': '1.4' });
       });
       const sep = p.querySelector('.viewforum-count-sep');
-      const mark = p.querySelector('.viewforum-mark-actions');
-      if (sep && mark && getComputedStyle(mark).display !== 'none')
+      const mark = p.querySelector('.viewforum-mark-actions a.mark, .viewforum-mark-actions a');
+      if (sep && mark && !cfg.hideMarkRead && getComputedStyle(mark).display !== 'none' &&
+          !p.querySelector('[data-kds-pgroup]'))
         set(sep, { display: 'inline', margin: '0 4px' });
       // the page numbers below, as small text links like the old board's
       p.querySelectorAll(':scope > ul').forEach(ul => {
         set(ul, { display: 'flex', 'flex-wrap': 'wrap', 'justify-content': 'flex-end', 'align-items': 'center',
-                  gap: '0', margin: '6px 0 0', padding: '0' });
+                  gap: '0', margin: '0 0 0 auto', padding: '0' });
         ul.querySelectorAll(':scope > li').forEach(li => {
           set(li, { margin: '0', padding: '0', 'background-color': 'transparent', border: '0',
                     'min-width': '0', width: 'auto', height: 'auto' });
@@ -1153,6 +1157,21 @@ function classicActionBar() {
           if (now && !/^\[/.test(now.textContent)) now.textContent = '[' + now.textContent.trim() + ']';
         });
       });
+      // the topic count goes on the line with the page numbers; "Mark topics read" after them
+      const count = p.querySelector(':scope > .viewforum-topic-count');
+      const pages = p.querySelector(':scope > ul');
+      if (count && pages && !p.querySelector('[data-kds-pgroup]')) {
+        const group = document.createElement('span');
+        group.dataset.kdsPgroup = '1';
+        set(group, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', 'justify-content': 'flex-end',
+                     gap: '0 8px', 'margin-left': 'auto', flex: '0 1 auto' });
+        p.prepend(group);
+        group.append(count, pages);
+        set(pages, { margin: '0' });
+        if (sep) set(sep, { display: 'none' });
+        const actions = p.querySelector(':scope > .viewforum-mark-actions');
+        if (actions) set(actions, { 'margin-left': 'auto' });
+      }
     });
   });
 }
@@ -1218,12 +1237,43 @@ function classicTopicOptions() {
   });
   // the button sits to the left of "Pages:", as in 2008; the options open underneath
   const line = document.createElement('div');
-  set(line, { display: 'flex', 'align-items': 'flex-start', gap: '8px', width: '100%' });
+  set(line, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 8px', width: '100%' });
   pager.before(wrap);
   wrap.append(line, box);
   line.append(button, pager);
-  set(pager, { flex: '1 1 auto', margin: '2px 0', width: 'auto', 'min-width': '0' });
-  set(wrap, { width: '100%', margin: '8px 0' });
+  set(pager, { flex: '1 1 200px', margin: '2px 0', width: 'auto', 'min-width': '0' });
+  set(wrap, { width: '100%', margin: '4px 0' });
+  // the sort button joins the same line, instead of sitting alone under it
+  const sort = document.querySelector('form.topic-display-options-form');
+  if (sort) {
+    line.appendChild(sort);
+    set(sort, { margin: '0 0 0 auto', flex: 'none', padding: '0' });
+    sort.querySelectorAll('.sort-tools, .sort-tools > .button').forEach(el => set(el, { margin: '0',
+      'min-height': '0', height: 'auto', padding: '2px 4px', 'background-color': 'transparent',
+      border: '0', 'box-shadow': 'none' }));
+  }
+  // the strip it came from: no space left over
+  const lane = wrap.closest('.topic-pagination-bar');
+  if (lane) [lane, ...lane.querySelectorAll('.topic-pagination-lane')].forEach(el =>
+    set(el, { margin: '0', padding: '0', 'min-height': '0', height: 'auto' }));
+  // "Replies: 1067  Page 1 of 54  Subscribed" as one small line of text above
+  document.querySelectorAll('.topic-overview-meta').forEach(meta => {
+    set(meta, { display: 'block', margin: '4px 0', padding: '0', gap: '0', 'line-height': '1.6' });
+    meta.querySelectorAll('.topic-overview-chip').forEach(chip => {
+      set(chip, { display: 'inline', 'background-color': 'transparent', 'background-image': 'none',
+        border: '0', 'box-shadow': 'none', padding: '0', margin: '0 12px 0 0', 'min-height': '0',
+        height: 'auto', 'font-size': '11px', 'font-family': 'Verdana, sans-serif',
+        color: '#000', '-webkit-text-fill-color': '#000', 'white-space': 'normal' });
+      chip.querySelectorAll('*').forEach(el => set(el, { 'font-size': '11px', 'background-color': 'transparent',
+        color: '#000', '-webkit-text-fill-color': '#000', margin: '0', padding: '0', display: 'inline' }));
+      chip.querySelectorAll('i').forEach(i => set(i, { 'margin-right': '4px' }));
+    });
+  });
+  // no rule and gap between that line and the buttons under it
+  document.querySelectorAll('.topic-action-bar').forEach(bar => set(bar, { 'margin-top': '4px',
+    'padding-top': '0', 'border-top': '0' }));
+  document.querySelectorAll('.topic-info-panel').forEach(panel => set(panel, { 'padding-top': '10px',
+    'padding-bottom': '6px', 'margin-bottom': '6px' }));
 }
 
 // the quick reply box at the bottom of a thread, as the old Fast Reply, with a FAST REPLY
@@ -1319,34 +1369,33 @@ function classicFolders() {
       : (moved ? 'moved topic' : locked ? 'locked topic, ' : hot ? 'hot topic, ' : '') +
       (moved ? '' : fresh ? 'new posts' : 'no new posts');
     img.title = img.alt;
-    set(img, { float: forum ? 'none' : 'left', width: forum ? '29px' : '16px', height: forum ? '25px' : '16px',
-               margin: forum ? '0' : '3px 8px 0 0',
+    set(img, { width: forum ? '29px' : '16px', height: forum ? '25px' : '16px',
                border: '0', 'border-radius': '0', 'max-width': 'none' });
-    if (forum) {
-      // forums: the shirt in a cell of its own down the left, centred, as on the old board
-      const inset = Math.max(0, Math.round(name.getBoundingClientRect().left -
-                                           item.getBoundingClientRect().left)) || 16;
-      const cell = document.createElement('span');
-      cell.dataset.kdsShirt = '1';
-      // a 56px cell from the row's own left edge, shirt in the middle of it; the writing starts after
-      set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: '56px',
-        display: 'flex', 'align-items': 'center', 'justify-content': 'center',
-        padding: '0', margin: '0', 'box-sizing': 'border-box', 'border-right': '1px solid #fff',
-        'background-color': '#e7e7e7', 'pointer-events': 'none', 'z-index': '1' });
-      cell.appendChild(img);
-      set(item, { position: 'relative' });
-      set(name, { 'padding-left': Math.max(0, 64 - inset) + 'px', 'box-sizing': 'border-box' });
-      item.prepend(cell);
-    } else name.prepend(img);
+    // the picture in a cell of its own down the left of the row, centred both ways, as on the old
+    // board (forums: the shirt in a 56px cell; topics: the folder, and the pin for stickies, in 40px)
+    const width = forum ? 56 : 40;
+    const inset = Math.max(0, Math.round(name.getBoundingClientRect().left -
+                                         item.getBoundingClientRect().left)) || 16;
+    const cell = document.createElement('span');
+    cell.dataset.kdsShirt = '1';
+    set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: width + 'px',
+      display: 'flex', 'align-items': 'center', 'justify-content': 'center', gap: '2px',
+      padding: '0', margin: '0', 'box-sizing': 'border-box', 'border-right': '1px solid #fff',
+      'background-color': '#e7e7e7', 'pointer-events': 'none', 'z-index': '1' });
+    set(img, { float: 'none', margin: '0', display: 'block' });
+    cell.appendChild(img);
+    set(item, { position: 'relative' });
+    set(name, { 'padding-left': Math.max(0, width + 8 - inset) + 'px', 'box-sizing': 'border-box' });
+    item.prepend(cell);
     // pinned topics: the old pin beside the folder, and "Sticky:" before the title
     if (/sticky|announce/.test(row.className)) {
       const pin = document.createElement('img');
       pin.dataset.kdsFolder = 'pin';
       pin.src = oldButtons.pinned;
       pin.alt = pin.title = 'Sticky';
-      set(pin, { float: 'left', width: '12px', height: '16px', margin: '2px 6px 0 -2px',
+      set(pin, { display: 'block', width: '12px', height: '16px', margin: '0',
                  border: '0', 'border-radius': '0', 'max-width': 'none' });
-      img.after(pin);
+      img.before(pin);
       const title = name.querySelector('a.topictitle');
       name.querySelectorAll('.topic-status-chip--sticky').forEach(c => set(c, { display: 'none' }));
       if (title && !title.parentElement.querySelector('[data-kds-sticky]')) {
@@ -1486,6 +1535,68 @@ function classicPosterDetails() {
     stats.after(details);
     set(stats, { display: 'none' });
     profile.querySelectorAll('.profile-rank.rank-img').forEach(e => set(e, { display: 'none' }));
+  });
+}
+
+// phones: the poster's picture, title and counts go into the grey Posted strip, instead of a
+// block of their own above each post (wider screens keep the old column down the side)
+function classicCompactPosts() {
+  if (!document.getElementById('kds-compact')) {
+    const css = document.createElement('style');
+    css.id = 'kds-compact';
+    css.textContent = `
+      [data-kds-av], [data-kds-mini], [data-kds-br] { display:none !important; }
+      @media (max-width: 699px) {
+        div.post .post-profile-block { display:none !important; }
+        [data-kds-av] { display:block !important; float:left; }
+        [data-kds-mini] { display:inline !important; }
+        [data-kds-br] { display:block !important; height:0; }
+        p.author[data-kds-compact] { display:flow-root !important; padding-right:34px !important; }
+      }`;
+    document.head.appendChild(css);
+  }
+  document.querySelectorAll('div.post').forEach(post => {
+    const author = post.querySelector('.pb1 p.author');
+    const posted = author && author.querySelector('[data-kds-posted]');
+    const profile = post.querySelector('dl.postprofile');
+    if (!posted || !profile || author.dataset.kdsCompact) return;
+    author.dataset.kdsCompact = '1';
+    // a small copy of the picture on the left
+    const pic = profile.querySelector('a.avatar');
+    if (pic) {
+      const av = pic.cloneNode(true);
+      av.dataset.kdsAv = '1';
+      av.removeAttribute('id');
+      set(av, { width: '34px', height: '34px', margin: '2px 8px 0 0', padding: '0', overflow: 'hidden',
+                'box-sizing': 'border-box', position: 'static' });
+      av.querySelectorAll('*').forEach(el => set(el, { display: 'block', width: '100%', height: '100%',
+        'background-size': 'cover', 'background-position': 'center', position: 'static', margin: '0',
+        padding: '0', 'border-radius': '0' }));
+      author.prepend(av);
+    }
+    // "Older than dirt · 22K posts · 19,197 likes" beside the name
+    const bits = [];
+    const rank = profile.querySelector('.profile-rank-name');
+    if (rank && rank.textContent.trim()) bits.push(rank.textContent.trim());
+    profile.querySelectorAll('.user-statistics [title]').forEach(stat => {
+      const m = stat.title.match(/^([\d.,]+[KMkm]?)\s+(Posts|Likes)/i);
+      if (m) bits.push(m[1] + ' ' + m[2].toLowerCase());
+    });
+    const name = posted.querySelector('[data-kds-name]');
+    const mini = document.createElement('span');
+    mini.dataset.kdsMini = '1';
+    bits.forEach((bit, i) => {
+      const part = document.createElement('span');
+      part.textContent = bit + (i < bits.length - 1 ? ' ·' : '');
+      set(part, { 'white-space': 'nowrap' });
+      mini.append(part, ' ');
+    });
+    set(mini, { 'font-size': '10px', color: '#555', '-webkit-text-fill-color': '#555',
+                'font-weight': 'normal' });
+    const br = document.createElement('span');
+    br.dataset.kdsBr = '1';
+    if (name) name.after(mini, br);
+    else posted.prepend(mini, br);
   });
 }
 
@@ -2293,7 +2404,9 @@ function trackReading() {
       else location.href = spot.url + '#kdsPost=' + spot.n;
     });
     back.style.cssText += 'position:fixed;left:12px;bottom:15px;z-index:999999;font-size:14px !important;';
+    back.dataset.kdsFloat = 'left';
     document.body.appendChild(back);
+    keepOnScreen();
     const gone = () => {
       const now = onScreenNumbers();
       if (now.length && Math.max(...now) >= spot.n) { back.remove(); window.removeEventListener('scroll', gone); }
@@ -2432,6 +2545,8 @@ function hideMarkRead() {
         /[?&]mark=(topics|forums)/.test(el.getAttribute('href') || ''))
       set(el, { display: 'none' });
   });
+  // the " • " that sat between the button and the topic count goes with it
+  document.querySelectorAll('.viewforum-count-sep').forEach(sep => set(sep, { display: 'none' }));
 }
 
 // the little "#14" labels on each post
@@ -2791,7 +2906,8 @@ function tidyPager() {
         .row .on { background:#018749; color:#fff; -webkit-text-fill-color:#fff; border-color:#018749; }` : ''}
         ${current === 'Classic' ? `
         /* the 2008 board: a plain line of text links */
-        .info { font:11px Verdana, sans-serif; margin:4px 0 0; }
+        .line { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
+        .info { font:11px Verdana, sans-serif; margin:0 0 0 auto; gap:8px; }
         .info a::before { content:"( "; } .info a::after { content:" )"; }
         .info a:empty { display:none; }
         .row { display:block; font:12px Verdana, sans-serif; line-height:2; }
@@ -2804,7 +2920,7 @@ function tidyPager() {
         .row .gap { text-decoration:none; }
         @media (min-width: 900px) { .row, .row a, .row span { font-size:11px; } }` : ''}
       </style>
-      ${current === 'Classic' ? '<div class="row"></div><div class="info"><a></a><span class="total"></span></div>'
+      ${current === 'Classic' ? '<div class="line"><div class="row"></div><div class="info"><a></a><span class="total"></span></div></div>'
         : '<div class="info"><a></a><span class="total"></span></div><div class="row"></div>'}`;
 
     const link = root.querySelector('.info a');
@@ -3052,7 +3168,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.43</div>
+      <div>Version 1.44</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -3304,8 +3420,51 @@ const toggle = makeButton('☰', () => {
   const open = bar.style.display === 'none';
   bar.style.display = open ? 'flex' : 'none';
   toggle.textContent = open ? '✕' : '☰';
+  keepOnScreen();
 });
 toggle.style.cssText = look + 'position:fixed;right:12px;bottom:15px;z-index:999999;font-size:18px !important;';
+toggle.dataset.kdsFloat = 'right';
+bar.dataset.kdsFloat = 'bar';
+
+// ---------- Buttons that stay put ----------
+// On a phone the ☰ button, its bar and the Back button keep the same size and the same corner of
+// the screen whatever the zoom: desktop mode draws the page small and pinching blows it up, so they
+// are scaled back by the same amount and placed by the part of the page actually on screen.
+const touchScreen = matchMedia('(hover: none)').matches || navigator.maxTouchPoints > 0;
+let floatQueued = false;
+function keepOnScreen() {
+  const vv = window.visualViewport;
+  if (!touchScreen || !vv) return;
+  // the screen's width at normal phone size (Android gives it for the way the phone is held)
+  const across = screen.width;
+  if (!across) return;
+  const k = Math.min(5, Math.max(0.2, vv.width / across));
+  const put = (el, props) => Object.entries(props).forEach(([p, v]) => el.style.setProperty(p, v, 'important'));
+  document.querySelectorAll('[data-kds-float]').forEach(el => {
+    if (el.style.display === 'none' || !el.isConnected) return;
+    const kind = el.dataset.kdsFloat;
+    put(el, { right: 'auto', bottom: 'auto', transform: 'scale(' + k + ')',
+              'transform-origin': kind === 'right' ? 'right bottom' : 'left bottom' });
+    if (kind === 'bar') put(el, { width: Math.max(100, vv.width / k - 16) + 'px', 'box-sizing': 'border-box',
+                                  'max-height': Math.round(vv.height / k * 0.6) + 'px' });
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const gap = kind === 'bar' ? 65 : 15;
+    const left = kind === 'right' ? vv.offsetLeft + vv.width - 12 * k - w
+      : vv.offsetLeft + (kind === 'bar' ? 8 : 12) * k;
+    put(el, { left: left + 'px', top: (vv.offsetTop + vv.height - gap * k - h) + 'px' });
+  });
+}
+function queueKeepOnScreen() {
+  if (floatQueued) return;
+  floatQueued = true;
+  requestAnimationFrame(() => { floatQueued = false; keepOnScreen(); });
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', queueKeepOnScreen);
+  visualViewport.addEventListener('scroll', queueKeepOnScreen);
+}
+window.addEventListener('scroll', queueKeepOnScreen, { passive: true });
+window.addEventListener('resize', queueKeepOnScreen);
 
 // ---------- Text size and themes ----------
 const pageElements = () => [...document.querySelectorAll('body *')]
@@ -3502,6 +3661,7 @@ fixes.textContent = `
 `;
 document.head.appendChild(fixes);
 document.body.append(bar, toggle);
+keepOnScreen();
 apply();
 if (size) resize();
 trimAvatars();
