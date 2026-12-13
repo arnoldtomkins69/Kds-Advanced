@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.29
+// @version      1.30
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -665,6 +665,195 @@ function classicDress(all) {
       if (el.matches('img, a, [data-kds-qhead]') || el.closest('[data-kds-qhead]')) return;
       set(el, { color: '#003000', '-webkit-text-fill-color': '#003000' });
     }));
+  classicPostHeaders();
+  classicPosterDetails();
+  classicHeadings();
+  classicLastPosts();
+  classicSidebar();
+}
+
+// "11:26 PM - Dec 06, 2026" (the forum's exact time) written the old way: "Dec 6 2026, 11:26 PM"
+function oldDate(exact) {
+  const m = (exact || '').match(/(\d{1,2}):(\d{2})\s*([AP]M)\s*-\s*([A-Z][a-z]{2})\w*\s+(\d{1,2}),\s*(\d{4})/);
+  if (!m) return '';
+  return m[4] + ' ' + Number(m[5]) + ' ' + m[6] + ', ' + m[1].padStart(2, '0') + ':' + m[2] + ' ' + m[3];
+}
+
+// a grey strip at the top of each post: "Posted: Dec 6 2026, 11:26 PM"
+function classicPostHeaders() {
+  document.querySelectorAll('div.post_content').forEach(box => {
+    const strip = box.querySelector(':scope > .pb1');
+    const author = strip && strip.querySelector('p.author');
+    if (!author) return;
+    if (!author.querySelector('[data-kds-posted]')) {
+      const when = author.querySelector('.posttime');
+      const span = when && when.querySelector('.timespan');
+      const text = oldDate(span && span.title) || (when ? when.textContent.trim() : '');
+      const posted = document.createElement('span');
+      posted.dataset.kdsPosted = '1';
+      const b = document.createElement('b');
+      b.textContent = 'Posted: ';
+      posted.append(b, text + '  ');
+      if (when) {
+        when.before(posted);
+        set(when, { display: 'none' });   // kept for the bookmarks, which read it
+      } else author.prepend(posted);
+      author.querySelectorAll(':scope > i.fa-clock-o').forEach(i => set(i, { display: 'none' }));
+    }
+    // stretch the strip to the edges of the post
+    const pad = getComputedStyle(box);
+    set(strip, { 'background-color': '#e7e7e7', 'background-image': 'none',
+      'margin-top': '-' + pad.paddingTop, 'margin-left': '-' + pad.paddingLeft,
+      'margin-right': '-' + pad.paddingRight, 'margin-bottom': '8px',
+      'padding-left': pad.paddingLeft, 'padding-right': pad.paddingRight,
+      'padding-top': '4px', 'padding-bottom': '4px', 'border-bottom': '1px solid #fff' });
+    strip.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+    set(author, { margin: '0', 'font-size': '10px', color: '#000', '-webkit-text-fill-color': '#000' });
+  });
+}
+
+// under each name, as the old board had it: title, then Posts and Likes written out
+function classicPosterDetails() {
+  document.querySelectorAll('dl.postprofile').forEach(profile => {
+    if (profile.querySelector('[data-kds-details]')) return;
+    const stats = profile.querySelector('.user-statistics');
+    const name = profile.querySelector('.thread-user-name');
+    if (!stats || !name) return;
+    const lines = [];
+    const rank = profile.querySelector('.profile-rank .profile-rank-name');
+    if (rank && rank.textContent.trim()) lines.push(rank.textContent.trim(), '');
+    stats.querySelectorAll('[title]').forEach(stat => {
+      const m = stat.title.match(/^([\d.,]+[KMkm]?)\s+(Posts|Likes)/i);
+      if (m) lines.push(m[2].replace(/^./, c => c.toUpperCase()) + ': ' + m[1]);
+    });
+    if (!lines.length) return;
+    const details = document.createElement('div');
+    details.dataset.kdsDetails = '1';
+    lines.forEach((line, i) => {
+      if (i) details.appendChild(document.createElement('br'));
+      details.append(line);
+    });
+    set(details, { 'font-size': '10px', 'line-height': '1.4', 'margin-top': '4px',
+                   color: '#000', '-webkit-text-fill-color': '#000', 'font-family': 'Verdana, sans-serif' });
+    stats.after(details);
+    set(stats, { display: 'none' });
+    profile.querySelectorAll('.profile-rank.rank-img').forEach(e => set(e, { display: 'none' }));
+  });
+}
+
+// column headings worded as on the old board
+function classicHeadings() {
+  const names = { topics: 'Topic Title', forums: 'Forum', forum: 'Forum', replies: 'Replies',
+                  posts: 'Replies', views: 'Views' };
+  document.querySelectorAll('li.header dl').forEach(row => {
+    if (row.dataset.kdsWords) return;
+    row.dataset.kdsWords = '1';
+    const topicList = /^topics$/i.test((row.querySelector('dt') || {}).textContent.trim());
+    row.querySelectorAll('dt .list-inner, dt, dd').forEach(cell => {
+      if (cell.children.length && !cell.matches('dt')) return;
+      const target = cell.matches('dt') ? (cell.querySelector('.list-inner') || cell) : cell;
+      if (target.children.length) return;
+      const words = target.textContent.trim().toLowerCase();
+      if (words === 'last post') target.textContent = topicList ? 'Last Action' : 'Last Post Info';
+      else if (names[words]) target.textContent = names[words];
+    });
+    // the forum list's Topics column keeps its name
+    const first = row.querySelector('dd.topics');
+    if (first && first.textContent.trim() === 'Topic Title') first.textContent = 'Topics';
+  });
+}
+
+// the Last Post column: "Dec 13 2026, 02:06 PM / In: topic / By: name" (forum list)
+// or "Dec 13 2026, 10:09 AM / Last Post by: name" (topic list)
+function classicLastPosts() {
+  document.querySelectorAll('li.row dd.lastpost').forEach(cell => {
+    if (cell.querySelector('[data-kds-last]')) return;
+    const span = cell.querySelector('.lastposttime .timespan');
+    const when = oldDate(span && span.title) || (span ? span.textContent.trim() : '');
+    const subject = cell.querySelector('a.lastsubject');
+    const who = cell.querySelector('a.username, a.username-coloured');
+    const jump = cell.querySelector('a[title="Go to last post"], a[title="View the latest post"]');
+    if (!who) return;
+    const box = document.createElement('div');
+    box.dataset.kdsLast = '1';
+    const line = (...parts) => {
+      const div = document.createElement('div');
+      div.append(...parts);
+      box.appendChild(div);
+    };
+    const copy = a => {
+      const c = document.createElement('a');
+      c.href = a.href;
+      c.textContent = a.textContent.trim();
+      if (a.getAttribute('style')) c.setAttribute('style', a.getAttribute('style'));
+      return c;
+    };
+    if (when) line(when);
+    if (subject) {
+      line('In: ', copy(subject));
+      line('By: ', copy(who));
+    } else {
+      const by = document.createElement('a');
+      by.href = jump ? jump.href : who.href;
+      by.textContent = 'Last Post by:';
+      const name = document.createElement('b');
+      name.appendChild(copy(who));
+      line(by, ' ', name);
+    }
+    set(box, { 'font-size': '10px', 'line-height': '1.5', 'text-align': 'left' });
+    [...cell.children].forEach(el => set(el, { display: 'none' }));
+    cell.appendChild(box);
+  });
+}
+
+// the right-hand boxes on the main page: green title bars, and the numbers written out
+// as the old Board Statistics did
+function classicSidebar() {
+  document.querySelectorAll('.alt_block').forEach(block => {
+    const title = block.querySelector('.alt-block-title');
+    if (!title || block.dataset.kdsDone) return;
+    block.dataset.kdsDone = '1';
+    set(block, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
+                 padding: '0', 'background-color': '#fff' });
+    // title bar right to the edges, the rest keeps a little room
+    const inner = block.querySelector(':scope > .inner');
+    if (inner) {
+      set(inner, { padding: '0' });
+      [...inner.children].forEach(el => { if (el !== title) set(el, { padding: '6px' }); });
+    }
+    set(title, { 'background-color': '#629d68', 'background-image': 'none', color: '#fff',
+                 '-webkit-text-fill-color': '#fff', 'font-weight': 'bold', 'letter-spacing': '1px',
+                 padding: '8px 5px', margin: '0', 'text-transform': 'capitalize' });
+    title.querySelectorAll('*').forEach(el => set(el, { color: '#fff',
+      '-webkit-text-fill-color': '#fff', 'background-color': 'transparent' }));
+    const stats = block.querySelector('.stat-block.statistics');
+    if (!stats) return;
+    const label = title.querySelector('.alt-block-title-font-bold') || title;
+    label.textContent = 'Board Statistics';
+    const number = word => {
+      const box = [...stats.querySelectorAll('.stat-content')].find(c =>
+        new RegExp('^' + word + '$', 'i').test(c.textContent.replace(/[\d.,kmKM\s]+/, '').trim()));
+      const n = box && box.querySelector('[title]');
+      return n ? Number(n.title).toLocaleString('en-GB') : '';
+    };
+    const members = [...document.querySelectorAll('a, span')].map(e =>
+      (e.textContent.match(/^\s*([\d,]+)\s+Members\s*$/i) || [])[1]).find(Boolean);
+    const text = document.createElement('div');
+    text.dataset.kdsStats = '1';
+    const lines = [
+      number('Posts') && 'Our members have made a total of ' + number('Posts') + ' posts',
+      number('Topics') && 'in ' + number('Topics') + ' topics, with ' + number('Likes') + ' likes',
+      members && 'We have ' + members + ' registered members',
+    ].filter(Boolean);
+    lines.forEach((l, i) => {
+      if (i) text.appendChild(document.createElement('br'));
+      text.append(l);
+    });
+    set(text, { padding: '6px', 'font-size': '11px', 'line-height': '1.5',
+                'background-color': '#e7e7e7', color: '#000', '-webkit-text-fill-color': '#000' });
+    stats.after(text);
+    set(stats, { display: 'none' });
+  });
 }
 
 // ---------- Word filter and highlighter ----------
@@ -849,14 +1038,41 @@ function scoreboard() {
   if (status === 'FT' || status === 'AET') {
     const clip = document.createElement('a');
     clip.textContent = '▶ Highlights';
-    clip.href = 'https://www.google.com/search?q=' +
-      encodeURIComponent(home + ' v ' + away + ' highlights');
+    const search = extra => 'https://www.google.com/search?q=' +
+      encodeURIComponent(home + ' v ' + away + ' highlights' + (extra ? ' ' + extra : ''));
+    clip.href = search();
     clip.target = '_blank';
     clip.rel = 'noopener';
     q('.clips').appendChild(clip);
+    // add the date the thread was started (post #1), which is normally match day
+    matchDay().then(day => { if (day) clip.href = search(day); });
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+}
+
+// the date of post #1 in this thread, e.g. "6 December 2026" (fetches page 1 if needed)
+async function matchDay() {
+  const firstPost = doc => {
+    const label = [...doc.querySelectorAll('a.unread span, a.unread')]
+      .find(e => e.textContent.trim() === '#1');
+    const post = label && label.closest('div.post');
+    const time = post && post.querySelector('time[datetime]');
+    if (!time) return '';
+    const date = new Date(time.getAttribute('datetime'));
+    return isNaN(date) ? '' : date.toLocaleDateString('en-GB',
+      { day: 'numeric', month: 'long', year: 'numeric' });
+  };
+  const here = firstPost(document);
+  if (here) return here;
+  try {
+    const page1 = location.href.split('#')[0]
+      .replace(/-s\d+(?=\.html)/, '').replace(/([?&])start=\d+&?/, '$1');
+    const html = await (await fetch(page1, { credentials: 'include' })).text();
+    return firstPost(new DOMParser().parseFromString(html, 'text/html'));
+  } catch (e) {
+    return '';
+  }
 }
 
 // ---------- Signatures, avatars, media ----------
@@ -1546,7 +1762,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.29</div>
+      <div>Version 1.30</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
