@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.19
+// @version      1.20
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -639,6 +639,7 @@ function tapToLoad() {
     const src = lazy || el.getAttribute('src');
     if (!src) return;
     if (frame && !videoSites.test(src)) return;
+    if (frame && !lazy && (el.offsetWidth < 100 || el.offsetHeight < 60)) return;
     if (!frame && /smil|emoji|avatar/i.test(el.className + src)) return;
     el.dataset.kdsTap = '1';
     const display = el.style.display;
@@ -1143,9 +1144,22 @@ async function savePageCode(note) {
     .replace(/([?&;]sid=)[0-9a-f]{16,}/gi, '$1x')
     .replace(new RegExp('(name=["\']' + token + '["\'][^>]*?value=["\'])[^"\']*', 'gi'), '$1x')
     .replace(new RegExp('(value=["\'])[^"\']*(["\'][^>]*?name=["\']' + token + '["\'])', 'gi'), '$1x$2');
+  // the site's stylesheets, so the page can be shown with its real look
+  const css = [];
+  const grab = (sheet, depth) => {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { css.push('/* not readable: ' + sheet.href + ' */'); return; }
+    css.push('/* ===== ' + sheet.href + ' ===== */');
+    for (const rule of rules) {
+      if (rule.styleSheet && depth < 5) grab(rule.styleSheet, depth + 1);
+      else css.push(rule.cssText);
+    }
+  };
+  [...document.styleSheets].filter(sh => sh.href).forEach(sh => grab(sh, 0));
   const text = '<!-- KDS page code: ' + location.pathname + ' -->\n' +
     '<!-- ===== AS SENT BY THE FORUM ===== -->\n' + clean(raw) +
-    '\n<!-- ===== AS SHOWN, AFTER THE SCRIPT ===== -->\n' + clean(live);
+    '\n<!-- ===== AS SHOWN, AFTER THE SCRIPT ===== -->\n' + clean(live) +
+    '\n<!-- ===== STYLESHEETS ===== -->\n<style>\n' + css.join('\n') + '\n</style>';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   a.download = 'kds-' + (location.pathname.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'home') + '.txt';
@@ -1214,7 +1228,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.19</div>
+      <div>Version 1.20</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1504,7 +1518,10 @@ function closeGaps() {
   document.querySelectorAll('body div, body aside, body ins, body li').forEach(el => {
     if (el.offsetHeight < 120 || el.innerText.trim()) return;
     if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager')) return;
-    if (getComputedStyle(el).position === 'fixed') return;
+    // narrow strips (the unread marker), things laid on top (the tap-anywhere link)
+    // and anything holding a link are there for a reason
+    if (el.offsetWidth < 40 || /^(fixed|absolute)$/.test(getComputedStyle(el).position)) return;
+    if (el.querySelector('a[href]')) return;
     if (el.matches('[class*="avatar"]') || el.querySelector('[class*="avatar"]') ||
         hasPicture(el)) return;
     if ([...el.querySelectorAll('iframe')].some(isVideo)) return;

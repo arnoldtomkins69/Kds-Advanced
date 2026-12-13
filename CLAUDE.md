@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.19. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.20. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -43,7 +43,12 @@ Current version: 1.19. I use Violentmonkey on an Android phone, sometimes with t
   Settings has "Save this page's code for Claude": it downloads a .txt with the page as the
   forum sent it and as shown after the script (scripts and login tokens removed). Ask me to
   upload those files rather than guessing at the HTML.
-- The real forum's HTML has never been inspected directly. Changes were tested with
+- Real HTML seen (Dec 2026, home + Celtic forum): phpBB "Tapatalk" style. Topic rows are
+  ul.topiclist > li.row > dl.row-item > dt.item-name + dd.posts/.views/.lastpost; each row has
+  an empty div.unread-mark (home: div.forum-unread-mark strip) holding a.row-item-link over the
+  whole row. Header: div.headerbar > #site-description > h1. Pages: name-t123.html, -s20.html.
+  Profiles: memberlist.php?mode=viewprofile. Main CSS (stylesheet.css) is added by the site's JS.
+- Before Dec 2026 the real forum's HTML had never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
@@ -58,3 +63,4 @@ Rangers emote, avatar trim straight away after leaving Original, less lag when s
 1.17: new Classic theme.
 1.18: post buttons styled the same whether logged in or not (row found without Share).
 1.19: Settings button to save the page's code to a file.
+1.20: stop hiding row links/unread markers, no tap button for hidden Twitter frames, save button includes stylesheets.
