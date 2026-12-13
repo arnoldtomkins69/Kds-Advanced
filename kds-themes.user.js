@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.48
+// @version      1.49
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2622,7 +2622,21 @@ const idFrom = (url, kinds) => lastId(url.pathname, kinds) ||
     const v = new URLSearchParams(url.search).get(k) || '';
     return /^\d+$/.test(v) ? k + v : '';
   }).find(Boolean);
-const threadId = idFrom(location, 't');
+// links straight to a post (viewtopic.php?p=123#p123) don't say which thread: the page does
+function pageThreadId() {
+  const data = document.querySelector('.topic_data_for_js[data-topic]');
+  try {
+    const id = data && JSON.parse(data.dataset.topic).TOPIC_ID;
+    if (id) return 't' + id;
+  } catch (e) { /* not readable: try the others */ }
+  const field = document.querySelector('form#topic-search input[name="t"]');
+  if (field && /^\d+$/.test(field.value)) return 't' + field.value;
+  const title = document.querySelector('h2.topic-title a[href]');
+  return title ? idFrom(new URL(title.href, location), 't') : undefined;
+}
+const threadId = idFrom(location, 't') || (/viewtopic\.php/.test(location.pathname) ? pageThreadId() : undefined);
+// this page's own thread or forum, for matching its page links
+const hereKey = () => threadId || key(location);
 const key = url => idFrom(url, 'tf');
 const offset = url => Number((url.href.match(/(?:-s|[?&]start=)(\d+)/) || [0, 0])[1]);
 // where this page starts, also when the address doesn't say (viewtopic.php?...&view=unread)
@@ -2966,7 +2980,7 @@ function tidyPager() {
   // work out the address of any page from one of the site's own page links
   const sample = [...document.querySelectorAll('a[href]')].find(a =>
     /^\d+$/.test(a.textContent.trim()) && Number(a.textContent) > 1 &&
-    key(new URL(a.href)) === key(location) && offset(new URL(a.href)) > 0);
+    key(new URL(a.href)) === hereKey() && offset(new URL(a.href)) > 0);
   if (!sample) return;
   const perPage = offset(new URL(sample.href)) / (Number(sample.textContent) - 1);
   const address = n => sample.href.split('#')[0]
@@ -2978,7 +2992,7 @@ function tidyPager() {
   const posts = postNumbers();
 
   const hasNumbers = el => [...el.querySelectorAll('a')].some(a =>
-    /^\d+$/.test(a.textContent.trim()) && key(new URL(a.href, location)) === key(location));
+    /^\d+$/.test(a.textContent.trim()) && key(new URL(a.href, location)) === hereKey());
   const blocks = [];
   counts.forEach(count => {
     // the smallest block holding both the post count and the page numbers
@@ -3308,7 +3322,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.48</div>
+      <div>Version 1.49</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -3499,7 +3513,7 @@ function makeButton(label, action) {
 }
 
 function pageLinks() {
-  const here = key(location);
+  const here = hereKey();
   if (!here) return [];
   return [...document.querySelectorAll('a[href]')]
     .map(a => { try { return new URL(a.href); } catch (e) { return null; } })
