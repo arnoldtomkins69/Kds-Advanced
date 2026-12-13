@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.13
+// @version      1.14
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @grant        none
@@ -48,7 +48,7 @@ const themes = { // name: [background, panels, text, links]
   Retro:    ['#ffffff','#e6e6e6','#000000','#000000']   // the old 2005-2014 look
 };
 
-const retroBanner = 'https://raw.githubusercontent.com/arnoldtomkins69/Kerrydale-Photos/refs/heads/main/kerrydale-retro-banner.png';
+const retroBanner = 'https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kerrydale-retro-banner-cropped.png';
 
 const pages = [ // taskbar shortcuts
   ['🏠 Home', '/'],
@@ -126,7 +126,7 @@ const onMain = /^\/(index\.php)?$/.test(location.pathname);
 
 // PICTURES FOR SPECIAL DATES: ['day-month', 'image link']
 const datePics = [
-  ['25-05', 'https://i2-prod.footballscotland.co.uk/article15678537.ece/ALTERNATES/s1200f/0_GP5695249.jpg']
+  ['25-05', 'https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/0_GP5695249.jpg']
 ];
 const pad = n => String(n).padStart(2, '0');
 const now = new Date();
@@ -1062,7 +1062,7 @@ function openSettings() {
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.13</div>
+      <div>Version 1.14</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

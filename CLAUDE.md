@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.13. I use Tampermonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.14. I use Tampermonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -14,7 +14,7 @@ Current version: 1.13. I use Tampermonkey on an Android phone, sometimes with th
 
 - Themes: Original, Green & White, Midnight (charcoal and amber), Black, Sepia, Retro
   (mimics the 2005-2014 forum). Retro banner:
-  https://raw.githubusercontent.com/arnoldtomkins69/Kerrydale-Photos/refs/heads/main/kerrydale-retro-banner.png
+  https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kerrydale-retro-banner-cropped.png
 - Floating ☰ button opening a taskbar: theme, text size, prev/next page, latest post, page
   shortcuts, my own shortcuts, bookmarks, settings. Buttons can be hidden.
 - Word swaps (capital letter kept only if the original had one) and word highlighting.
@@ -39,7 +39,7 @@ Current version: 1.13. I use Tampermonkey on an Android phone, sometimes with th
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13
+## Waiting on feedback for 1.13 and 1.14
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
