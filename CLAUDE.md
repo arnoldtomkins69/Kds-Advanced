@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.37. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.38. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -40,6 +40,11 @@ Current version: 1.37. I use Violentmonkey on an Android phone, sometimes with t
   topic row's "by name · time" line and beside the thread title. Pinned topics get their own "📌 My pinned
   topics" section under the forum's sticky topics and above the rest, first page of that forum only.
   Kept in localStorage kdsPins [{id:'t123', forum:'f5', title, url}]; ones not on the page get a plain row.
+  Taskbar "📍 Pinned" lists them from any page (with unpin).
+- Green left edge on my own posts and on topics I started (setting markMine, on by default; my name from
+  .header-username .username).
+- Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
+  {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
 ## Things to know
 
@@ -82,13 +87,9 @@ Current version: 1.37. I use Violentmonkey on an Android phone, sometimes with t
 
 ## Classic ideas saved for later
 
-From the 2008 pages, not done yet: top toolbar next to the logo with Help / Search / Members icons
-(atb_*.gif); "Powered by Invision Power Board v1.3 Final © 2003" footer line; Topic Options bar
-(Track / Email / Print this topic, t_options.gif); Fast Reply box with a green title bar;
-small stats.gif / user.gif icons in Board Statistics. Joined date / member number can't be done
-(not in thread pages). 2008 also had f_closed.gif (locked) and f_moved.gif folders.
+All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.37
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.38
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -136,3 +137,12 @@ sad 1536808121.8459, love 1536808126.0718, wow 1536808126.5215, angry 1536808123
 (p_pm.gif, p_up.gif) in the bar under each post, TOP on the right; breadcrumb (.breadcrumbs span.crumb) as 2008:
 tri.gif triangle then bold names joined by "->", full names (the forum shortens them). All themes: my own pinned topics
 (see above). Retro/Classic's gap-closing treats the pin section headings as rows.
+1.38: Classic: locked folders (row-item *_locked: classic-buttons/f_closed.gif green, f_closed_no.gif grey) and moved (f_moved.gif);
+2008 toolbar under the menu ("· BOARD RULES & GUIDELINES" -> t140754, Help /faq.php, Search /search.php, Members /memberlist.php
+with atb_*.gif icons) above the Logged in strip; "Hosted for free by InvisionFree ... Powered by Invision Power Board v1.3 Final
+© 2003 IPS, Inc." line at the top of footer#footer; Board Statistics gets stats.gif and Currently Online user.gif in a pale green
+column; OPTIONS button (t_options.gif) left of "Pages:" in threads opening Topic Options (Track this topic = the page's
+watch/unwatch link, Email this topic = share, Print this topic = view=print link); quick reply form#qr_postform restyled as the
+old Fast Reply (green title bar, grey box, avatar bubble hidden) and a FAST REPLY button (t_qr.gif) beside ADD REPLY jumping to it.
+Post button bar may wrap in Classic (PM/TOP drop to a second line on phones). All themes: 📍 Pinned taskbar list, green edge on
+my posts / topics I started, settings backup and restore.

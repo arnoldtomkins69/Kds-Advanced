@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.37
+// @version      1.38
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -167,6 +167,7 @@ const cfg = Object.assign({
   hideMarkRead: false,
   oldReactions: true,   // the forum's own smilies in place of the reaction emojis
   reactionPicks: {},    // reaction -> smiley code you chose, e.g. { sad: ':cry:' }
+  markMine: true,       // green edge on my own posts and the topics I started
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
 }, load('kdsSettings', {}));
@@ -531,6 +532,16 @@ const oldButtons = {
   tri: 'data:image/gif;base64,R0lGODlhBgALAIEAAHSzZ/8A/wAAAAAAACH5BAEAAAEALAAAAAAGAAsAAAgjAAUEGDhQgECCAgAcDJBQYUEAEAU2jDhRYsSHCw0SZLgxQEAAOw==',
   pm: 'data:image/gif;base64,R0lGODlhNAAZAIMAAP///5//qY3ilr29vXW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAAA0ABkAQAj/ABEIHEiwoMGDCBMiVFCgoUMFACJCHKBAwQAAECU63Mixo8cCCgQy/Eiy5IGICQ6oNHASQMqWCQw0DKmwps2bBxUE2MnTYsaIQIH65Em0qNGjAWiO3GhxgNOnUJ8uddgS6EuUBxKglAlSZMmvHw2I5dpwrEyzMxP+DMpWIs63CgjInZuRYluLEufq3cu3LwGlHSGuvYsRrOGuCKYeNolSq8uqQWOmTbzYMEyyly9PVly5c0maOSuKHk0a9NuapUW3vZu6tevRIgXInj1xsNCLCmbr3s27twDAHH9SzFjxokbPHoEzlQjUqdDjyIN7DW6bdcesCbKnLID9APfs3jcHMn5N+jrW8yitclUenSPkxzBdbhXf3rxLs5nnI+ZcX+VKqv6xFCB99RW4H3kIJpggAgEBADs=',
   up: 'data:image/gif;base64,R0lGODlhOgAZAIMAAP/////8BMi+AJ//qY3ilnW6e2KdaFCBVf8A/xclGA0UDQAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAAA6ABkAQAj/ABEIHEiwoMGDCBMqJLjAgMOHCyJGDEAxgMSIDzNq3Mixo4EFAht6HMkxAQAACg4YMIkyQQIFJxWwlOnygMqPC3Pq3KlwwYCfQIEuqFjRZ9CjSJMqRQoSgciOQwUIsOiR5cmYB15ebblyK1eHTZ+SHOvQps2MZs2WVauxac6hFnnKXbiggN27BeASJVoXr9+/gAPjDTsy6lSxZBNzJOzRMFWPWbFGbuky5kyYKG8yVjxy5s3KV2VOTrlxM+fTqN2+VT23NcOLsCcWjU27tm3bIQno3q1b794FvIMLH05cuGmwe5M/Rp34eNsAUpcz5+w8o2PEGV8q2L49gUPt3b9zRA8PMWRh6IergqaptaXlmZ7Bmm8Mm2R8z6OtWtY8f7rG+5e9J9lZ8jnl30Yu1fRQggnaxOBN1vV34ISlhXTbhRhmiFtAADs=',
+  closed: 'data:image/gif;base64,R0lGODlhFAAQAIIAAP/8BJ//qXSzZ09/S/8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAUABAAQAhnAAkIHEiwYMECAhIqXJgQYcMCAgsEmEgRokGCDhkuLAAAAEePF0MalEixpMkCKANAzKixYceXKwfInElzAMqbKEXqxIjTok6SJlX2vBmxJcOMOVm2HLrSqMKPUAko1fgRplSmWIkGBAA7',
+  closedOld: 'data:image/gif;base64,R0lGODlhFAAQAIIAAPDw8P/8BL29vYqKiv8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAUABAAQAhnAAkIHEiwYMECAhIqXJgQYcMCAgsAmEgRokGCDhkuLBAgAEePF0MalEixpMkCKAFAzKixYceXKwfInElzAMqbKEXqxIjTok6SJlX2vBmxJcOMOVm2HLrSqMKPUAko1fgRplSmWIkGBAA7',
+  moved: 'data:image/gif;base64,R0lGODlhFAAQAIIAAPDw8P/8BL29vYqKiv8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAUABAAQAhoAAkIHEiwYMECAhIqVFigYcMACAsILACgokWJBgkiXMiRIcOMIA1StEiy5EgAEjd2FODwYUQCBQbInEmzpkyMIXNObIkz5EmTPB1OXNmxYcKURFkGWMq0IcykC42yfAq1KMygWHkSCAgAOw==',
+  options: 'data:image/gif;base64,R0lGODlhWQAZAIMAAP///5//qY3ilnW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAcALAAAAABZABkAQAj/AA8IHEiwoMGDCBMqXMiQYQICECMmAECxokWKDyNq3Mixo8ePIEMSSCAwo0iRBigiMGAAgcqUAFayLFCAAEwENW/qbPlSZcWVCGSqrDmyodGjSJMiTRCgqdOJF6MydUq1qtWrWLNq3RqA5AGTEqNK7cjzpwGbF4WmvVmg7Eu0PmO6lSux5Mm7EGnqJbqXY18Cf/fSzCt4cOG6CKGKrehVqePHCRMMmExZ8WIAkilr3sy5s+fPoEMP8AoWouXFpfGqXi2SNGuPO3WqdBmTJtu2PeWyzG1x5WyZRF2/JgvzJe7aG9nCxbnb7HHfunsbCG53uPXr1hsbTMC9u3fvkMOLwC/5nTsAiJfLq1/Pvr379+C/CphPfyL6jpjp69/Pv7///wAGOJ9wGtlHwHkcYYbdgqwRGNZ9CabG4IQeOWgagghupCBZQQV1lk0deghiiDKJOKKJLXkoYoommlZdgfBxVBZ0atHIUmwv0WZjcTrKhlxRX014m4/OLZdTbjg9V5xZS65EXZAMNhfUS7cNZuRyUvZ4k1mzDeUilELeOFNbNxIVkZg5lWmTmNORyeZ0b1ppIYV0MkgafHjmqeee7h0QEAA7',
+  fastReply: 'data:image/gif;base64,R0lGODlhbAAZAIMAAP/////8BJ//qY3ilnW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAABsABkAQAj/ABEIHEiwoMGDCBMqXMiwoUOCCgpInChRgUUFATJqjEixo8ePIEOKHEmSpAKBHEuOPAAAQIIDMA2wbEnzZYKXMxMYKJBz58ScLXEGjZkT5gGZQX1K7Km04sOnUKNKnVpQgYCrWLNexbhRq9evYMOKHUu2rNaTCFJ2xKh2Jc2aO3vyTPBW6FuXPmfWhHn3ZV++eJcOTUoRbVuVIA0obrq48U7HSht3hEwZMkXKEiWvhco1I1qqoENLVUCgtOnTnT1fPM26tevXsGPLnj3bsMjOhxHr3s17t+3eHnPePIoUrnCcipnmDUrXpfCjwgcH5qnXedPfwCnKFex8aPWXcQn/7pTut+52nn3DTy+MMrv79/BVfn540aLo+/gZ1t/PX2MA/gAGKOCABBZoIIEoDaDgggwOkJoCDUYo4YQUVmjhhRhGiJ1Hqfn3X3wghshhe7f5l5uIKL634VqelXTATTC+tNRwP8V4wFwxyjijjTjCCFOON76oI44/DulUWh9ZtFtRRsnUnIxFecfkct1ViRNg5WVJ5U3iHXkib9Xh9aJ5gA2lnk7a/fVdcXudhyVx7CEZn3LFZRldYOehZ+VxWDbGJ3dobiYnfEYd9VOhTSIKZ6FNKeqooko5GleTIw6a4qWYgmTYgZx26umnoPKHQEAAOw==',
+  stats: 'data:image/gif;base64,R0lGODlhFAALAIEAAHSzZ09/S/8A/wAAACH5BAEAAAIALAAAAAAUAAsAAAhHAAUIHEiw4ICDBRMmHABggEKDCAUwdPhw4ESBFxdGzJjRYEOMHyWGlIiQY8iOF01SRPlRJUiKEgM4HCATY82YKw/q3MmTZ0AAOw==',
+  user: 'data:image/gif;base64,R0lGODlhDAANAIEAAPDIoHSzZ/8A/wAAACH5BAEAAAIALAAAAAAMAA0AAAhBAAUIFDCg4ICBCAcAWAjgYEKGDB0KVKiwYcOHEC8OrFhwocSJED9uNIhwosGTGwOoXKny4ACWMAMUjMnypM2TAQEAOw==',
+  help: 'data:image/gif;base64,R0lGODlhCQAKAIEAAP////8A/wAAAAAAACH5BAEAAAEALAAAAAAJAAoAAAgtAAMEEECQoMCBABImFIAQQMGFAhwOREgwocCIEjFqPBix48GLBj9SFDkwZICAADs=',
+  search: 'data:image/gif;base64,R0lGODlhDAALAIIAAP///729vXhQKP8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAAMAAsAAAg0AAcMIECQgMCDAgkAWAjAIEKFARg2fChxocOEFSdSZHjxYUEBHREmFABS5EOSIU+mfCgwIAA7',
+  members: 'data:image/gif;base64,R0lGODlhDQAIAIIAAPDIoHSzZ2KdaP8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAANAAgAAAg4AAcMIEBQ4MCCAgkAWEhg4EIADR0ylAjRIMGIBzESCMCxIQEBID1yHPkRZMiNIwOUNHmxpUuCAQEAOw==',
 };
 
 // show one of the old pictures on a button. The button's own insides are only hidden,
@@ -690,6 +701,10 @@ function classicDress(all) {
   classicWelcome();
   classicPostLinks();
   classicCrumbs();
+  classicToolbar();
+  classicFooter();
+  classicTopicOptions();
+  classicFastReply();
 }
 
 // under each post, as in 2008: PM the poster on the left, TOP on the right
@@ -765,6 +780,180 @@ function classicCrumbs() {
   });
 }
 
+// the old strip of links under the logo: rules on the left, Help / Search / Members on the right
+function classicToolbar() {
+  if (document.querySelector('[data-kds-toolbar]') || !iconRow) return;
+  const strip = document.createElement('div');
+  strip.dataset.kdsToolbar = '1';
+  const left = document.createElement('span');
+  const right = document.createElement('span');
+  const link = (href, words, icon, w, h) => {
+    const a = document.createElement('a');
+    a.href = href;
+    if (icon) {
+      const img = document.createElement('img');
+      img.src = icon;
+      img.alt = '';
+      set(img, { width: w + 'px', height: h + 'px', border: '0', 'border-radius': '0', 'max-width': 'none',
+                 display: 'inline', 'vertical-align': 'middle', margin: '0 4px 0 0' });
+      a.appendChild(img);
+    }
+    a.append(words);
+    set(a, { color: '#000', '-webkit-text-fill-color': '#000', 'font-weight': 'bold', 'font-size': '10px',
+             'text-decoration': 'none', 'white-space': 'nowrap' });
+    return a;
+  };
+  left.append('· ', link('/new-registrations-posting-rules-etc-etc-t140754.html', 'BOARD RULES & GUIDELINES'));
+  right.append(link('/faq.php', 'Help', oldButtons.help, 9, 10), '    ',
+               link('/search.php', 'Search', oldButtons.search, 12, 11), '    ',
+               link('/memberlist.php', 'Members', oldButtons.members, 13, 8));
+  strip.append(left, right);
+  set(strip, { display: 'flex', 'justify-content': 'space-between', 'flex-wrap': 'wrap', gap: '4px 12px',
+    'background-color': '#fff', border: '1px solid #000', 'border-top': '0', padding: '6px',
+    'font-size': '10px', 'font-family': 'Verdana, sans-serif', color: '#000',
+    '-webkit-text-fill-color': '#000', 'box-sizing': 'border-box', 'align-items': 'center' });
+  const welcome = document.querySelector('[data-kds-welcome]');
+  if (welcome) welcome.before(strip);
+  else iconRow.after(strip);
+}
+
+// the old line at the very bottom
+function classicFooter() {
+  const footer = document.querySelector('footer#footer, footer.site-footer');
+  if (!footer || footer.querySelector('[data-kds-powered]')) return;
+  const line = document.createElement('div');
+  line.dataset.kdsPowered = '1';
+  line.innerHTML = 'Hosted for free by <u>InvisionFree</u> (<u>Terms of Use: Updated 7/7/05</u>) | ' +
+    'Powered by <u>Invision Power Board</u> v1.3 Final &copy; 2003 <u>IPS, Inc.</u>';
+  set(line, { 'background-color': '#e7e7e7', border: '1px solid #000', 'font-size': '10px',
+    'line-height': '12px', padding: '4px 6px', margin: '8px auto', 'text-align': 'center',
+    'font-family': 'Verdana, sans-serif', color: '#000', '-webkit-text-fill-color': '#000',
+    'max-width': '760px', 'box-sizing': 'border-box', display: 'block', width: 'auto' });
+  footer.prepend(line);
+}
+
+// OPTIONS button beside the page numbers in a thread, opening Track / Email / Print this topic
+function classicTopicOptions() {
+  if (!threadId || document.querySelector('[data-kds-options]')) return;
+  const pager = document.querySelector('kds-pager');
+  if (!pager) return;
+  const watch = document.querySelector('a[href*="watch=topic"]');
+  const print = document.querySelector('a[href*="view=print"]');
+  const wrap = document.createElement('div');
+  wrap.dataset.kdsOptions = '1';
+  const button = document.createElement('a');
+  button.href = '#';
+  button.title = 'Open Topic Options';
+  const img = document.createElement('img');
+  img.src = oldButtons.options;
+  img.alt = 'Topic Options';
+  set(img, { display: 'block', height: '25px', width: 'auto', 'max-width': 'none', border: '0',
+             'border-radius': '0', margin: '0' });
+  button.appendChild(img);
+  set(button, { display: 'inline-block', 'line-height': '0', margin: '2px 0' });
+  const box = document.createElement('div');
+  const head = document.createElement('div');
+  head.textContent = 'Topic Options';
+  set(head, { 'background-color': '#629d68', color: '#fff', '-webkit-text-fill-color': '#fff',
+              'font-weight': 'bold', 'letter-spacing': '1px', padding: '6px 5px' });
+  box.appendChild(head);
+  const option = (words, action) => {
+    const a = document.createElement('a');
+    a.textContent = words;
+    a.href = typeof action === 'string' ? action : '#';
+    if (typeof action === 'function') a.addEventListener('click', e => { e.preventDefault(); action(); });
+    set(a, { display: 'block', padding: '6px', 'border-top': '1px solid #fff',
+             'background-color': '#e7e7e7', color: '#000', '-webkit-text-fill-color': '#000',
+             'text-decoration': 'underline' });
+    box.appendChild(a);
+  };
+  if (watch) option(/unwatch/.test(watch.href) ? 'Stop tracking this topic' : 'Track this topic', watch.href);
+  option('Email this topic', () => sharePost(location.href.split('#')[0]));
+  option('Print this topic', print ? print.href : () => window.print());
+  set(box, { display: 'none', border: '1px solid #1e3a1e', 'max-width': '260px', 'font-size': '11px',
+             'font-family': 'Verdana, sans-serif', margin: '2px 0 6px' });
+  button.addEventListener('click', e => {
+    e.preventDefault();
+    box.style.setProperty('display', box.style.display === 'none' ? 'block' : 'none', 'important');
+  });
+  // the button sits to the left of "Pages:", as in 2008; the options open underneath
+  const line = document.createElement('div');
+  set(line, { display: 'flex', 'align-items': 'flex-start', gap: '8px', width: '100%' });
+  pager.before(wrap);
+  wrap.append(line, box);
+  line.append(button, pager);
+  set(pager, { flex: '1 1 auto', margin: '2px 0', width: 'auto', 'min-width': '0' });
+  set(wrap, { width: '100%', margin: '8px 0' });
+}
+
+// the quick reply box at the bottom of a thread, as the old Fast Reply, with a FAST REPLY
+// button beside ADD REPLY that jumps to it
+function classicFastReply() {
+  const form = document.getElementById('qr_postform');
+  if (!form) return;
+  if (!form.dataset.kdsFast) {
+    form.dataset.kdsFast = '1';
+    form.querySelectorAll('.postprofile.reply, i.arrow-before, i.arrow-after')
+      .forEach(el => set(el, { display: 'none' }));
+    const post = form.querySelector('.post');
+    if (post) set(post, { padding: '0', margin: '8px 0', border: '0', 'background-color': 'transparent',
+                          'box-shadow': 'none', display: 'block' });
+    const body = form.querySelector('.postbody');
+    if (body) set(body, { width: '100%', margin: '0', padding: '0', float: 'none', 'max-width': 'none' });
+    const fields = form.querySelector('.fields1') || form;
+    set(fields, { border: '1px solid #1e3a1e', 'border-radius': '0', padding: '0', margin: '0',
+                  'background-color': '#e7e7e7', 'box-shadow': 'none' });
+    const title = form.querySelector('.quick-reply-title');
+    if (title) {
+      title.textContent = 'Fast Reply';
+      set(title, { 'background-color': '#629d68', color: '#fff', '-webkit-text-fill-color': '#fff',
+                   'font-weight': 'bold', 'letter-spacing': '1px', padding: '8px 5px', margin: '0',
+                   'font-size': '11px', 'font-family': 'Verdana, sans-serif' });
+    }
+    const boxArea = form.querySelector('#message-box');
+    if (boxArea) set(boxArea, { padding: '6px', 'background-color': '#e7e7e7', border: '0',
+                                'border-radius': '0', margin: '0' });
+    const text = form.querySelector('textarea');
+    if (text) set(text, { 'font-family': 'Verdana, sans-serif', 'font-size': '12px', border: '1px solid #999',
+                          'border-radius': '0', 'background-color': '#fff', color: '#000',
+                          '-webkit-text-fill-color': '#000', 'box-shadow': 'none' });
+    const buttons = form.querySelector('fieldset.submit-buttons');
+    if (buttons) {
+      set(buttons, { 'background-color': '#d5f1d5', padding: '6px', margin: '0', border: '0',
+                     'border-top': '1px solid #fff', 'text-align': 'center' });
+      buttons.querySelectorAll('button, input[type=submit]').forEach(b => set(b, {
+        'background-color': '#4f7f4b', 'background-image': 'linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c)',
+        color: '#fff', '-webkit-text-fill-color': '#fff', border: '1px solid',
+        'border-color': '#a9cf9f #23391f #23391f #a9cf9f', 'border-radius': '0', 'font-weight': 'bold',
+        'font-family': 'Verdana, sans-serif', 'font-size': '11px', padding: '3px 10px',
+        'box-shadow': 'none', height: 'auto', 'min-height': '0', margin: '2px' }));
+    }
+  }
+  // FAST REPLY picture beside each ADD REPLY
+  document.querySelectorAll('a.specialbutton[data-kds-pic]').forEach(add => {
+    if (!/add reply/i.test((add.querySelector('img') || {}).alt || '') ||
+        add.parentElement.querySelector('[data-kds-fast]')) return;
+    const fast = document.createElement('a');
+    fast.dataset.kdsFast = '1';
+    fast.href = '#qr_postform';
+    fast.title = 'Open Fast Reply Window';
+    const img = document.createElement('img');
+    img.src = oldButtons.fastReply;
+    img.alt = 'Fast Reply';
+    set(img, { display: 'block', height: '25px', width: 'auto', 'max-width': 'none', border: '0',
+               'border-radius': '0', margin: '0' });
+    fast.appendChild(img);
+    set(fast, { display: 'inline-block', 'line-height': '0', margin: '1px 1px 1px 4px' });
+    fast.addEventListener('click', e => {
+      e.preventDefault();
+      form.scrollIntoView({ block: 'center' });
+      const text = form.querySelector('textarea');
+      if (text) text.focus();
+    });
+    add.after(fast);
+  });
+}
+
 // folder pictures in topic and forum lists: green with a star for new posts, grey for none
 function classicFolders() {
   document.querySelectorAll('li.row dl.row-item').forEach(row => {
@@ -774,9 +963,13 @@ function classicFolders() {
     const hot = /_hot/.test(row.className);
     const img = document.createElement('img');
     img.dataset.kdsFolder = '1';
-    img.src = hot ? (fresh ? oldButtons.hot : oldButtons.hotOld)
+    const locked = /_locked/.test(row.className), moved = /_moved/.test(row.className);
+    img.src = moved ? oldButtons.moved
+      : locked ? (fresh ? oldButtons.closed : oldButtons.closedOld)
+      : hot ? (fresh ? oldButtons.hot : oldButtons.hotOld)
       : fresh ? oldButtons.folderNew : oldButtons.folderOld;
-    img.alt = (hot ? 'hot topic, ' : '') + (fresh ? 'new posts' : 'no new posts');
+    img.alt = (moved ? 'moved topic' : locked ? 'locked topic, ' : hot ? 'hot topic, ' : '') +
+      (moved ? '' : fresh ? 'new posts' : 'no new posts');
     img.title = img.alt;
     set(img, { float: 'left', width: '20px', height: '16px', margin: '3px 8px 0 0',
                border: '0', 'border-radius': '0', 'max-width': 'none' });
@@ -1014,11 +1207,37 @@ function classicLastPosts() {
 
 // the right-hand boxes on the main page: green title bars, and the numbers written out
 // as the old Board Statistics did
+// a picture in its own pale green column, as in the 2008 statistics box
+function sideIcon(src, w, h) {
+  const cell = document.createElement('div');
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  set(img, { width: w + 'px', height: h + 'px', border: '0', 'border-radius': '0', 'max-width': 'none',
+             display: 'block' });
+  cell.appendChild(img);
+  set(cell, { 'background-color': '#cfefcf', padding: '6px', display: 'flex', 'align-items': 'center',
+              'justify-content': 'center', 'align-self': 'stretch', 'min-width': '24px' });
+  return cell;
+}
+
 function classicSidebar() {
   document.querySelectorAll('.alt_block').forEach(block => {
     const title = block.querySelector('.alt-block-title');
     if (!title || block.dataset.kdsDone) return;
     block.dataset.kdsDone = '1';
+    // who's online: the old little person beside the names
+    if (/online/i.test(title.textContent)) {
+      const inner = block.querySelector(':scope > .inner') || block;
+      const list = [...inner.children].find(el => el !== title && el.offsetHeight);
+      if (list) {
+        const row = document.createElement('div');
+        set(row, { display: 'flex', 'align-items': 'stretch', gap: '1px' });
+        list.before(row);
+        row.append(sideIcon(oldButtons.user, 12, 13), list);
+        set(list, { flex: '1', 'min-width': '0' });
+      }
+    }
     set(block, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
                  padding: '0', 'background-color': '#fff' });
     // title bar right to the edges, the rest keeps a little room
@@ -1056,8 +1275,15 @@ function classicSidebar() {
       text.append(l);
     });
     set(text, { padding: '6px', 'font-size': '11px', 'line-height': '1.5',
-                'background-color': '#e7e7e7', color: '#000', '-webkit-text-fill-color': '#000' });
-    stats.after(text);
+                'background-color': '#e7e7e7', color: '#000', '-webkit-text-fill-color': '#000',
+                flex: '1' });
+    // the old little bar chart in a column on the left
+    const row = document.createElement('div');
+    row.dataset.kdsStatsRow = '1';
+    row.appendChild(sideIcon(oldButtons.stats, 20, 11));
+    row.appendChild(text);
+    set(row, { display: 'flex', 'align-items': 'center', gap: '1px', 'background-color': '#fff' });
+    stats.after(row);
     set(stats, { display: 'none' });
   });
 }
@@ -1518,6 +1744,127 @@ function pinThreadTitle() {
   const link = bar.querySelector('a') || bar;
   const url = (link.href || location.href).split(/[?#]/)[0].replace(/-s\d+(?=\.html)/, '');
   bar.appendChild(pinButton({ id: threadId, forum, title: bar.textContent.trim(), url }));
+}
+
+// list of my pinned topics from anywhere (taskbar button)
+function openPins() {
+  const host = document.createElement('kds-pins');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
+        background:#000c; padding:12px; }
+      .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
+        border:3px solid #018749; border-radius:14px; padding:14px;
+        font:15px sans-serif; }
+      .item { display:flex; gap:8px; margin-bottom:8px; }
+      button { padding:10px; border-radius:10px; border:2px solid #018749;
+        background:#fff; font-size:14px; }
+      .open { flex:1; text-align:left; }
+    </style>
+    <div class="back"><div class="panel">
+      <b>📌 My pinned topics</b><div id="list" style="margin-top:10px"></div><button id="close">Close</button>
+    </div></div>`;
+  const list = root.getElementById('list');
+  const pins = load('kdsPins', []);
+  if (!pins.length) list.textContent = 'No pinned topics yet. Tap the pin beside a topic in a forum list, or beside a thread title.';
+  pins.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const open = document.createElement('button');
+    open.className = 'open';
+    const heading = document.createElement('b');
+    heading.textContent = p.title;
+    const detail = document.createElement('div');
+    detail.textContent = 'Opens at your first unread post';
+    detail.style.fontSize = '12px';
+    open.append(heading, detail);
+    open.onclick = () => { location.href = p.url + '?view=unread#unread'; };
+    const del = document.createElement('button');
+    del.textContent = '🗑️';
+    del.title = 'Unpin';
+    del.onclick = () => {
+      save('kdsPins', load('kdsPins', []).filter(x => x.id !== p.id));
+      item.remove();
+      document.querySelectorAll('[data-kds-pin="' + p.id + '"]').forEach(x => { x.innerHTML = pinIcon(false); });
+      arrangePins();
+    };
+    item.append(open, del);
+    list.appendChild(item);
+  });
+  root.getElementById('close').onclick = () => host.remove();
+  document.body.appendChild(host);
+}
+
+// ---------- My own posts and topics ----------
+// a green edge down the side of my posts, and of topics I started in the topic lists
+function myName() {
+  const me = document.querySelector('.header-username .username');
+  return me ? me.textContent.trim() : '';
+}
+function markMine() {
+  if (!cfg.markMine) return;
+  const me = myName().toLowerCase();
+  if (!me) return;
+  const edge = { 'border-left': '4px solid #018749' };
+  document.querySelectorAll('div.post').forEach(post => {
+    if (post.dataset.kdsMine) { set(post, edge); return; }
+    if (post.closest('#qr_postform')) return;
+    // the name, not the avatar link (which comes first and has no words)
+    const name = post.querySelector('dl.postprofile .username') ||
+      [...post.querySelectorAll('dl.postprofile a[href*="viewprofile"]')].find(a => a.textContent.trim());
+    if (!name || name.textContent.trim().toLowerCase() !== me) return;
+    post.dataset.kdsMine = '1';
+    set(post, edge);
+    post.title = 'Your post';
+  });
+  document.querySelectorAll('li.row').forEach(row => {
+    if (row.dataset.kdsMine) { set(row, edge); return; }
+    const by = row.querySelector('.topic-poster a.username, .topic-poster .username');
+    if (!by || by.textContent.trim().toLowerCase() !== me) return;
+    row.dataset.kdsMine = '1';
+    set(row, edge);
+  });
+}
+
+// ---------- Backup ----------
+// all my settings, bookmarks, pins and pictures (everything kept under kds... except
+// the smiley list, which is fetched again anyway) in one file, and back again
+function backupSettings(note) {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (/^kds/.test(k) && k !== 'kdsSmilies') data[k] = localStorage.getItem(k);
+  }
+  const file = JSON.stringify({ kdsBackup: 1, saved: new Date().toISOString(), data }, null, 1);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }));
+  a.download = 'kds-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  if (note) note.textContent = 'Backup saved to your downloads (' + Object.keys(data).length + ' items).';
+}
+function restoreSettings(file, note) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let backup;
+    try { backup = JSON.parse(reader.result); } catch (e) { backup = null; }
+    if (!backup || !backup.kdsBackup || !backup.data) {
+      note.textContent = "That isn't a Kerrydale Street themes backup file.";
+      return;
+    }
+    const when = backup.saved ? new Date(backup.saved).toLocaleString('en-GB') : 'an unknown date';
+    if (!confirm('Replace your settings, bookmarks and pins with the backup from ' + when + '?')) return;
+    try {
+      Object.entries(backup.data).forEach(([k, v]) => { if (/^kds/.test(k)) localStorage.setItem(k, v); });
+    } catch (e) {
+      note.textContent = 'Could not restore everything: the browser ran out of room.';
+      return;
+    }
+    location.reload();
+  };
+  reader.readAsText(file);
 }
 
 // ---------- Signatures, avatars, media ----------
@@ -2196,6 +2543,7 @@ function openSettings() {
       <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
       <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
       <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+      <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
       <label class="check"><input type="checkbox" id="oldReactions"> Show reactions with the forum's own smilies</label>
       <div id="reactionPicks"></div>
       <label>Add a shortcut to the taskbar</label>
@@ -2206,16 +2554,20 @@ function openSettings() {
       <label>Taskbar buttons to show</label>
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
+      <label>Backup</label>
+      <button id="backup">Save a backup file</button><button id="restore">Restore from a backup</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
+      <div id="backupNote"></div>
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.37</div>
+      <div>Version 1.38</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'oldReactions'];
+    'noTapatalk', 'hideMarkRead', 'oldReactions', 'markMine'];
   fields.forEach(k => q(k).value = cfg[k]);
   ticks.forEach(k => q(k).checked = cfg[k]);
 
@@ -2330,6 +2682,12 @@ function openSettings() {
   });
 
   q('pageCode').onclick = () => savePageCode(q('codeNote'));
+  q('backup').onclick = () => backupSettings(q('backupNote'));
+  q('restore').onclick = () => q('restoreFile').click();
+  q('restoreFile').onchange = () => {
+    const file = q('restoreFile').files[0];
+    if (file) restoreSettings(file, q('backupNote'));
+  };
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
     location.href = '/';
@@ -2432,6 +2790,7 @@ const barButtons = [
   ['⏬ Latest post', makeButton('⏬ Latest post', latestPost)],
   ...pages.map(([label, url]) => [label, makeButton(label, goTo(url))]),
   ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
+  ['📍 Pinned', makeButton('📍 Pinned', openPins)],
   ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))]
 ];
 bar.append(
@@ -2525,8 +2884,9 @@ function tidyButtons() {
       .filter(Boolean);
     if (!buttons.length) return;
     row.dataset.kdsActions = '1';
-    set(row, { display: 'flex', 'flex-wrap': 'nowrap', 'justify-content': 'flex-start',
-               'align-items': 'center', gap: '6px' });
+    // Classic adds PM and TOP, which need room to drop onto a second line on phones
+    set(row, { display: 'flex', 'flex-wrap': current === 'Classic' ? 'wrap' : 'nowrap',
+               'justify-content': 'flex-start', 'align-items': 'center', gap: '6px' });
     buttons.forEach(b => {
       b.dataset.kdsBtn = '1';
       set(b, { 'white-space': 'nowrap' });
@@ -2548,8 +2908,8 @@ function tidyButtons() {
     if (mine.length > 5 || mine.filter(e => e.textContent.trim() === 'Reply').length > 1) return;
     row.dataset.kdsActions = '1';
     mine.forEach(b => b.dataset.kdsBtn = '1');
-    set(row, { display:'flex', 'flex-wrap':'nowrap', 'justify-content':'flex-start',
-               'align-items':'center', gap:'6px' });
+    set(row, { display:'flex', 'flex-wrap': current === 'Classic' ? 'wrap' : 'nowrap',
+               'justify-content':'flex-start', 'align-items':'center', gap:'6px' });
     mine.forEach(b => {
       for (let p = b.parentElement; p !== row; p = p.parentElement)
         set(p, { display:'contents' });
@@ -2593,7 +2953,7 @@ new MutationObserver(() => {
   vipTimer = setTimeout(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
-    tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows();
+    tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
@@ -2601,6 +2961,7 @@ tidyPager();
 reactionSmilies();
 pinListRows();
 pinThreadTitle();
+markMine();
 addBookmarkButtons();
 trimPosts();
 moveShare();
