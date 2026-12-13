@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.25. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.26. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -49,6 +49,14 @@ Current version: 1.25. I use Violentmonkey on an Android phone, sometimes with t
   archived Kerrydale Street pages (http or https, web.archive.org/web/*kerrydalestreet.co.uk*) only to add a
   "Save page for Claude" button (bottom right); the "as sent" copy uses the archive's id_ address,
   so it's the 2008 HTML untouched. Use these uploads to match Classic to the real old board.
+- The 2008 board (Invision 1.x, uploaded Dec 2026) used: body Verdana 11px, black underlined links
+  (hover #003000); .maintitle bar #629D68, white bold, letter-spacing 1px; tables bordered 1px #1E3A1E
+  with 1px white cell gaps; column headings white with #003000 bold; grey cells #e7e7e7, pale green
+  #CFEFCF (topics/replies/last post); posts: header row #e7e7e7 "Posted: date", body 12px line-height
+  160%, footer row #C6D9A8 then a 5px #AED9A7 strip; names 12px bold #003000; quotes: bold "QUOTE"
+  line above a 95% wide box #e7e7e7, border 1px #999, #003000 11px; signatures 10px #aaa;
+  descriptions 10px; nav strip #74B367 white bold 10px; pages "Pages: (153) [1] 2 3 ... Last »".
+  Its post/row1 colours (#F5F9FD, #EEF2F7) are faintly blue, so Classic uses neutral grey instead.
 - Real HTML seen (Dec 2026, home + Celtic forum): phpBB "Tapatalk" style. Topic rows are
   ul.topiclist > li.row > dl.row-item > dt.item-name + dd.posts/.views/.lastpost; each row has
   an empty div.unread-mark (home: div.forum-unread-mark strip) holding a.row-item-link over the
@@ -68,7 +76,7 @@ Current version: 1.25. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17 and 1.23
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23 and 1.26
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -87,3 +95,4 @@ of spread out, Classic: old-style bevelled buttons and "QUOTE (name @ time)" quo
 long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic-title is used first).
 1.24: Save button on archived Kerrydale Street pages on web.archive.org (nothing else changes there).
 1.25: archive save button also on http:// archive addresses.
+1.26: Classic matched to the real 2008 stylesheet (colours, white column headings, quote box under a bold heading, olive bar under posts, text-style page links, smaller text, faded signatures).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.25
+// @version      1.26
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -122,7 +122,7 @@ const themes = { // name: [background, panels, text, links]
   Black:    ['#000000','#111111','#d0d0d0','#4ade80'],
   Sepia:    ['#f4ecd8','#fbf5e6','#3b2f20','#8a4b08'],
   Retro:    ['#ffffff','#e6e6e6','#000000','#000000'],  // the old 2005-2014 look
-  Classic:  ['#ffffff','#f4f4f4','#000000','#000000']   // closer copy of the 2008 board
+  Classic:  ['#ffffff','#efefef','#000000','#000000']   // closer copy of the 2008 board
 };
 // themes that swap the title for the old banner and change the layout
 const oldLook = () => current === 'Retro' || current === 'Classic';
@@ -275,12 +275,12 @@ function paintBanner() {
     if (iconRow === undefined) iconRow = removeBanner();
     // the icons need a green strip on these themes
     if (iconRow && (retro || current === 'Original'))
-      set(iconRow, { 'background-color': current === 'Classic' ? '#7fae72'
+      set(iconRow, { 'background-color': current === 'Classic' ? '#74b367'
         : retro ? '#649a6a' : '#4b8540' });
     else if (iconRow) iconRow.style.removeProperty('background-color');
     // Classic: white writing on the strip, like the old Help / Search / Members bar
     if (iconRow && current === 'Classic') {
-      set(iconRow, { border: '1px solid #3c5a3c', 'background-image': 'none' });
+      set(iconRow, { border: '1px solid #000', 'background-image': 'none' });
       iconRow.querySelectorAll('*').forEach(el => {
         if (el.matches('input, textarea, select, option') || el.closest('input, textarea, select')) return;
         set(el, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-weight': 'bold',
@@ -394,7 +394,7 @@ function retroDress() {
   if (!oldLook()) return;
   const classic = current === 'Classic';
   const c = classic
-    ? { bar: '#6a9a66', line: '#3c5a3c', post: '#f4f4f4', grey: '#e4e4e4', green: '#d5edd0', pale: '#b8dcb0' }
+    ? { bar: '#629d68', line: '#1e3a1e', post: '#efefef', grey: '#e7e7e7', green: '#cfefcf', pale: '#ffffff' }
     : { bar: '#649a6a', line: '#000', post: '#e6e6e6', grey: '#e6e6e6', green: '#d3efd3', pale: '#aed8a8' };
   const bar = { 'background-color': c.bar, 'background-image': 'none' };
   const white = { color: '#fff', '-webkit-text-fill-color': '#fff' };
@@ -450,21 +450,38 @@ const classicCss = `
   body li.row { border-color:#fff !important; }
   body li.header, body li.header * { font-weight:bold !important; }
   .kds-hdr::before, .kds-hdr::after
-    { background:#b8dcb0 !important; border-color:#b8dcb0 !important; }
+    { background:#fff !important; border-color:#fff !important; }
+  /* column headings: white with dark green bold writing, as on the 2008 board */
   body li.header, body li.header dl, body li.header dt, body li.header dd, body li.header div
-    { background-color:#b8dcb0 !important; }
-  body th { background-color:#6a9a66 !important; color:#fff !important;
-    -webkit-text-fill-color:#fff !important; letter-spacing:1px; }
+    { background-color:#fff !important; }
+  body li.header, body li.header *
+    { color:#003000 !important; -webkit-text-fill-color:#003000 !important; }
+  body th { background-color:#fff !important; color:#003000 !important;
+    -webkit-text-fill-color:#003000 !important; }
   body td { border-color:#fff !important; }
-  body blockquote { background:#ececec !important; border:1px solid #777 !important;
-    padding:6px 8px !important; margin:6px 0 !important; }
+  body blockquote { background:#e7e7e7 !important; border:1px solid #999 !important;
+    padding:4px 6px !important; margin:6px auto !important; }
   body blockquote cite { font-weight:bold !important; font-style:normal !important; }
-  body blockquote.blockquote-collapse:not(.click_readmore)
-    { background:linear-gradient(#ececec 70%, #f4f4f4) !important; }
-  body [data-kds-qhead] { display:block !important; margin:0 0 4px !important;
+  /* the old layout: bold QUOTE (name @ time) on its own, the words in a grey box below */
+  body blockquote:has(> div > [data-kds-qhead]) { background:transparent !important;
+    border:0 !important; padding:0 !important; width:95% !important; }
+  body [data-kds-qbody] { background:#e7e7e7 !important; border:1px solid #999 !important;
+    padding:4px 6px !important; }
+  body blockquote.blockquote-collapse:not(.click_readmore) {
+    -webkit-mask-image:linear-gradient(#000 70%, rgba(0,0,0,.25));
+    mask-image:linear-gradient(#000 70%, rgba(0,0,0,.25)); }
+  body [data-kds-qhead] { display:block !important; margin:0 0 2px !important;
     font:bold 11px Verdana, sans-serif !important; color:#000 !important;
     -webkit-text-fill-color:#000 !important; }
   body [data-kds-qhead] a { text-decoration:none !important; }
+  /* signatures were small and faded */
+  body .signature, body .signature :not(img)
+    { font-size:10px !important; color:#aaa !important; -webkit-text-fill-color:#aaa !important; }
+  body .forum_description, body .forum-description, body .forum_description *,
+    body .forum-description * { font-size:10px !important; color:#444 !important;
+    -webkit-text-fill-color:#444 !important; }
+  body a:not(.button):not([data-kds-btn]):hover { color:#003000 !important;
+    -webkit-text-fill-color:#003000 !important; }
   body h2::before, body h3::before { content:"› "; }
   body h2 > a, body h3 > a { display:inline !important; }
   body .forum_description a:not(#x), body .forum-description a:not(#x)
@@ -473,12 +490,18 @@ const classicCss = `
   body h2, body h3, body h2 *, body h3 * { font-size:16px !important; }
   @media (min-width: 900px) {
     body { max-width:1180px !important; margin:10px auto !important;
-      border:1px solid #3c5a3c !important; padding-left:6px !important;
+      border:1px solid #1e3a1e !important; padding-left:6px !important;
       padding-right:6px !important; box-sizing:border-box !important; }
     body, body :is(p, a, span, div, li, dt, dd, td, th, blockquote):not([class*="fa"]):not([class*="icon"])
-      { font-size:12px !important; }
-    body h2, body h3, body h2 *, body h3 * { font-size:12px !important; }
-    body h2, body h3 { padding:5px 8px !important; }
+      { font-size:11px !important; }
+    /* post writing was a little bigger, with roomy lines */
+    body .postbody .content, body .postbody .content :is(p, a, span, div, li):not([class*="fa"]):not([class*="icon"])
+      { font-size:12px !important; line-height:160% !important; }
+    body .postbody .content blockquote, body .postbody .content blockquote :is(p, a, span, div, li)
+      { font-size:11px !important; line-height:140% !important; }
+    body .postbody .content [data-kds-qhead] { font-size:11px !important; }
+    body h2, body h3, body h2 *, body h3 * { font-size:11px !important; }
+    body h2, body h3 { padding:8px 5px !important; }
   }
 `;
 
@@ -487,13 +510,13 @@ function classicDress(all) {
   document.querySelectorAll('.specialbutton').forEach(b => {
     [b, ...b.querySelectorAll('*')].forEach(el => set(el, { color: '#fff',
       '-webkit-text-fill-color': '#fff', 'text-decoration': 'none', 'font-weight': 'bold',
-      'background-color': '#6a9a66', 'border-color': '#3c5a3c' }));
-    if (!b.parentElement.closest('.specialbutton')) set(b, { border: '1px solid #3c5a3c' });
+      'background-color': '#629d68', 'border-color': '#1e3a1e' }));
+    if (!b.parentElement.closest('.specialbutton')) set(b, { border: '1px solid #1e3a1e' });
   });
-  // the row under each post: pale green with small dark green buttons
+  // the row under each post: the old olive-green bar with small dark green buttons
   document.querySelectorAll('[data-kds-actions]').forEach(row => {
-    set(row, { 'background-color': '#c8e2c0', 'border-top': '1px solid #3c5a3c',
-               padding: '4px 6px' });
+    set(row, { 'background-color': '#c6d9a8', 'border-top': '1px solid #fff',
+               'border-bottom': '5px solid #aed9a7', padding: '3px 6px' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
     row.querySelectorAll('[data-kds-btn]').forEach(b => {
       // the old picture buttons: raised dark green bevel, small white capitals
@@ -517,6 +540,10 @@ function classicDress(all) {
     const box = postBox(label, all);
     const name = box.querySelector('a[href*="viewprofile"], [class*="username"]');
     if (name) set(name, { 'font-weight': 'bold' });
+    // dark green like the old names, unless the forum gives the name its own colour
+    if (name && !name.querySelector('[style*="color"]') && !/color/.test(name.getAttribute('style') || '') &&
+        !name.style.getPropertyValue('color'))
+      set(name, { color: '#003000', '-webkit-text-fill-color': '#003000' });
   });
   // quotes as the old board wrote them: QUOTE (name @ time) above the box
   document.querySelectorAll('blockquote cite').forEach(cite => {
@@ -534,12 +561,17 @@ function classicDress(all) {
     if (jump) head.appendChild(jump.cloneNode(true));
     cite.before(head);
     set(cite, { display: 'none' });
+    // the quoted words go in their own grey box under the heading
+    const body = document.createElement('div');
+    body.dataset.kdsQbody = '1';
+    while (cite.nextSibling) body.appendChild(cite.nextSibling);
+    cite.after(body);
   });
   // quotes: grey box with dark green writing
   document.querySelectorAll('blockquote').forEach(q =>
     [q, ...q.querySelectorAll('*')].forEach(el => {
-      if (el.matches('img, a, [data-kds-qhead]')) return;
-      set(el, { color: '#1e4620', '-webkit-text-fill-color': '#1e4620' });
+      if (el.matches('img, a, [data-kds-qhead]') || el.closest('[data-kds-qhead]')) return;
+      set(el, { color: '#003000', '-webkit-text-fill-color': '#003000' });
     }));
 }
 
@@ -1118,23 +1150,29 @@ function tidyPager() {
           font-weight:bold; }
         .row .off { opacity:.35; }
         ${current === 'Classic' ? `
-        .info { font:12px Verdana, sans-serif; }
-        .row a, .row span { border-radius:0; border-color:#3c5a3c; background:#e4e4e4;
-          color:#000; -webkit-text-fill-color:#000; font:12px Verdana, sans-serif;
-          text-decoration:underline; }
-        .row .on { background:#b8dcb0; color:#000; -webkit-text-fill-color:#000;
-          text-decoration:none; }` : ''}
+        /* the 2008 board: a plain line of text links */
+        .info { font:11px Verdana, sans-serif; margin:4px 0 0; }
+        .info a::before { content:"( "; } .info a::after { content:" )"; }
+        .info a:empty { display:none; }
+        .row { display:block; font:12px Verdana, sans-serif; line-height:2; }
+        .row a, .row span { flex:none; display:inline; padding:6px 3px; border:0;
+          border-radius:0; background:none; color:#000; -webkit-text-fill-color:#000;
+          font:12px Verdana, sans-serif; text-decoration:underline; }
+        .row .on { background:none; font-weight:bold; text-decoration:none;
+          color:#000; -webkit-text-fill-color:#000; }
+        .row .lead { text-decoration:none; padding-left:0; }
+        .row .gap { text-decoration:none; }
+        @media (min-width: 900px) { .row, .row a, .row span { font-size:11px; } }` : ''}
       </style>
-      <div class="info"><a></a><span class="total"></span></div>
-      <div class="row"></div>`;
+      ${current === 'Classic' ? '<div class="row"></div><div class="info"><a></a><span class="total"></span></div>'
+        : '<div class="info"><a></a><span class="total"></span></div><div class="row"></div>'}`;
 
     const link = root.querySelector('.info a');
     if (unread) {
       link.textContent = unread.textContent.trim();
       link.href = unread.href;
     }
-    root.querySelector('.total').textContent = total +
-      (current === 'Classic' ? ' · Pages: (' + last + ')' : '');
+    root.querySelector('.total').textContent = total;
 
     const row = root.querySelector('.row');
     const button = (label, n) => {
@@ -1147,11 +1185,26 @@ function tidyPager() {
       row.appendChild(el);
     };
     const from = Math.max(1, Math.min(page - 2, last - 4));
-    button('«', 1);
-    button('‹', page - 1);
-    for (let n = from; n <= Math.min(last, from + 4); n++) button(String(n), n);
-    button('›', page + 1);
-    button('»', last);
+    const to = Math.min(last, from + 4);
+    if (current === 'Classic') {
+      // Pages: (54) « First ... 3 4 [5] 6 7 ... Last »
+      const text = (words, cls) => {
+        const el = document.createElement('span');
+        el.textContent = words;
+        el.className = cls;
+        row.appendChild(el);
+      };
+      text('Pages: (' + last + ')', 'lead');
+      if (from > 1) { button('« First', 1); text('...', 'gap'); }
+      for (let n = from; n <= to; n++) button(String(n), n);
+      if (to < last) { text('...', 'gap'); button('Last »', last); }
+    } else {
+      button('«', 1);
+      button('‹', page - 1);
+      for (let n = from; n <= to; n++) button(String(n), n);
+      button('›', page + 1);
+      button('»', last);
+    }
 
     block.before(host);
     set(block, { display: 'none' });
@@ -1344,7 +1397,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.25</div>
+      <div>Version 1.26</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
