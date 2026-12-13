@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.32. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.33. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -76,7 +76,7 @@ Current version: 1.32. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.32
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.33
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -104,3 +104,6 @@ long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic
 1.32: reaction emojis (span.reaction-emoji: 👍❤️😄🤗😮😢😡, in the like box, summary pills and picker) swapped for the forum's own smilies.
 The list comes from /posting.php?mode=smilies&f=5 and is kept a week in kdsSmilies. Automatic picks the first code the forum has
 (:thumbsup:, :heart:, :lol:, :hug:, :shock:, :cry:, :mad: ...). Settings: on/off and a smiley picker per reaction (kdsSettings.reactionPicks).
+1.33: 1.32 did nothing on the real site: the forum sends span.reaction-emoji empty and its own JS fills (and refills) the emoji.
+Now the emoji is left in place, made invisible (font-size 0), and the smiley drawn as the span's background (data-kds-smiley).
+Also covers lone emojis inside .reaction-summary-list / .reaction-popup-tabs / .emotion-icons (count pill markup not yet seen).

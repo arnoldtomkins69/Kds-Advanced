@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.32
+// @version      1.33
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1182,9 +1182,9 @@ const reactionGuesses = {
 // the forum's smilies, { ':lol:': 'https://...gif' }, kept for a week
 function smileyList() {
   const kept = load('kdsSmilies', null);
-  return kept && kept.list ? kept.list : {};
+  return kept && kept.list ? kept.list : smileyMem || {};
 }
-let smileyFetch;
+let smileyFetch, smileyMem;
 function fetchSmilies(force) {
   const kept = load('kdsSmilies', null);
   if (!force && kept && kept.list && Date.now() - kept.time < 7 * 864e5)
@@ -1205,7 +1205,7 @@ function fetchSmilies(force) {
       document.querySelectorAll('img.smilies[alt]').forEach(img => {
         if (!list[img.alt]) list[img.alt] = img.src;
       });
-      if (Object.keys(list).length) save('kdsSmilies', { time: Date.now(), list });
+      if (Object.keys(list).length) { smileyMem = list; save('kdsSmilies', { time: Date.now(), list }); }
       return list;
     })
     .catch(() => smileyList());
@@ -1220,29 +1220,31 @@ function reactionSmiley(kind, list) {
   return code ? list[code] : '';
 }
 
+// The forum's own code fills these spans with the emoji (and refills them if they're
+// emptied), so the emoji is left in place, made invisible, and the smiley drawn behind it.
 function reactionSmilies() {
   if (!cfg.oldReactions) return;
   const list = smileyList();
   if (!Object.keys(list).length) {
-    fetchSmilies().then(l => { if (Object.keys(l).length) reactionSmilies(); });
+    if (!smileyFetch) fetchSmilies().then(l => { if (Object.keys(l).length) reactionSmilies(); });
     return;
   }
-  document.querySelectorAll('span.reaction-emoji').forEach(span => {
-    if (span.querySelector('img[data-kds-reaction]')) return;
+  // the emoji spans, plus any element in the reaction counts / pop-up holding just an emoji
+  document.querySelectorAll('span.reaction-emoji, .reaction-summary-list *, .reaction-popup-tabs *, .emotion-icons')
+    .forEach(span => {
+    if (span.children.length) return;
     const char = span.textContent.trim().replace(/\uFE0F/g, '');
     const kind = reactionKinds[char] || span.dataset.reactionEmoji;
-    if (!char || !reactionNames[kind]) return;
+    if (!reactionNames[kind]) return;
     const src = reactionSmiley(kind, list);
-    if (!src) return;
-    const img = document.createElement('img');
-    img.src = src;
-    img.alt = char;
-    img.title = reactionNames[kind].replace(/^\S+\s/, '');
-    img.dataset.kdsReaction = kind;
-    set(img, { height: '20px', width: 'auto', 'max-width': 'none', 'vertical-align': 'middle',
-               border: '0', 'border-radius': '0', margin: '0', padding: '0' });
-    span.textContent = '';
-    span.appendChild(img);
+    if (!src || span.dataset.kdsSmiley === src) return;
+    span.dataset.kdsSmiley = src;
+    span.title = reactionNames[kind].replace(/^\S+\s/, '');
+    set(span, { 'background-image': 'url("' + src + '")', 'background-repeat': 'no-repeat',
+                'background-position': 'center', 'background-size': 'contain',
+                'background-color': 'transparent', 'font-size': '0', color: 'transparent',
+                '-webkit-text-fill-color': 'transparent', 'text-shadow': 'none',
+                'min-width': '20px', 'min-height': '20px' });
   });
 }
 
@@ -1935,7 +1937,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.32</div>
+      <div>Version 1.33</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
