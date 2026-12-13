@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.18
+// @version      1.19
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1125,6 +1125,37 @@ function openBookmarks() {
   document.body.appendChild(host);
 }
 
+// ---------- Save the page's code to a file, to help fix the script ----------
+// Two copies: as the forum sent it, and as it looks after this script.
+// Scripts and login tokens are taken out first.
+async function savePageCode(note) {
+  note.textContent = 'Saving...';
+  let raw;
+  try {
+    raw = await (await fetch(location.href, { credentials: 'include' })).text();
+  } catch (e) {
+    raw = '(could not fetch: ' + e.message + ')';
+  }
+  const live = document.documentElement.outerHTML;
+  const token = '(?:form_token|creation_time|sid|_token|csrf[\\w-]*|token)';
+  const clean = t => t
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>')
+    .replace(/([?&;]sid=)[0-9a-f]{16,}/gi, '$1x')
+    .replace(new RegExp('(name=["\']' + token + '["\'][^>]*?value=["\'])[^"\']*', 'gi'), '$1x')
+    .replace(new RegExp('(value=["\'])[^"\']*(["\'][^>]*?name=["\']' + token + '["\'])', 'gi'), '$1x$2');
+  const text = '<!-- KDS page code: ' + location.pathname + ' -->\n' +
+    '<!-- ===== AS SENT BY THE FORUM ===== -->\n' + clean(raw) +
+    '\n<!-- ===== AS SHOWN, AFTER THE SCRIPT ===== -->\n' + clean(live);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = 'kds-' + (location.pathname.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'home') + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  note.textContent = 'Saved to Downloads as ' + a.download;
+}
+
 // ---------- Settings panel ----------
 function openSettings() {
   const host = document.createElement('kds-settings');
@@ -1180,8 +1211,10 @@ function openSettings() {
       <label>Taskbar buttons to show</label>
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
+      <button id="pageCode">Save this page's code for Claude</button>
+      <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.18</div>
+      <div>Version 1.19</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1258,6 +1291,7 @@ function openSettings() {
     q('shown').appendChild(label);
   });
 
+  q('pageCode').onclick = () => savePageCode(q('codeNote'));
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
     location.href = '/';

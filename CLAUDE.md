@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.18. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.19. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -39,6 +39,10 @@ Current version: 1.18. I use Violentmonkey on an Android phone, sometimes with t
 
 - Violentmonkey updates the script from the main branch (`@updateURL`), so a change only
   reaches my phone once it is on main with a higher `@version`.
+- The forum is behind Cloudflare's bot check, so Claude's cloud sessions can't load it.
+  Settings has "Save this page's code for Claude": it downloads a .txt with the page as the
+  forum sent it and as shown after the script (scripts and login tokens removed). Ask me to
+  upload those files rather than guessing at the HTML.
 - The real forum's HTML has never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
@@ -53,3 +57,4 @@ dates for "weeks/months ago", Prev/Next on titles like "Celtic v F91", no Queen'
 Rangers emote, avatar trim straight away after leaving Original, less lag when scrolling.
 1.17: new Classic theme.
 1.18: post buttons styled the same whether logged in or not (row found without Share).
+1.19: Settings button to save the page's code to a file.
