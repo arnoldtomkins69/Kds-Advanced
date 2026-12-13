@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.16
+// @version      1.17
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -48,8 +48,13 @@ const themes = { // name: [background, panels, text, links]
   Midnight: ['#121212','#1c1c1c','#e8e8e8','#ffb347'],
   Black:    ['#000000','#111111','#d0d0d0','#4ade80'],
   Sepia:    ['#f4ecd8','#fbf5e6','#3b2f20','#8a4b08'],
-  Retro:    ['#ffffff','#e6e6e6','#000000','#000000']   // the old 2005-2014 look
+  Retro:    ['#ffffff','#e6e6e6','#000000','#000000'],  // the old 2005-2014 look
+  Classic:  ['#ffffff','#f4f4f4','#000000','#000000']   // closer copy of the 2008 board
 };
+// themes that swap the title for the old banner and change the layout
+const oldLook = () => current === 'Retro' || current === 'Classic';
+// Classic on a wide screen (or desktop mode) sits in a bordered box like the old board
+const wide = () => window.matchMedia('(min-width: 900px)').matches;
 
 const retroBanner = 'https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kerrydale-retro-banner-cropped.png';
 
@@ -191,13 +196,23 @@ function removeBanner() {
 let iconRow;
 
 function paintBanner() {
-  const retro = current === 'Retro';
+  const retro = oldLook();
   if (hideBanner || retro) {
     if (iconRow === undefined) iconRow = removeBanner();
     // the icons need a green strip on these themes
     if (iconRow && (retro || current === 'Original'))
-      set(iconRow, { 'background-color': retro ? '#649a6a' : '#4b8540' });
+      set(iconRow, { 'background-color': current === 'Classic' ? '#7fae72'
+        : retro ? '#649a6a' : '#4b8540' });
     else if (iconRow) iconRow.style.removeProperty('background-color');
+    // Classic: white writing on the strip, like the old Help / Search / Members bar
+    if (iconRow && current === 'Classic') {
+      set(iconRow, { border: '1px solid #3c5a3c', 'background-image': 'none' });
+      iconRow.querySelectorAll('*').forEach(el => {
+        if (el.matches('input, textarea, select, option') || el.closest('input, textarea, select')) return;
+        set(el, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-weight': 'bold',
+                  'background-color': 'transparent' });
+      });
+    }
     if (retro && !hideBanner) addRetroBanner();
     return;
   }
@@ -252,9 +267,17 @@ function fitBanner() {
   }
   set(img, { 'margin-left': '0', 'margin-bottom': '0', 'max-width': 'none',
              'flex-shrink': '0', 'align-self': 'flex-start' });
-  const width = document.documentElement.clientWidth;
-  set(img, { width: width + 'px' });
-  set(img, { 'margin-left': -(img.getBoundingClientRect().left + window.scrollX) + 'px' });
+  if (current === 'Classic' && wide()) {
+    // inside the bordered box, from one edge of it to the other
+    const body = document.body;
+    set(img, { width: body.clientWidth + 'px' });
+    set(img, { 'margin-left': -(img.getBoundingClientRect().left -
+      body.getBoundingClientRect().left - body.clientLeft) + 'px' });
+  } else {
+    const width = document.documentElement.clientWidth;
+    set(img, { width: width + 'px' });
+    set(img, { 'margin-left': -(img.getBoundingClientRect().left + window.scrollX) + 'px' });
+  }
   if (header) set(header, { 'margin-top': '0', 'margin-bottom': '0', 'padding-top': '0',
                             'padding-bottom': '0', 'min-height': '0' });
   // an emptied header box would still leave a blank strip under the picture
@@ -294,18 +317,23 @@ const retroCss = `
 `;
 
 function retroDress() {
-  if (current !== 'Retro') return;
-  const bar = { 'background-color': '#649a6a', 'background-image': 'none' };
+  if (!oldLook()) return;
+  const classic = current === 'Classic';
+  const c = classic
+    ? { bar: '#6a9a66', line: '#3c5a3c', post: '#f4f4f4', grey: '#e4e4e4', green: '#d5edd0', pale: '#b8dcb0' }
+    : { bar: '#649a6a', line: '#000', post: '#e6e6e6', grey: '#e6e6e6', green: '#d3efd3', pale: '#aed8a8' };
+  const bar = { 'background-color': c.bar, 'background-image': 'none' };
   const white = { color: '#fff', '-webkit-text-fill-color': '#fff' };
   // section and thread titles become green bars
   document.querySelectorAll('h2, h3').forEach(h => {
-    set(h, { ...bar, ...white, padding: '6px 8px', border: '1px solid #000' });
+    set(h, { ...bar, ...white, padding: '6px 8px', border: '1px solid ' + c.line });
+    if (classic) set(h, { 'font-weight': 'bold', 'letter-spacing': '1px' });
     h.querySelectorAll('*').forEach(el => set(el, { ...white, 'background-color': 'transparent' }));
   });
   // posts: a ruled box
   const all = postNumbers();
   all.forEach(label =>
-    set(postBox(label, all), { border: '1px solid #000', 'background-color': '#e6e6e6' }));
+    set(postBox(label, all), { border: '1px solid ' + c.line, 'background-color': c.post }));
 
   // topic and forum lists: the pale green runs the full height of the row
   document.querySelectorAll('li.row').forEach(row => {
@@ -314,13 +342,16 @@ function retroDress() {
     const x = Math.min(...cells.map(c => c.getBoundingClientRect().left)) -
       row.getBoundingClientRect().left;
     if (x < row.offsetWidth * 0.2) return;   // cells are stacked, not side by side
-    set(row, { background: `linear-gradient(to right, #e6e6e6 ${x}px, #d3efd3 ${x}px)` });
+    set(row, { background: classic
+      // grey title cell, a thin white line, then pale green, like the old tables
+      ? `linear-gradient(to right, ${c.grey} ${x - 1}px, #fff ${x - 1}px ${x}px, ${c.green} ${x}px)`
+      : `linear-gradient(to right, ${c.grey} ${x}px, ${c.green} ${x}px)` });
     row.querySelectorAll('dl, dt, dd, div, span').forEach(el =>
       set(el, { 'background-color': 'transparent' }));
   });
 
   // column heading bars: one solid colour, no dark green edges
-  const pale = { 'background-color': '#aed8a8', 'border-color': '#aed8a8', 'box-shadow': 'none' };
+  const pale = { 'background-color': c.pale, 'border-color': c.pale, 'box-shadow': 'none' };
   document.querySelectorAll('li.header').forEach(head => {
     const parts = [head, ...head.querySelectorAll('dl, dt, dd, div')];
     for (let el = head.parentElement;
@@ -337,6 +368,64 @@ function retroDress() {
     if (gap > 1 && gap < 60)
       set(row, { 'margin-top': (parseFloat(getComputedStyle(row).marginTop) - gap) + 'px' });
   });
+  if (classic) classicDress(all);
+}
+
+// ---------- Classic theme: the 2008 board ----------
+const classicCss = `
+  body li.row { border-color:#fff !important; }
+  body li.header, body li.header * { font-weight:bold !important; }
+  .kds-hdr::before, .kds-hdr::after
+    { background:#b8dcb0 !important; border-color:#b8dcb0 !important; }
+  body li.header, body li.header dl, body li.header dt, body li.header dd, body li.header div
+    { background-color:#b8dcb0 !important; }
+  body th { background-color:#6a9a66 !important; color:#fff !important;
+    -webkit-text-fill-color:#fff !important; letter-spacing:1px; }
+  body td { border-color:#fff !important; }
+  body blockquote { background:#ececec !important; border:1px solid #777 !important;
+    padding:6px 8px !important; margin:6px 0 !important; }
+  body blockquote cite { font-weight:bold !important; font-style:normal !important; }
+  body h2::before, body h3::before { content:"› "; }
+  body h2, body h3, body h2 *, body h3 * { font-size:16px !important; }
+  @media (min-width: 900px) {
+    body { max-width:1180px !important; margin:10px auto !important;
+      border:1px solid #3c5a3c !important; padding-left:6px !important;
+      padding-right:6px !important; box-sizing:border-box !important; }
+    body, body :is(p, a, span, div, li, dt, dd, td, th, blockquote):not([class*="fa"]):not([class*="icon"])
+      { font-size:12px !important; }
+    body h2, body h3, body h2 *, body h3 * { font-size:12px !important; }
+    body h2, body h3 { padding:5px 8px !important; }
+  }
+`;
+
+function classicDress(all) {
+  // the row under each post: pale green with small dark green buttons
+  document.querySelectorAll('[data-kds-actions]').forEach(row => {
+    set(row, { 'background-color': '#c8e2c0', 'border-top': '1px solid #3c5a3c',
+               padding: '4px 6px' });
+    row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+    row.querySelectorAll('a, button').forEach(b => {
+      if (!/^(Reply|Quote|Like|Dislike|Share)$/.test(b.textContent.trim())) return;
+      set(b, { 'background-color': '#6a9a66', color: '#fff', '-webkit-text-fill-color': '#fff',
+        border: '1px solid #3c5a3c', 'text-transform': 'uppercase', 'font-weight': 'bold',
+        'text-decoration': 'none', 'letter-spacing': '1px', 'font-size': '10px',
+        padding: '3px 5px' });
+      b.querySelectorAll('*').forEach(el =>
+        set(el, { color: '#fff', '-webkit-text-fill-color': '#fff' }));
+    });
+  });
+  // poster names bold, as they were
+  all.forEach(label => {
+    const box = postBox(label, all);
+    const name = box.querySelector('a[href*="viewprofile"], [class*="username"]');
+    if (name) set(name, { 'font-weight': 'bold' });
+  });
+  // quotes: grey box with dark green writing
+  document.querySelectorAll('blockquote').forEach(q =>
+    [q, ...q.querySelectorAll('*')].forEach(el => {
+      if (el.matches('img, a')) return;
+      set(el, { color: '#1e4620', '-webkit-text-fill-color': '#1e4620' });
+    }));
 }
 
 // ---------- Word filter and highlighter ----------
@@ -722,7 +811,7 @@ function trimAvatars() {
     set(el, { outline: '2px solid #018749', 'outline-offset': '-2px' });
     const up = el.parentElement;
     const round = getComputedStyle(up).borderTopLeftRadius;
-    if (current !== 'Retro' && round !== '0px' && Math.abs(up.offsetWidth - w) <= 6 &&
+    if (!oldLook() && round !== '0px' && Math.abs(up.offsetWidth - w) <= 6 &&
         getComputedStyle(el).borderTopLeftRadius === '0px')
       set(el, { 'border-radius': round });
   });
@@ -864,6 +953,13 @@ function tidyPager() {
         .row .on { background:#018749; color:#fff; -webkit-text-fill-color:#fff;
           font-weight:bold; }
         .row .off { opacity:.35; }
+        ${current === 'Classic' ? `
+        .info { font:12px Verdana, sans-serif; }
+        .row a, .row span { border-radius:0; border-color:#3c5a3c; background:#e4e4e4;
+          color:#000; -webkit-text-fill-color:#000; font:12px Verdana, sans-serif;
+          text-decoration:underline; }
+        .row .on { background:#b8dcb0; color:#000; -webkit-text-fill-color:#000;
+          text-decoration:none; }` : ''}
       </style>
       <div class="info"><a></a><span class="total"></span></div>
       <div class="row"></div>`;
@@ -873,7 +969,8 @@ function tidyPager() {
       link.textContent = unread.textContent.trim();
       link.href = unread.href;
     }
-    root.querySelector('.total').textContent = count.textContent.trim();
+    root.querySelector('.total').textContent = count.textContent.trim() +
+      (current === 'Classic' ? ' · Pages: (' + last + ')' : '');
 
     const row = root.querySelector('.row');
     const button = (label, n) => {
@@ -882,6 +979,7 @@ function tidyPager() {
       el.textContent = label;
       if (usable) el.href = address(n);
       else el.className = n === page && label === String(n) ? 'on' : 'off';
+      if (el.className === 'on' && current === 'Classic') el.textContent = '[' + label + ']';
       row.appendChild(el);
     };
     const from = Math.max(1, Math.min(page - 2, last - 4));
@@ -1080,7 +1178,7 @@ function openSettings() {
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.16</div>
+      <div>Version 1.17</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1237,8 +1335,8 @@ const themeBtn = makeButton('', () => {
   const before = current;
   current = names[(names.indexOf(current) + 1) % names.length];
   localStorage.setItem('kdsTheme', current);
-  // Retro changes the layout, so it needs a fresh page
-  if (before === 'Retro' || current === 'Retro') location.reload();
+  // Retro and Classic change the layout, so they need a fresh page
+  if (['Retro', 'Classic'].includes(before) || oldLook()) location.reload();
   else { apply(); trimAvatars(); }
 });
 const sizeBtn = makeButton('', () => {
@@ -1331,7 +1429,7 @@ function apply() {
       { background:${t[1]} !important; }
     body .pagination a:not(#x), body .button:not(#x)
       { background:${t[1]} !important; }
-  ` + (current === 'Retro' ? retroCss : '') : '';
+  ` + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
   paint(t);
   paintBanner();
   logos.forEach(img => img.src = t ? (myLogo || hoopLogo) : img.dataset.old);
@@ -1351,6 +1449,7 @@ function tidyButtons() {
     if (!row) return;
     const mine = all.filter(e => row.contains(e));
     if (mine.length > 5) return;
+    row.dataset.kdsActions = '1';
     set(row, { display:'flex', 'flex-wrap':'nowrap',
                'justify-content':'space-between', 'align-items':'center' });
     mine.forEach(b => {
