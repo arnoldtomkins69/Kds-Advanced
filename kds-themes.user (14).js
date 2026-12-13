@@ -1,0 +1,1415 @@
+// ==UserScript==
+// @name         Kerrydale Street themes
+// @namespace    kds-themes
+// @version      1.13
+// @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
+// @match        https://kerrydalestreet.co.uk/*
+// @grant        none
+// @noframes
+// @run-at       document-start
+// ==/UserScript==
+
+(() => {
+// never run inside other frames
+if (window.top !== window.self) return;
+
+// ---------- Cover the page until it's ready, so changes aren't seen ----------
+// same colours as the themes list below
+const coverColours = { 'Green & White': '#f2f7f3', Midnight: '#121212',
+                       Black: '#000', Sepia: '#f4ecd8' };
+const cover = document.createElement('style');
+cover.textContent = 'html { background:' +
+  (coverColours[localStorage.getItem('kdsTheme')] || '#fff') +
+  ' !important; } body { opacity:0 !important; }';
+if (document.documentElement) document.documentElement.appendChild(cover);
+else new MutationObserver((changes, watcher) => {
+  if (!document.documentElement) return;
+  watcher.disconnect();
+  document.documentElement.appendChild(cover);
+}).observe(document, { childList: true });
+const uncover = () => cover.remove();
+setTimeout(uncover, 4000);   // never leave the page hidden
+
+function main() {
+// never run inside the reply box
+if (document.designMode === 'on' || document.body.isContentEditable) return;
+
+// Paste image links between the quotes if you want
+const myLogo = '';
+const lolhunsUrl = 'https://groups.tapatalk-cdn.com/smilies/58782/1536808141.8519-smiley.gif';
+
+const themes = { // name: [background, panels, text, links]
+  Original: null,
+  'Green & White': ['repeating-linear-gradient(#018749 0 60px,#fff 60px 120px)',
+                    '#ffffff','#10251a','#067a3c'],
+  Midnight: ['#121212','#1c1c1c','#e8e8e8','#ffb347'],
+  Black:    ['#000000','#111111','#d0d0d0','#4ade80'],
+  Sepia:    ['#f4ecd8','#fbf5e6','#3b2f20','#8a4b08'],
+  Retro:    ['#ffffff','#e6e6e6','#000000','#000000']   // the old 2005-2014 look
+};
+
+const retroBanner = 'https://raw.githubusercontent.com/arnoldtomkins69/Kerrydale-Photos/refs/heads/main/kerrydale-retro-banner.png';
+
+const pages = [ // taskbar shortcuts
+  ['🏠 Home', '/'],
+  ['🍀 Celtic', '/celtic-football-club-discussion-forum-f5/'],
+  ['💬 Latest', '/discussion/all'],
+  ['✉️ Messages', '/messages/inbox'],
+  ['🔔 Alerts', '/notifications/list']
+];
+
+const hoopLogo = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
+  '<rect width="200" height="200" fill="#fff"/>' +
+  '<path fill="#018749" d="M0 0h200v40H0zM0 80h200v40H0zM0 160h200v40H0z"/>' +
+  '<rect x="30" y="70" width="140" height="60" rx="8" fill="#fff"/>' +
+  '<text x="100" y="115" font-size="44" font-family="sans-serif" ' +
+  'font-weight="bold" text-anchor="middle" fill="#018749">KDS</text></svg>'
+);
+
+// ---------- Saved settings ----------
+const load = (k, d) => {
+  try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; }
+};
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+const cfg = Object.assign({
+  swaps: 'Football = Footy\nRangers = Sevco\nVAR = the telly',
+  highlights: 'Hogh, Engels',
+  board: 'on',
+  noSigs: false,
+  noAvatars: false,
+  tapMedia: false,
+  banner: '',
+  bannerShow: 'all',   // 'all', 'main' or 'never'
+  noTapatalk: false,
+  hideMarkRead: false,
+  links: [],    // your own shortcuts
+  hidden: []    // taskbar buttons you've switched off
+}, load('kdsSettings', {}));
+
+const swaps = cfg.swaps.split('\n')
+  .map(l => l.split('=').map(s => s.trim()))
+  .filter(p => p.length === 2 && p[0]);
+const highlights = cfg.highlights.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+
+const names = Object.keys(themes);
+let current = localStorage.getItem('kdsTheme');
+if (!names.includes(current)) current = 'Original';
+
+const sizes = [1, 1.15, 1.3, 0.9];
+let size = Number(localStorage.getItem('kdsSize')) || 0;
+if (!sizes[size]) size = 0;
+
+const set = (el, rules) => Object.entries(rules)
+  .forEach(([k, v]) => el.style.setProperty(k, v, 'important'));
+
+const logos = [...document.querySelectorAll('img[src*="tapatalk-logos"][src*="2078080"]')];
+logos.forEach(img => img.dataset.old = img.src);
+
+// ---------- Title banner ----------
+function findHeader() {
+  const h = [...document.querySelectorAll('h1')]
+    .find(h => /kerrydale street/i.test(h.textContent));
+  if (!h) return null;
+  let el = h.parentElement;
+  while (el && el !== document.body && !el.querySelector('img[data-old]'))
+    el = el.parentElement;
+  return el && el !== document.body ? el : h.parentElement;
+}
+
+const header = findHeader();
+const banners = cfg.banner.split('\n').map(s => s.trim()).filter(Boolean);
+const phonePic = load('kdsBannerPic', '');
+if (phonePic) banners.push(phonePic);
+const onMain = /^\/(index\.php)?$/.test(location.pathname);
+
+// PICTURES FOR SPECIAL DATES: ['day-month', 'image link']
+const datePics = [
+  ['25-05', 'https://i2-prod.footballscotland.co.uk/article15678537.ece/ALTERNATES/s1200f/0_GP5695249.jpg']
+];
+const pad = n => String(n).padStart(2, '0');
+const now = new Date();
+// the test button in Settings pretends it's another day, for one page load
+const testDate = sessionStorage.getItem('kdsTest');
+if (testDate && onMain) sessionStorage.removeItem('kdsTest');
+const today = (onMain && testDate) || pad(now.getDate()) + '-' + pad(now.getMonth() + 1);
+const special = datePics.find(([date]) => date === today);
+
+const hideBanner = !(testDate && onMain) &&
+  (cfg.bannerShow === 'never' || (cfg.bannerShow === 'main' && !onMain));
+const bannerSrc = hideBanner ? ''
+  : special ? special[1]
+  : banners.length ? banners[Math.floor(Math.random() * banners.length)] : '';
+
+// takes away the picture, big logo and title, but keeps the row of icons
+function removeBanner() {
+  const title = [...document.querySelectorAll('h1')]
+    .find(h => /kerrydale street/i.test(h.textContent));
+  const icons = [...document.querySelectorAll('a[href*="/messages/"]')]
+    .find(a => !bar.contains(a));
+  let row = icons && icons.parentElement;
+  while (row && row !== document.body && !row.querySelector('a[href*="/notifications/"]'))
+    row = row.parentElement;
+  if (row === document.body) row = null;
+
+  document.querySelectorAll('body *').forEach(el => {
+    if (!getComputedStyle(el).backgroundImage.includes('url(')) return;
+    const box = el.getBoundingClientRect();
+    if (box.top + window.scrollY > 500 || box.height < 100 ||
+        box.width < window.innerWidth * 0.6) return;
+    set(el, { 'background-image': 'none', 'min-height': '0', height: 'auto' });
+  });
+
+  if (title) {
+    for (let el = title.parentElement; el && el !== document.body; el = el.parentElement) {
+      set(el, { 'background-image': 'none', 'min-height': '0' });
+      el.classList.add('kds-nobanner');
+    }
+    const head = findHeader();
+    const wholeHead = head && !(row && (head.contains(row) || row.contains(head))) &&
+      !head.querySelector('a[href*="/messages/"]');
+    if (wholeHead) set(head, { display: 'none' });
+    else {
+      set(title, { display: 'none' });
+      if (title.nextElementSibling && !title.nextElementSibling.querySelector('a[href*="/messages/"]'))
+        set(title.nextElementSibling, { display: 'none' });
+      logos.filter(img => title.parentElement.contains(img) ||
+        img.getBoundingClientRect().width > 60)
+        .forEach(img => set(img, { display: 'none' }));
+    }
+  }
+
+  const css = document.createElement('style');
+  css.textContent = '.kds-nobanner::before, .kds-nobanner::after { background-image:none !important; }';
+  document.head.appendChild(css);
+  return row;
+}
+let iconRow;
+
+function paintBanner() {
+  const retro = current === 'Retro';
+  if (hideBanner || retro) {
+    if (iconRow === undefined) iconRow = removeBanner();
+    // the icons need a green strip on these themes
+    if (iconRow && (retro || current === 'Original'))
+      set(iconRow, { 'background-color': retro ? '#649a6a' : '#4b8540' });
+    else if (iconRow) iconRow.style.removeProperty('background-color');
+    if (retro && !hideBanner) addRetroBanner();
+    return;
+  }
+  if (!header || !bannerSrc) return;
+  const text = { color: '#fff', '-webkit-text-fill-color': '#fff',
+                 'text-shadow': '0 1px 4px #000, 0 0 8px #000' };
+  set(header, { 'background-image': 'url("' + bannerSrc.replace(/"/g, '%22') + '")',
+    'background-size': 'cover', 'background-position': 'center',
+    'padding-top': '24px', 'padding-bottom': '24px',
+    // stretch across the whole page
+    'width': '100%', 'max-width': 'none', 'align-self': 'stretch',
+    'box-sizing': 'border-box', 'margin-left': '0', 'margin-right': '0',
+    'min-height': '220px', ...text });
+  header.querySelectorAll('*').forEach(el => {
+    if (el.tagName === 'IMG') {
+      set(el, { width: '80px', height: '80px' });
+      return;
+    }
+    set(el, { 'background-color': 'transparent', 'background-image': 'none', ...text });
+  });
+}
+
+// ---------- Retro theme ----------
+function addRetroBanner() {
+  if (document.querySelector('img[data-kds-retro]')) return;
+  const img = document.createElement('img');
+  img.dataset.kdsRetro = '1';
+  img.src = special ? special[1] : retroBanner;
+  img.alt = 'Kerrydale Street';
+  img.style.cssText = 'display:block;width:100%;height:auto;margin:0 auto;';
+  img.onerror = () => img.remove();
+  if (header && header.parentElement) header.before(img);
+  else document.body.prepend(img);
+  img.addEventListener('load', fitBanner);
+  fitBanner();
+}
+
+// edge to edge, with nothing white around it
+function fitBanner() {
+  const img = document.querySelector('img[data-kds-retro]');
+  if (!img) return;
+  let atTop = true;
+  for (let el = img; el && el !== document.body; el = el.parentElement) {
+    for (let n = el.previousElementSibling; n; n = n.previousElementSibling)
+      if (n.offsetHeight && getComputedStyle(n).position !== 'fixed' &&
+          (n.innerText.trim() || n.querySelector('img, svg, input, button'))) atTop = false;
+    if (atTop) set(el, { 'margin-top': '0' });
+    if (el !== img) {
+      set(el, { overflow: 'visible' });
+      if (atTop) set(el, { 'padding-top': '0' });
+    }
+  }
+  set(img, { 'margin-left': '0', 'margin-bottom': '0', 'max-width': 'none',
+             'flex-shrink': '0', 'align-self': 'flex-start' });
+  const width = document.documentElement.clientWidth;
+  set(img, { width: width + 'px' });
+  set(img, { 'margin-left': -(img.getBoundingClientRect().left + window.scrollX) + 'px' });
+  if (header) set(header, { 'margin-top': '0', 'margin-bottom': '0', 'padding-top': '0',
+                            'padding-bottom': '0', 'min-height': '0' });
+  // an emptied header box would still leave a blank strip under the picture
+  const blank = el => el && el !== document.body && !el.contains(img) && !el.innerText.trim() &&
+    ![...el.querySelectorAll('img, svg, input, button, iframe')].some(e => e.offsetHeight);
+  let empty = header;
+  if (blank(empty)) {
+    while (blank(empty.parentElement)) empty = empty.parentElement;
+    set(empty, { display: 'none' });
+  }
+}
+
+// square boxes, grey and pale green cells, dark green title bars
+const retroCss = `
+  body *:not(kds-score):not(kds-pager) { border-radius:0 !important; box-shadow:none !important; }
+  body, body :is(p, a, span, div, li, dt, dd, h1, h2, h3, td, th):not([class*="fa"]):not([class*="icon"])
+    { font-family:Verdana, Tahoma, sans-serif !important; }
+  body a:not(.button):not(#x) { text-decoration:underline !important; }
+  body li.row, body li.row dl, body li.row dt, body li.row dt div
+    { background-color:#e6e6e6 !important; border-color:#999 !important; }
+  body li.row dd, body li.row dd div
+    { background-color:#d3efd3 !important; }
+  body { margin-top:0 !important; }
+  body li.row { margin:0 !important; border-style:solid !important;
+    border-width:0 0 1px 0 !important; }
+  body li.row dl { margin:0 !important; border:0 !important; }
+  body li.row dt, body li.row dd
+    { margin-top:0 !important; margin-bottom:0 !important;
+      border-top:0 !important; border-bottom:0 !important; }
+  body ul:has(> li.row) { margin:0 !important; padding:0 !important; gap:0 !important; }
+  body li.row::before, body li.row::after, body li.row *::before, body li.row *::after
+    { border-color:transparent !important; border-radius:0 !important; box-shadow:none !important; }
+  .kds-hdr::before, .kds-hdr::after
+    { background:#aed8a8 !important; border-color:#aed8a8 !important; }
+  body li.header, body li.header dl, body li.header dt, body li.header dd, body li.header div
+    { background-color:#aed8a8 !important; }
+`;
+
+function retroDress() {
+  if (current !== 'Retro') return;
+  const bar = { 'background-color': '#649a6a', 'background-image': 'none' };
+  const white = { color: '#fff', '-webkit-text-fill-color': '#fff' };
+  // section and thread titles become green bars
+  document.querySelectorAll('h2, h3').forEach(h => {
+    set(h, { ...bar, ...white, padding: '6px 8px', border: '1px solid #000' });
+    h.querySelectorAll('*').forEach(el => set(el, { ...white, 'background-color': 'transparent' }));
+  });
+  // posts: a ruled box
+  const all = postNumbers();
+  all.forEach(label =>
+    set(postBox(label, all), { border: '1px solid #000', 'background-color': '#e6e6e6' }));
+
+  // topic and forum lists: the pale green runs the full height of the row
+  document.querySelectorAll('li.row').forEach(row => {
+    const cells = [...row.querySelectorAll('dd')].filter(c => c.offsetWidth);
+    if (!cells.length) return;
+    const x = Math.min(...cells.map(c => c.getBoundingClientRect().left)) -
+      row.getBoundingClientRect().left;
+    if (x < row.offsetWidth * 0.2) return;   // cells are stacked, not side by side
+    set(row, { background: `linear-gradient(to right, #e6e6e6 ${x}px, #d3efd3 ${x}px)` });
+    row.querySelectorAll('dl, dt, dd, div, span').forEach(el =>
+      set(el, { 'background-color': 'transparent' }));
+  });
+
+  // column heading bars: one solid colour, no dark green edges
+  const pale = { 'background-color': '#aed8a8', 'border-color': '#aed8a8', 'box-shadow': 'none' };
+  document.querySelectorAll('li.header').forEach(head => {
+    const parts = [head, ...head.querySelectorAll('dl, dt, dd, div')];
+    for (let el = head.parentElement;
+         el && el !== document.body && el.offsetHeight <= head.offsetHeight + 24;
+         el = el.parentElement) parts.push(el);
+    parts.forEach(el => { set(el, pale); el.classList.add('kds-hdr'); });
+  });
+
+  // close any space left above a row
+  const lines = [...document.querySelectorAll('li.header, li.row')].filter(e => e.offsetHeight);
+  lines.forEach((row, i) => {
+    if (!i || !row.matches('li.row')) return;
+    const gap = row.getBoundingClientRect().top - lines[i - 1].getBoundingClientRect().bottom;
+    if (gap > 1 && gap < 60)
+      set(row, { 'margin-top': (parseFloat(getComputedStyle(row).marginTop) - gap) + 'px' });
+  });
+}
+
+// ---------- Word filter and highlighter ----------
+const escapeWord = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wordFinder = words => new RegExp(
+  '(?<![\\p{L}\\p{N}])(' + words + ')(?![\\p{L}\\p{N}])', 'giu');
+
+function swapText(text) {
+  swaps.forEach(([from, to]) => {
+    text = text.replace(wordFinder(escapeWord(from)), found => {
+      const capital = found[0] !== found[0].toLowerCase();
+      const first = capital ? to.charAt(0).toUpperCase() : to.charAt(0).toLowerCase();
+      return first + to.slice(1);
+    });
+  });
+  return text;
+}
+
+function textNodes() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const list = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.parentElement.closest('script, style, textarea, [contenteditable]'))
+      list.push(node);
+  }
+  return list;
+}
+
+function filterWords() {
+  textNodes().forEach(node => {
+    const text = swapText(node.nodeValue);
+    if (text !== node.nodeValue) node.nodeValue = text;
+  });
+}
+
+function highlightWords() {
+  if (!highlights.length) return;
+  const finder = wordFinder(highlights.map(escapeWord).join('|'));
+  textNodes().forEach(node => {
+    const parts = node.nodeValue.split(finder);
+    if (parts.length < 2) return;
+    node.replaceWith(...parts.map((part, i) => {
+      if (i % 2 === 0) return document.createTextNode(part);
+      const mark = document.createElement('mark');
+      mark.textContent = part;
+      set(mark, { background: '#ffe600', color: '#000',
+                  '-webkit-text-fill-color': '#000', padding: '0 2px' });
+      return mark;
+    }));
+  });
+}
+
+// ---------- Scoreboard ----------
+const matchTitle = /^\s*(.*?)\s+v\s+(.*?)\s*[-–—]\s*(live|post)[ -]match thread(.*)$/i;
+const tidy = text => text.replace(/\s+/g, ' ').trim();
+
+// the biggest piece of text on the page that reads like a match title
+function findMatchTitle() {
+  const size = e => parseFloat(getComputedStyle(e).fontSize);
+  return [...document.querySelectorAll('h1, h2, h3, h4, a, div, span')]
+    .filter(e => e.textContent.length < 300 && matchTitle.test(tidy(e.textContent)) &&
+                 size(e) >= 18)
+    .sort((a, b) => size(b) - size(a) || a.textContent.length - b.textContent.length)[0];
+}
+const isRangers = team =>
+  /\b(rangers|huns?|sevco|zombies?)\b/i.test(team) &&
+  !/queens park|cove|berwick/i.test(team);
+
+function addEmote(box) {
+  const show = src => {
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = ':lolhuns:';
+    box.appendChild(img);
+  };
+  const find = doc => doc.querySelector(
+    'img[alt=":lolhuns:"], img[title=":lolhuns:"], img[src*="lolhuns"]');
+  const onPage = find(document);
+  const known = lolhunsUrl || (onPage && onPage.src) || load('kdsLolhuns', '');
+  if (known) {
+    save('kdsLolhuns', known);
+    return show(known);
+  }
+  box.textContent = ':lolhuns:';
+  fetch('/posting.php?mode=smilies&f=5')
+    .then(r => r.text())
+    .then(html => {
+      const img = find(new DOMParser().parseFromString(html, 'text/html'));
+      if (!img) return;
+      const src = new URL(img.getAttribute('src'), location.origin + '/').href;
+      save('kdsLolhuns', src);
+      box.textContent = '';
+      show(src);
+    })
+    .catch(() => {});
+}
+
+function scoreboard() {
+  if (cfg.board === 'off' || !/-t\d+|viewtopic/.test(location.href)) return;
+  const heading = findMatchTitle();
+  if (!heading) return;
+  const [, home, away, kind, rest] = tidy(heading.textContent).match(matchTitle);
+
+  const score = rest.replace(/\(.*\)/, '').match(/(\d+)\s*-\s*(\d+)/);
+  const status = ((rest.match(/\b(FT|HT|AET)\b/i) || [])[1] ||
+    (kind.toLowerCase() === 'post' ? 'FT' : '')).toUpperCase();
+  const scorers = ((rest.match(/\((.*)\)/) || [])[1] || '')
+    .split(',').map(s => s.trim()).filter(Boolean);
+  const celticAway = /^celtic/i.test(away);
+
+  if (cfg.board === 'windraw' || cfg.board === 'wins') {
+    if (!score) return;
+    let diff = Number(score[1]) - Number(score[2]);
+    if (celticAway) diff = -diff;
+    if (diff < 0 || (cfg.board === 'wins' && diff === 0)) return;
+  }
+
+  const host = document.createElement('kds-score');
+  host.style.display = 'block';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .board { margin:10px 0; border-radius:14px; overflow:hidden;
+        border:3px solid #018749; background:#0b0f0c; text-align:center;
+        font-family:sans-serif; color:#fff;
+        -webkit-text-fill-color:currentColor; text-shadow:none; }
+      .hoops { height:10px; background:repeating-linear-gradient(90deg,
+        #018749 0 24px, #fff 24px 48px); }
+      .status { margin-top:8px; font-size:12px; font-weight:bold;
+        letter-spacing:2px; color:#ffd966; }
+      .row { display:grid; grid-template-columns:1fr auto 1fr;
+        gap:8px; align-items:center; padding:8px 10px; }
+      .team { font-size:16px; font-weight:bold; text-transform:uppercase; }
+      .score { font:bold 34px monospace; background:#000; color:#ffd966;
+        padding:4px 10px; border-radius:8px; white-space:nowrap; }
+      .names { font-size:12px; line-height:1.6; color:#cfe8d8;
+        align-items:start; padding-top:0; }
+      .emote { display:flex; justify-content:center; padding:0 0 8px; }
+      .emote:empty { display:none; }
+    </style>
+    <div class="board">
+      <div class="hoops"></div>
+      <div class="status"></div>
+      <div class="row">
+        <div class="team" id="home"></div>
+        <div class="score"></div>
+        <div class="team" id="away"></div>
+      </div>
+      <div class="row names">
+        <div id="homeNames"></div><div></div><div id="awayNames"></div>
+      </div>
+      <div class="emote"></div>
+      <div class="hoops"></div>
+    </div>`;
+
+  const q = s => root.querySelector(s);
+  q('#home').textContent = swapText(home);
+  q('#away').textContent = swapText(away);
+  q('.score').textContent = score ? score[1] + ' - ' + score[2] : 'v';
+  q('.status').textContent =
+    { FT: 'FULL TIME', HT: 'HALF TIME', AET: 'AFTER EXTRA TIME' }[status]
+    || (score ? 'LIVE' : 'MATCH DAY');
+
+  scorers.forEach(name => {
+    const line = document.createElement('div');
+    line.textContent = '⚽ ' + swapText(name);
+    q(celticAway ? '#awayNames' : '#homeNames').appendChild(line);
+  });
+
+  if ((isRangers(home) || isRangers(away)) && (status === 'FT' || status === 'AET'))
+    addEmote(q('.emote'));
+
+  (heading.closest('h1, h2, h3, h4') || heading).before(host);
+}
+
+// ---------- Signatures, avatars, media ----------
+const videoSites = /\/\/([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|twitter\.com|x\.com|vimeo\.com|streamable\.com|s9e\.github\.io)\//i;
+
+function hideExtras() {
+  let css = '';
+  if (cfg.noSigs) css += '.signature, [class*="signature"], [id^="sig"] { display:none !important; }';
+  if (cfg.noAvatars) {
+    css += '[class*="avatar"] { display:none !important; }';
+    document.querySelectorAll('img, a, span, div').forEach(el => {
+      const w = el.offsetWidth;
+      if (w < 20 || w > 80 || Math.abs(w - el.offsetHeight) > 2) return;
+      if (el.tagName !== 'IMG' && el.textContent.trim().length > 1) return;
+      const radius = getComputedStyle(el).borderTopLeftRadius;
+      if (radius.includes('%') ? parseFloat(radius) >= 40 : parseFloat(radius) >= w * 0.4)
+        set(el, { display: 'none' });
+    });
+  }
+  const s = document.createElement('style');
+  s.textContent = css;
+  document.head.appendChild(s);
+}
+
+function tapToLoad() {
+  if (!cfg.tapMedia) return;
+  document.querySelectorAll('img.postimage, .content img, iframe').forEach(el => {
+    if (el.dataset.kdsTap) return;
+    const frame = el.tagName === 'IFRAME';
+    const src = el.getAttribute('src') || el.dataset.s9eMediaembedSrc;
+    if (!src) return;
+    if (frame && !videoSites.test(src)) return;
+    if (!frame && /smil|emoji|avatar/i.test(el.className + src)) return;
+    el.dataset.kdsTap = '1';
+    const display = el.style.display;
+    el.removeAttribute('src');
+    el.style.display = 'none';
+    const b = document.createElement('button');
+    b.textContent = frame ? '▶️ Tap to load video' : '🖼️ Tap to load image';
+    b.style.cssText = 'display:block;margin:6px 0;padding:10px;border:2px dashed #018749;border-radius:8px;background:#fff;color:#000';
+    b.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.setAttribute('src', src);
+      el.style.display = display;
+      b.remove();
+    };
+    el.before(b);
+  });
+}
+
+const threadId = (location.pathname.match(/-(t\d+)/) || [])[1];
+const offset = url => Number((url.href.match(/(?:-s|[?&]start=)(\d+)/) || [0, 0])[1]);
+
+// ---------- Tapatalk adverts, mark read, spacing ----------
+function removeTapatalk() {
+  if (!cfg.noTapatalk) return;
+  const whole = /\s*\bSent (?:from (?:my )?[^\n]{0,60}?)?\s*(?:(?:using|via|with) )?Tapatalk(?: Pro)?\s*$/i;
+  const split = /\s*\bSent (?:from [^\n]{0,60}? )?(?:using|via|with)\s*$/i;
+  const device = /^\s*Sent from my (iPhone|iPad|Galaxy[\w +-]*|Pixel[\w +-]*|SM-\w+)\s*$/i;
+  textNodes().forEach(node => {
+    const text = node.nodeValue;
+    const next = node.nextSibling;
+    if (device.test(text)) node.nodeValue = '';
+    else if (whole.test(text)) node.nodeValue = text.replace(whole, '');
+    else if (split.test(text) && next && /^\s*Tapatalk( Pro)?\s*$/i.test(next.textContent)) {
+      node.nodeValue = text.replace(split, '');
+      next.textContent = '';
+    }
+  });
+}
+
+function hideMarkRead() {
+  if (!cfg.hideMarkRead) return;
+  document.querySelectorAll('a, button').forEach(el => {
+    if (/mark\s+(all\s+)?(topics?|forums?)\s+(as\s+)?read/i.test(el.textContent + ' ' + el.title) ||
+        /[?&]mark=(topics|forums)/.test(el.getAttribute('href') || ''))
+      set(el, { display: 'none' });
+  });
+}
+
+// the little "#14" labels on each post
+const postNumbers = () => [...document.querySelectorAll('a, span, strong')]
+  .filter(e => !e.children.length && /^#\d+$/.test(e.textContent.trim()));
+
+// everything belonging to one post: author, text and buttons
+function postBox(label, all) {
+  let post = label;
+  while (post.parentElement && post.parentElement !== document.body) {
+    const up = post.parentElement;
+    if (up.querySelector('h1, h2') || all.filter(n => up.contains(n)).length > 1) break;
+    post = up;
+  }
+  return post;
+}
+
+function spaceFirstPost() {
+  if (!threadId) return;
+  const all = postNumbers();
+  if (all.length) set(postBox(all[0], all), { 'margin-top': '24px', clear: 'both' });
+}
+
+const media = 'img, video, input, textarea, svg, button, canvas, object, kds-pager, [class*="avatar"]';
+const hasPicture = el => [el, ...el.querySelectorAll('*')]
+  .some(e => getComputedStyle(e).backgroundImage !== 'none');
+
+function trimPosts() {
+  if (!threadId) return;
+  const all = postNumbers();
+  all.forEach(label => {
+    const post = postBox(label, all);
+    post.querySelectorAll('div, p, ins, aside, iframe').forEach(el => {
+      if (parseFloat(getComputedStyle(el).minHeight) > 40)
+        set(el, { 'min-height': '0' });
+      if (el.offsetHeight < 60 || el.innerText.trim()) return;
+      if (hasPicture(el)) return;
+      const frames = el.tagName === 'IFRAME' ? [el] : [...el.querySelectorAll('iframe')];
+      if (frames.some(f => videoSites.test(f.src))) return;
+      if (el.matches(media) || el.querySelector(media)) return;
+      set(el, { display: 'none' });
+    });
+    // blank lines left at the bottom of a message
+    [...post.querySelectorAll('br')].reverse().forEach(br => {
+      if (!br.parentElement.matches('div, p, blockquote')) return;
+      let next = br.nextSibling;
+      while (next) {
+        if (next.nodeType === 3 && next.textContent.trim()) return;
+        if (next.nodeType === 1 && next.tagName !== 'BR' && next.style.display !== 'none' &&
+            (next.textContent.trim() || next.matches(media + ', iframe') ||
+             next.querySelector(media + ', iframe'))) return;
+        next = next.nextSibling;
+      }
+      set(br, { display: 'none' });
+    });
+  });
+}
+
+// ---------- Adverts and footer at the bottom ----------
+function hideVip() {
+  [...document.querySelectorAll('body *')]
+    .filter(e => !e.children.length && !e.closest('script, style') &&
+      /Join VIP|membership to VIP/i.test(e.textContent))
+    .forEach(e => {
+      // grow to the whole box: the wording plus the button
+      let box = e;
+      while (box.parentElement !== document.body &&
+             !(/Join VIP/i.test(box.textContent) && /membership to VIP|Remove Ads/i.test(box.textContent)) &&
+             !box.parentElement.querySelector('h1, h2, a[href*="/messages/"]') &&
+             box.parentElement.textContent.length < 500)
+        box = box.parentElement;
+      // carry on out to the card: wrappers that add no more wording
+      const words = el => el.textContent.replace(/\s+/g, '');
+      while (box.parentElement !== document.body && words(box.parentElement) === words(box))
+        box = box.parentElement;
+      set(box, { display: 'none' });
+    });
+}
+
+function hideBottom() {
+  const toTop = [...document.querySelectorAll('a, button')]
+    .filter(e => /^Back to top$/i.test(e.textContent.trim())).pop();
+  if (!toTop) return;
+  // hide whatever follows it, leaving pop-ups and our own buttons alone
+  for (let el = toTop; el && el !== document.body; el = el.parentElement) {
+    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
+      if (next === bar || next === toggle || /^(SCRIPT|STYLE|KDS-)/.test(next.tagName)) continue;
+      if (/modal|popup|dialog|overlay/i.test(next.id + ' ' + next.getAttribute('class'))) continue;
+      if (!next.offsetHeight || getComputedStyle(next).position === 'fixed') continue;
+      set(next, { display: 'none' });
+    }
+  }
+}
+
+// ---------- Green trim on avatars ----------
+function trimAvatars() {
+  if (current === 'Original') return;
+  document.querySelectorAll('img, a, span, div, i, figure').forEach(el => {
+    if (bar.contains(el) || el === toggle || el.dataset.old || el.dataset.kdsRetro) return;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (w < 24 || w > 160 || Math.abs(w - h) > 3) return;
+    // never page numbers, buttons or smilies
+    if (el.closest('[class*="paginat"], [class*="pager"], [class*="reaction"], [class*="smil"], button, .button, kds-pager'))
+      return;
+    const src = el.getAttribute('src') || '';
+    const cls = el.getAttribute('class') || '';
+    const alt = el.getAttribute('alt') || '';
+    const named = /avatar/i.test(cls + ' ' + src);
+    if (/smil|emoji|emote|tapatalk-logos/i.test(src) || /^:|\p{Extended_Pictographic}/u.test(alt) ||
+        (!named && /smil|emoji|emote|reaction|icon|fa-/i.test(cls))) return;
+    const text = el.textContent.trim();
+    const letter = !el.children.length && /^\p{L}$/u.test(text);
+    const picture = el.tagName === 'IMG' ||
+      (!text && getComputedStyle(el).backgroundImage.includes('url('));
+    if (!named && !letter && !picture) return;
+    if (el.tagName !== 'IMG' && el.querySelector('img, [class*="avatar"]')) return;
+    // drawn just inside the edge, so the box around the picture can't cut it off
+    set(el, { outline: '2px solid #018749', 'outline-offset': '-2px' });
+    const up = el.parentElement;
+    const round = getComputedStyle(up).borderTopLeftRadius;
+    if (current !== 'Retro' && round !== '0px' && Math.abs(up.offsetWidth - w) <= 6 &&
+        getComputedStyle(el).borderTopLeftRadius === '0px')
+      set(el, { 'border-radius': round });
+  });
+}
+
+// ---------- No big gaps between posts ----------
+function tightenPosts() {
+  if (!threadId) return;
+  const all = postNumbers();
+  const boxes = all.map(label => postBox(label, all));
+  const stuff = 'img, video, input, textarea, button, kds-pager, kds-score';
+  for (let i = 1; i < boxes.length; i++) {
+    const a = boxes[i - 1], b = boxes[i];
+    // everything sitting between the two posts
+    const between = [];
+    let top = a;
+    while (top.parentElement && !top.parentElement.contains(b)) {
+      for (let n = top.nextElementSibling; n; n = n.nextElementSibling) between.push(n);
+      top = top.parentElement;
+    }
+    for (let n = top.nextElementSibling; n && !n.contains(b); n = n.nextElementSibling)
+      between.push(n);
+    for (let el = b; el.parentElement && el.parentElement !== top.parentElement; el = el.parentElement)
+      for (let n = el.previousElementSibling; n; n = n.previousElementSibling) between.push(n);
+    const showing = between.filter(el => !/^(SCRIPT|STYLE)$/.test(el.tagName) &&
+      el.offsetHeight && getComputedStyle(el).position !== 'fixed');
+    const wanted = showing.some(el =>
+      el.innerText.replace(/advertise?ments?/gi, '').trim() ||
+      el.matches(stuff) || el.querySelector(stuff) ||
+      [el, ...el.querySelectorAll('iframe')]
+        .some(f => f.tagName === 'IFRAME' && videoSites.test(f.src)));
+    if (wanted) continue;
+    showing.forEach(el => set(el, { display: 'none' }));
+    const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().bottom;
+    if (gap > 14)
+      set(b, { 'margin-top': (parseFloat(getComputedStyle(b).marginTop) - gap + 10) + 'px' });
+  }
+}
+
+// ---------- Share lives in the three dot menu ----------
+let clickedPost;
+
+async function sharePost(url) {
+  try {
+    if (navigator.share) await navigator.share({ url });
+    else {
+      await navigator.clipboard.writeText(url);
+      alert('Link copied');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') prompt('Copy this link', url);
+  }
+}
+
+function moveShare() {
+  if (!threadId) return;
+  const all = postNumbers();
+  const posts = all.map(label => ({ label, box: postBox(label, all) }));
+  [...document.querySelectorAll('a, button')].forEach(report => {
+    const words = report.textContent.trim() || report.title;
+    if (!/^report( this)?( post)?$/i.test(words)) return;
+    const post = posts.find(x => x.box.contains(report)) || clickedPost;
+    const item = report.closest('li') || report;
+    if (!post || item.parentElement.querySelector('[data-kds-share]')) return;
+
+    const link = document.createElement('a');
+    link.textContent = 'Share post';
+    link.dataset.kdsShare = '1';
+    link.style.cssText = 'display:block;padding:8px 16px;cursor:pointer;';
+    link.onclick = e => {
+      e.preventDefault();
+      const href = post.label.getAttribute('href');
+      sharePost(href ? new URL(href, location.href).href : location.href);
+    };
+    const row = document.createElement(item.tagName === 'LI' ? 'li' : 'div');
+    row.appendChild(link);
+    item.after(row);
+    // only take away the old button once the new one is in place
+    [...post.box.querySelectorAll('a, button')]
+      .filter(e => e.textContent.trim() === 'Share')
+      .forEach(e => set(e, { display: 'none' }));
+  });
+}
+
+// some menus are only built when the dots are tapped
+document.addEventListener('click', e => {
+  if (!threadId) return;
+  const all = postNumbers();
+  const label = all.find(n => postBox(n, all).contains(e.target));
+  if (label) clickedPost = { label, box: postBox(label, all) };
+  setTimeout(moveShare, 250);
+}, true);
+
+// ---------- Tidy page numbers ----------
+function tidyPager() {
+  if (!threadId) return;
+  const leaf = [...document.querySelectorAll('body *')];
+  const info = leaf.map(e => e.textContent.length < 60 &&
+    e.textContent.match(/Page\s+(\d+)\s+of\s+(\d+)/i)).find(Boolean);
+  if (!info) return;
+  const page = Number(info[1]), last = Number(info[2]);
+
+  // work out the address of any page from one of the site's own page links
+  const sample = [...document.querySelectorAll('a[href]')].find(a =>
+    /^\d+$/.test(a.textContent.trim()) && Number(a.textContent) > 1 &&
+    key(new URL(a.href)) === key(location) && offset(new URL(a.href)) > 0);
+  if (!sample) return;
+  const perPage = offset(new URL(sample.href)) / (Number(sample.textContent) - 1);
+  const address = n => sample.href.split('#')[0]
+    .replace(/(-s|[?&]start=)\d+/, (all, start) => start + (n - 1) * perPage);
+
+  const unread = leaf.find(e => e.tagName === 'A' && /^first unread post$/i.test(e.textContent.trim()));
+  const counts = leaf.filter(e => !e.children.length && /^\s*[\d,]+\s+posts\s*$/i.test(e.textContent));
+  const offLimits = 'h1, h2, kds-score, kds-pager';
+  const posts = postNumbers();
+
+  counts.forEach(count => {
+    // the smallest block holding both the post count and the page numbers
+    let block = count.parentElement;
+    const hasNumbers = el => [...el.querySelectorAll('a')].some(a =>
+      /^\d+$/.test(a.textContent.trim()) && key(new URL(a.href, location)) === key(location));
+    while (block && block !== document.body && !hasNumbers(block)) block = block.parentElement;
+    if (!block || block === document.body || block.querySelector(offLimits) ||
+        posts.some(n => block.contains(n))) return;
+
+    const host = document.createElement('kds-pager');
+    host.style.cssText = 'display:block;clear:both;width:100%;margin:12px 0;';
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <style>
+        .info { display:flex; justify-content:space-between; margin-bottom:6px;
+          font:14px sans-serif; }
+        .info a { color:inherit; -webkit-text-fill-color:currentColor; }
+        .total { margin-left:auto; }
+        .row { display:flex; gap:4px; }
+        .row a, .row span { flex:1; min-width:0; text-align:center; padding:10px 0;
+          border:1px solid #018749; border-radius:8px; background:#fff; color:#018749;
+          -webkit-text-fill-color:#018749; font:13px sans-serif; text-decoration:none; }
+        .row .on { background:#018749; color:#fff; -webkit-text-fill-color:#fff;
+          font-weight:bold; }
+        .row .off { opacity:.35; }
+      </style>
+      <div class="info"><a></a><span class="total"></span></div>
+      <div class="row"></div>`;
+
+    const link = root.querySelector('.info a');
+    if (unread) {
+      link.textContent = unread.textContent.trim();
+      link.href = unread.href;
+    }
+    root.querySelector('.total').textContent = count.textContent.trim();
+
+    const row = root.querySelector('.row');
+    const button = (label, n) => {
+      const usable = n >= 1 && n <= last && n !== page;
+      const el = document.createElement(usable ? 'a' : 'span');
+      el.textContent = label;
+      if (usable) el.href = address(n);
+      else el.className = n === page && label === String(n) ? 'on' : 'off';
+      row.appendChild(el);
+    };
+    const from = Math.max(1, Math.min(page - 2, last - 4));
+    button('«', 1);
+    button('‹', page - 1);
+    for (let n = from; n <= Math.min(last, from + 4); n++) button(String(n), n);
+    button('›', page + 1);
+    button('»', last);
+
+    block.before(host);
+    set(block, { display: 'none' });
+    if (unread) set(unread, { display: 'none' });
+  });
+}
+
+// ---------- Bookmarks ----------
+function goToPost(number) {
+  const label = postNumbers().find(e => e.textContent.trim() === '#' + number);
+  if (label) label.scrollIntoView({ block: 'center' });
+}
+
+function posterName(post) {
+  const link = [...post.querySelectorAll('a[href*="viewprofile"]')]
+    .find(a => a.textContent.trim());
+  return link ? link.textContent.trim() : '';
+}
+
+// turns "2 days ago" into a real date, so it still makes sense later
+function postTime(label) {
+  let el = label.parentElement;
+  for (let i = 0; el && i < 3; i++, el = el.parentElement) {
+    const m = el.textContent.match(/(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*(Today|Yesterday|\d+ \w+ ago|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)/);
+    if (!m) continue;
+    const [, time, when] = m;
+    const days = when === 'Today' ? 0 : when === 'Yesterday' ? 1
+      : /day/.test(when) ? parseInt(when, 10) : /ago/.test(when) ? 0 : null;
+    if (days === null) return time + ', ' + when;
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return time + ', ' + date.toLocaleDateString('en-GB',
+      { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  return '';
+}
+
+function addBookmarkButtons() {
+  if (!threadId) return;
+  const heading = findMatchTitle() || [...document.querySelectorAll('h1, h2, h3')]
+    .find(h => !/kerrydale street/i.test(h.textContent));
+  const title = tidy(heading ? heading.textContent : document.title);
+  const all = postNumbers();
+  all.forEach(label => {
+    const number = label.textContent.trim().slice(1);
+    const same = m => m.thread === threadId && m.number === number;
+    const b = makeButton('', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const marks = load('kdsMarks', []);
+      const saved = marks.some(same);
+      const rest = marks.filter(m => !same(m));
+      if (!saved) rest.unshift({ thread: threadId, number, title,
+        poster: posterName(postBox(label, all)), time: postTime(label),
+        url: location.href.split('#')[0] });
+      save('kdsMarks', rest);
+      drawBookmarks();
+    });
+    b.type = 'button';
+    b.dataset.kdsMark = number;
+    b.title = 'Bookmark this post';
+    b.innerHTML = '<svg width="18" height="20" viewBox="0 0 18 20">' +
+      '<path d="M3 2h12v16l-6-4.5L3 18z" stroke="#018749" stroke-width="2" ' +
+      'stroke-linejoin="round" fill="none"/></svg>';
+    b.style.cssText = 'margin-left:8px;padding:2px 4px;background:transparent;border:none;box-shadow:none;vertical-align:middle;';
+    label.after(b);
+  });
+  drawBookmarks();
+}
+
+// filled in if the post is saved, outline if not
+function drawBookmarks() {
+  const marks = load('kdsMarks', []);
+  document.querySelectorAll('[data-kds-mark]').forEach(b => {
+    const saved = marks.some(m => m.thread === threadId && m.number === b.dataset.kdsMark);
+    b.querySelector('path').setAttribute('fill', saved ? '#018749' : 'none');
+  });
+}
+
+function openBookmarks() {
+  const host = document.createElement('kds-marks');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
+        background:#000c; padding:12px; }
+      .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
+        border:3px solid #018749; border-radius:14px; padding:14px;
+        font:15px sans-serif; }
+      .item { display:flex; gap:8px; margin-bottom:8px; }
+      button { padding:10px; border-radius:10px; border:2px solid #018749;
+        background:#fff; font-size:14px; }
+      .open { flex:1; text-align:left; }
+    </style>
+    <div class="back"><div class="panel">
+      <div id="list"></div><button id="close">Close</button>
+    </div></div>`;
+  const list = root.getElementById('list');
+  const marks = load('kdsMarks', []);
+  if (!marks.length) list.textContent = 'No bookmarks yet. Tap the bookmark icon beside a post number.';
+  marks.forEach(m => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const open = document.createElement('button');
+    open.className = 'open';
+    const heading = document.createElement('b');
+    heading.textContent = m.title;
+    const detail = document.createElement('div');
+    detail.textContent = [m.poster, m.time, '#' + m.number].filter(Boolean).join(' · ');
+    open.append(heading, detail);
+    open.onclick = () => {
+      if (m.url === location.href.split('#')[0]) {
+        host.remove();
+        goToPost(m.number);
+      } else location.href = m.url + '#kdsPost=' + m.number;
+    };
+    const del = document.createElement('button');
+    del.textContent = '🗑️';
+    del.onclick = () => {
+      save('kdsMarks', load('kdsMarks', [])
+        .filter(x => !(x.thread === m.thread && x.number === m.number)));
+      item.remove();
+      drawBookmarks();
+    };
+    item.append(open, del);
+    list.appendChild(item);
+  });
+  root.getElementById('close').onclick = () => host.remove();
+  document.body.appendChild(host);
+}
+
+// ---------- Settings panel ----------
+function openSettings() {
+  const host = document.createElement('kds-settings');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
+        background:#000c; padding:12px; }
+      .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
+        border:3px solid #018749; border-radius:14px; padding:14px;
+        font:15px sans-serif; }
+      label { display:block; margin:12px 0 4px; font-weight:bold; }
+      .check { font-weight:normal; }
+      textarea, select, input[type=text] { width:100%; margin-bottom:6px; box-sizing:border-box; font-size:15px;
+        background:#fff; color:#000; }
+      button { margin:14px 8px 0 0; padding:10px 18px; border-radius:10px;
+        border:2px solid #018749; background:#fff; font-size:15px; }
+    </style>
+    <div class="back"><div class="panel">
+      <label>Word filter (one per line: word = new word)</label>
+      <textarea id="swaps" rows="5"></textarea>
+      <label>Highlight words (separate with commas)</label>
+      <textarea id="highlights" rows="2"></textarea>
+      <label>Scoreboard</label>
+      <select id="board">
+        <option value="on">On</option>
+        <option value="off">Off</option>
+        <option value="windraw">Wins and draws only</option>
+        <option value="wins">Just wins</option>
+      </select>
+      <label>Banner picture from your phone</label>
+      <input type="file" id="pic" accept="image/*">
+      <div id="picNote"></div>
+      <button id="removePic">Remove phone picture</button>
+      <label>Banner image links (one per line)</label>
+      <textarea id="banner" rows="3"></textarea>
+      <label>Show banner</label>
+      <select id="bannerShow">
+        <option value="all">On every page</option>
+        <option value="main">Hide everywhere but the main page</option>
+        <option value="never">Hide always</option>
+      </select>
+      <label class="check"><input type="checkbox" id="noSigs"> Hide signatures</label>
+      <label class="check"><input type="checkbox" id="noAvatars"> Hide avatars</label>
+      <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
+      <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
+      <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+      <label>Add a shortcut to the taskbar</label>
+      <input type="text" id="linkName" placeholder="Name, e.g. General">
+      <input type="text" id="linkUrl" placeholder="Page address">
+      <button id="addLink">Add shortcut</button>
+      <div id="linkList"></div>
+      <label>Taskbar buttons to show</label>
+      <div id="shown"></div>
+      <button id="testDate">Test 25 May picture</button><br>
+      <button id="save">Save</button><button id="cancel">Cancel</button>
+      <div>Version 1.13</div>
+    </div></div>`;
+
+  const q = id => root.getElementById(id);
+  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow'];
+  const ticks = ['noSigs', 'noAvatars', 'tapMedia',
+    'noTapatalk', 'hideMarkRead'];
+  fields.forEach(k => q(k).value = cfg[k]);
+  ticks.forEach(k => q(k).checked = cfg[k]);
+
+  let newPic = null;   // null = leave the picture as it is
+  q('picNote').textContent = load('kdsBannerPic', '') ? 'A picture is saved.' : '';
+  q('pic').onchange = () => {
+    const file = q('pic').files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // shrink so it fits in the browser's storage
+        const scale = Math.min(1, 1000 / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        newPic = canvas.toDataURL('image/jpeg', 0.8);
+        q('picNote').textContent = 'Picture ready. Tap Save.';
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  q('removePic').onclick = () => {
+    newPic = '';
+    q('picNote').textContent = 'Picture will be removed when you Save.';
+  };
+
+  // shortcuts: this page is filled in ready to add
+  let links = [...cfg.links];
+  const here = new URL(location.href);
+  here.searchParams.delete('sid');
+  here.hash = '';
+  const heading = [...document.querySelectorAll('h2, h1')]
+    .find(h => !/kerrydale street/i.test(h.textContent));
+  q('linkName').value = heading ? heading.textContent.trim().slice(0, 20) : '';
+  q('linkUrl').value = here.href;
+  const listLinks = () => {
+    q('linkList').textContent = '';
+    links.forEach((link, i) => {
+      const row = document.createElement('div');
+      const del = document.createElement('button');
+      del.textContent = '🗑️';
+      del.onclick = () => { links.splice(i, 1); listLinks(); };
+      row.append(del, ' 📌 ' + link.name);
+      q('linkList').appendChild(row);
+    });
+  };
+  listLinks();
+  q('addLink').onclick = () => {
+    const name = q('linkName').value.trim(), url = q('linkUrl').value.trim();
+    if (!name || !/^(https?:\/\/|\/)/i.test(url)) return alert('Add a name and a page address.');
+    links.push({ name, url });
+    q('linkName').value = '';
+    listLinks();
+  };
+
+  barButtons.forEach(([name]) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = name;
+    box.checked = !cfg.hidden.includes(name);
+    label.append(box, ' ' + name);
+    q('shown').appendChild(label);
+  });
+
+  q('testDate').onclick = () => {
+    sessionStorage.setItem('kdsTest', '25-05');
+    location.href = '/';
+  };
+  q('cancel').onclick = () => host.remove();
+  q('save').onclick = () => {
+    fields.forEach(k => cfg[k] = q(k).value);
+    ticks.forEach(k => cfg[k] = q(k).checked);
+    cfg.links = links;
+    cfg.hidden = [...root.querySelectorAll('#shown input:not(:checked)')].map(b => b.value);
+    try {
+      save('kdsSettings', cfg);
+      if (newPic !== null) save('kdsBannerPic', newPic);
+    } catch (e) {
+      return alert('Could not save. Try a smaller picture.');
+    }
+    location.reload();
+  };
+  document.body.appendChild(host);
+}
+
+// ---------- Taskbar ----------
+const style = document.createElement('style');
+const look = 'padding:8px 10px !important;border-radius:16px !important;background:#fff !important;color:#000 !important;border:2px solid #018749 !important;font-size:13px !important;';
+
+function makeButton(label, action) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.style.cssText = look;
+  b.onclick = action;
+  return b;
+}
+
+const key = url => (url.pathname.match(/-([tf]\d+)/) || [])[1];
+
+function pageLinks() {
+  const here = key(location);
+  if (!here) return [];
+  return [...document.querySelectorAll('a[href]')]
+    .map(a => new URL(a.href))
+    .filter(u => u.host === location.host && key(u) === here)
+    .sort((a, b) => offset(a) - offset(b));
+}
+
+function go(url) {
+  url.hash = '';
+  location.href = url.href;
+}
+
+function nextPage() {
+  const u = pageLinks().find(u => offset(u) > offset(location));
+  if (u) go(u); else alert('No next page');
+}
+
+function prevPage() {
+  const u = pageLinks().filter(u => offset(u) < offset(location)).pop();
+  if (u) go(u); else alert('No previous page');
+}
+
+function scrollToLast() {
+  const replies = [...document.querySelectorAll('a, button')]
+    .filter(e => e.textContent.trim() === 'Reply');
+  if (replies.length)
+    replies[replies.length - 1].scrollIntoView({ block: 'center' });
+}
+
+function latestPost() {
+  if (!threadId) return alert('Open a thread first');
+  const u = pageLinks().pop();
+  if (u && offset(u) > offset(location)) {
+    u.hash = 'kdsEnd';
+    location.href = u.href;
+  } else scrollToLast();
+}
+
+const bar = document.createElement('div');
+bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:65px;z-index:999999;display:none;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px !important;border-radius:14px;background:#018749 !important;';
+
+const themeBtn = makeButton('', () => {
+  const before = current;
+  current = names[(names.indexOf(current) + 1) % names.length];
+  localStorage.setItem('kdsTheme', current);
+  // Retro changes the layout, so it needs a fresh page
+  if (before === 'Retro' || current === 'Retro') location.reload();
+  else apply();
+});
+const sizeBtn = makeButton('', () => {
+  size = (size + 1) % sizes.length;
+  localStorage.setItem('kdsSize', size);
+  resize();
+});
+sizeBtn.textContent = '🔠 ' + Math.round(sizes[size] * 100) + '%';
+
+// every button that can be switched on or off: [name, button]
+const goTo = url => () => location.href = url;
+const barButtons = [
+  ['🎨 Theme', themeBtn],
+  ['🔠 Text size', sizeBtn],
+  ['◀️ Prev', makeButton('◀️ Prev', prevPage)],
+  ['Next ▶️', makeButton('Next ▶️', nextPage)],
+  ['⏬ Latest post', makeButton('⏬ Latest post', latestPost)],
+  ...pages.map(([label, url]) => [label, makeButton(label, goTo(url))]),
+  ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
+  ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))]
+];
+bar.append(
+  ...barButtons.filter(([name]) => !cfg.hidden.includes(name)).map(([, b]) => b),
+  ...cfg.links.map(link => makeButton('📌 ' + link.name, goTo(link.url))),
+  makeButton('⚙️ Settings', openSettings));
+bar.style.maxHeight = '60vh';
+bar.style.overflowY = 'auto';
+
+const toggle = makeButton('☰', () => {
+  const open = bar.style.display === 'none';
+  bar.style.display = open ? 'flex' : 'none';
+  toggle.textContent = open ? '✕' : '☰';
+});
+toggle.style.cssText = look + 'position:fixed;right:12px;bottom:15px;z-index:999999;font-size:18px !important;';
+
+// ---------- Text size and themes ----------
+const pageElements = () => [...document.querySelectorAll('body *')]
+  .filter(el => el !== toggle && el !== bar && !bar.contains(el));
+
+function resize() {
+  const els = pageElements();
+  els.forEach(el => {
+    if (!el.dataset.base) el.dataset.base = parseFloat(getComputedStyle(el).fontSize);
+  });
+  els.forEach(el => set(el, { 'font-size': (el.dataset.base * sizes[size]) + 'px' }));
+  sizeBtn.textContent = '🔠 ' + Math.round(sizes[size] * 100) + '%';
+}
+
+function paint(t) {
+  pageElements().forEach(el => {
+    if (el.tagName === 'MARK' || el.closest('.active')) return;
+    if (el.dataset.kds)
+      ['color', '-webkit-text-fill-color', 'opacity', 'text-shadow']
+        .forEach(p => el.style.removeProperty(p));
+    if (el.dataset.kdsBg) {
+      el.style.removeProperty('background-color');
+      delete el.dataset.kdsBg;
+    }
+    if (!t) return;
+    // white buttons (Facebook, Google etc) take the theme's panel colour
+    if (el.matches('a, button') &&
+        getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)') {
+      set(el, { 'background-color': t[1] });
+      el.dataset.kdsBg = '1';
+    }
+    if ((current === 'Midnight' || current === 'Black') &&
+        !el.matches('img, svg, input, textarea, select, [class*="avatar"]')) {
+      const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+      if (c && !(c[3] < 0.5) && 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 190) {
+        set(el, { 'background-color': t[1] });
+        el.dataset.kdsBg = '1';
+      }
+    }
+    const link = el.closest('a');
+    const colour = link ? t[3] : t[2];
+    set(el, { color: colour, '-webkit-text-fill-color': colour, 'text-shadow': 'none' });
+    if (link) set(el, { opacity: '1' });
+    el.dataset.kds = '1';
+  });
+}
+
+function apply() {
+  const t = themes[current];
+  style.textContent = t ? `
+    html, body { background:${t[0]} !important; }
+    body { padding-left:14px !important; padding-right:14px !important; }
+    div, ul, li, dl, dt, dd, table, tr, td, th, header, footer, nav, section, article, blockquote
+      { background-color:${t[1]} !important; border-color:${t[3]}55 !important; }
+    input, textarea, select
+      { background:${t[1]} !important; }
+    body .pagination a:not(#x), body .button:not(#x)
+      { background:${t[1]} !important; }
+  ` + (current === 'Retro' ? retroCss : '') : '';
+  paint(t);
+  paintBanner();
+  logos.forEach(img => img.src = t ? (myLogo || hoopLogo) : img.dataset.old);
+  retroDress();
+  themeBtn.textContent = '🎨 ' + current;
+}
+
+// ---------- Layout tidying ----------
+function tidyButtons() {
+  const labels = ['Reply', 'Quote', 'Like', 'Dislike', 'Share'];
+  const all = [...document.querySelectorAll('a, button')]
+    .filter(e => labels.includes(e.textContent.trim()));
+  all.filter(e => e.textContent.trim() === 'Reply').forEach(reply => {
+    let row = reply.parentElement;
+    while (row && !all.some(e => e.textContent.trim() === 'Share' && row.contains(e)))
+      row = row.parentElement;
+    if (!row) return;
+    const mine = all.filter(e => row.contains(e));
+    if (mine.length > 5) return;
+    set(row, { display:'flex', 'flex-wrap':'nowrap',
+               'justify-content':'space-between', 'align-items':'center' });
+    mine.forEach(b => {
+      for (let p = b.parentElement; p !== row; p = p.parentElement)
+        set(p, { display:'contents' });
+      set(b, { 'font-size':'12px', padding:'4px 2px', margin:'0', width:'auto',
+               'min-width':'0', float:'none', 'white-space':'nowrap' });
+    });
+  });
+}
+
+function closeGaps() {
+  document.querySelectorAll('body div, body aside, body ins, body li').forEach(el => {
+    if (el.offsetHeight < 120 || el.innerText.trim()) return;
+    if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager')) return;
+    if (getComputedStyle(el).position === 'fixed') return;
+    if (el.matches('[class*="avatar"]') || el.querySelector('[class*="avatar"]') ||
+        hasPicture(el)) return;
+    const frames = [...el.querySelectorAll('iframe')];
+    if (frames.some(f => videoSites.test(f.src))) return;
+    set(el, { display:'none' });
+  });
+}
+
+// ---------- Start ----------
+tidyButtons();
+scoreboard();   // runs before the word filter so it reads real team names
+removeTapatalk();
+filterWords();
+highlightWords();
+tapToLoad();
+hideExtras();
+hideMarkRead();
+hideBottom();
+hideVip();
+window.addEventListener('load', () => { hideBottom(); hideVip(); });
+// the VIP box can arrive late, so keep an eye out for it
+let vipTimer;
+new MutationObserver(() => {
+  clearTimeout(vipTimer);
+  vipTimer = setTimeout(() => { hideVip(); hideBottom(); tightenPosts(); }, 300);
+}).observe(document.body, { childList: true, subtree: true });
+spaceFirstPost();
+tidyPager();
+addBookmarkButtons();
+trimPosts();
+moveShare();
+document.head.appendChild(style);
+document.body.append(bar, toggle);
+apply();
+if (size) resize();
+trimAvatars();
+tightenPosts();
+const settle = () => { fitBanner(); retroDress(); tightenPosts(); trimAvatars(); };
+window.addEventListener('load', settle);
+window.addEventListener('resize', settle);
+setTimeout(tapToLoad, 2000);
+[500, 2000, 5000].forEach(ms => setTimeout(() => { closeGaps(); trimPosts(); moveShare(); settle(); }, ms));
+if (location.hash === '#kdsEnd') setTimeout(scrollToLast, 2500);
+const wanted = (location.hash.match(/^#kdsPost=(\d+)/) || [])[1];
+if (wanted) [2500, 5500].forEach(ms => setTimeout(() => goToPost(wanted), ms));
+}
+
+// run as soon as the page and its styling have arrived
+function start(tries = 0) {
+  const loading = [...document.querySelectorAll('link[rel="stylesheet"]')]
+    .some(l => !l.sheet && !l.disabled);
+  if (loading && tries < 50) return setTimeout(() => start(tries + 1), 30);
+  try {
+    main();
+  } finally {
+    requestAnimationFrame(uncover);
+  }
+}
+if (document.readyState === 'loading')
+  document.addEventListener('DOMContentLoaded', () => start());
+else start();
+})();

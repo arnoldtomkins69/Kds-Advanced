@@ -1,0 +1,45 @@
+# Kerrydale Street themes
+
+A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
+(a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
+Current version: 1.13. I use Tampermonkey on an Android phone, sometimes with the site in desktop mode.
+
+## How I want you to work
+
+- Always give me or commit the whole script, never pieces to paste in. Editing on a phone is a pain.
+- No theme may contain blue.
+- On every change, bump `@version` and the "Version x" label in the settings panel.
+
+## What it does
+
+- Themes: Original, Green & White, Midnight (charcoal and amber), Black, Sepia, Retro
+  (mimics the 2005-2014 forum). Retro banner:
+  https://raw.githubusercontent.com/arnoldtomkins69/Kerrydale-Photos/refs/heads/main/kerrydale-retro-banner.png
+- Floating ☰ button opening a taskbar: theme, text size, prev/next page, latest post, page
+  shortcuts, my own shortcuts, bookmarks, settings. Buttons can be hidden.
+- Word swaps (capital letter kept only if the original had one) and word highlighting.
+  No muting, the forum has that already.
+- Match thread scoreboard (on / off / wins and draws / wins only). `:lolhuns:` emote centred
+  underneath when a finished match is against Rangers, huns, sevco or zombies.
+- Custom title banners (phone picture or links), banner visibility setting, and a special
+  picture on 25 May with a test button.
+- Bookmarks showing poster, thread title and time. Outline icon, filled green when saved.
+- Options: hide signatures, avatars, "Sent from Tapatalk", "Mark topics read"; tap to load
+  images and videos.
+- Plain green avatar trim on every theme except Original (not hoops, not on page numbers).
+- Share moved into the post's three dot menu.
+- Tidied pagination, hidden VIP box and footer links (keep "Back to top"), no big gaps,
+  page stays covered while themes apply so the change isn't seen.
+- "Back to where you were" was removed for now.
+
+## Things to know
+
+- The real forum's HTML has never been inspected directly. Changes were tested with
+  Playwright on mock-up pages, then checked from my screenshots.
+- Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
+  losing my settings and bookmarks.
+
+## Waiting on feedback for 1.13
+
+Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
+the Retro banner, readable text under usernames on dark themes.
