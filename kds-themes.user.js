@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.35
+// @version      1.36
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1946,7 +1946,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.35</div>
+      <div>Version 1.36</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -2036,14 +2036,14 @@ function openSettings() {
     }
     Object.keys(reactionNames).forEach(kind => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0;';
+      row.style.cssText = 'display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:4px 0;';
       const name = document.createElement('span');
       name.textContent = reactionNames[kind];
       name.style.cssText = 'width:90px;flex:none;';
       const pick = document.createElement('select');
-      pick.style.cssText = 'flex:1;margin:0;';
+      pick.style.cssText = 'flex:none;width:auto;max-width:170px;margin:0;';
       const auto = (reactionGuesses[kind] || []).find(c => list[c]);
-      [['', 'Automatic' + (auto ? ' (' + auto + ')' : ' (none found, emoji kept)')], ['emoji', 'Modern emoji'],
+      [['', 'Automatic' + (auto ? ' (' + auto + ')' : ' (emoji)')], ['emoji', 'Modern emoji'],
        ...codes.map(c => [c, c])].forEach(([value, words]) => {
         const o = document.createElement('option');
         o.value = value;

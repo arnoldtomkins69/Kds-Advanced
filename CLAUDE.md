@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.35. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.36. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -76,7 +76,7 @@ Current version: 1.35. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.35
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.36
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -116,3 +116,4 @@ only the last full address is kept now (kdsSmilies cache v:3). Real reaction mar
 div.box.reaction-summary[aria-label="haha: 5"] > div.icon.emotion-icons > span.reaction-emoji.reaction-emoji-sm[data-reaction-emoji=haha]
 + span.reaction-count; pop-up tabs use span.reaction-emoji-md. Forum smilies seen: like 1536808127.082, haha 1536808142.0932 (:carrot:),
 sad 1536808121.8459, love 1536808126.0718, wow 1536808126.5215, angry 1536808123.8141, hug 1536808112.5403 (the user's picks).
+1.36: smilies 1.35 confirmed working on the phone. Settings reaction pickers no longer full width (max 170px, preview right beside).
