@@ -9,6 +9,8 @@ Current version: 1.20. I use Violentmonkey on an Android phone, sometimes with t
 - Always give me or commit the whole script, never pieces to paste in. Editing on a phone is a pain.
 - No theme may contain blue.
 - On every change, bump `@version` and the "Version x" label in the settings panel.
+- Put install/update links in their own fenced code block (```), not inline, so the app
+  shows a copy button.
 
 ## What it does
 
