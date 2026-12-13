@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.17
+// @version      1.18
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -123,7 +123,8 @@ function findHeader() {
   let el = h.parentElement;
   while (el && el !== document.body && !el.querySelector('img[data-old]'))
     el = el.parentElement;
-  return el && el !== document.body ? el : h.parentElement;
+  const box = el && el !== document.body ? el : h.parentElement;
+  return box === document.body ? null : box;   // never the whole page
 }
 
 const header = findHeader();
@@ -411,7 +412,9 @@ function classicDress(all) {
         'text-decoration': 'none', 'letter-spacing': '1px', 'font-size': '10px',
         padding: '3px 5px' });
       b.querySelectorAll('*').forEach(el =>
-        set(el, { color: '#fff', '-webkit-text-fill-color': '#fff' }));
+        set(el, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-size': '10px',
+                  'text-transform': 'uppercase', 'letter-spacing': '1px',
+                  'text-decoration': 'none', 'background-color': 'transparent' }));
     });
   });
   // poster names bold, as they were
@@ -1178,7 +1181,7 @@ function openSettings() {
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.17</div>
+      <div>Version 1.18</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1443,12 +1446,14 @@ function tidyButtons() {
   const all = [...document.querySelectorAll('a, button')]
     .filter(e => labels.includes(e.textContent.trim()));
   all.filter(e => e.textContent.trim() === 'Reply').forEach(reply => {
+    // the smallest box holding this Reply and another of the buttons
+    // (Share isn't always there, e.g. when logged out)
     let row = reply.parentElement;
-    while (row && !all.some(e => e.textContent.trim() === 'Share' && row.contains(e)))
+    while (row && !all.some(e => e !== reply && e.textContent.trim() !== 'Reply' && row.contains(e)))
       row = row.parentElement;
-    if (!row) return;
+    if (!row || row === document.body) return;
     const mine = all.filter(e => row.contains(e));
-    if (mine.length > 5) return;
+    if (mine.length > 5 || mine.filter(e => e.textContent.trim() === 'Reply').length > 1) return;
     row.dataset.kdsActions = '1';
     set(row, { display:'flex', 'flex-wrap':'nowrap',
                'justify-content':'space-between', 'align-items':'center' });

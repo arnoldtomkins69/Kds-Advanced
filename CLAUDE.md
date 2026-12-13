@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.17. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.18. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -52,3 +52,4 @@ the Retro banner, readable text under usernames on dark themes.
 dates for "weeks/months ago", Prev/Next on titles like "Celtic v F91", no Queen's Park
 Rangers emote, avatar trim straight away after leaving Original, less lag when scrolling.
 1.17: new Classic theme.
+1.18: post buttons styled the same whether logged in or not (row found without Share).
