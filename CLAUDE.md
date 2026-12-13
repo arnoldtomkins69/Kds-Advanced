@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.15. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.16. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -41,7 +41,10 @@ Current version: 1.15. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13 and 1.14
+## Waiting on feedback for 1.13, 1.14 and 1.16
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
+1.16 bug fixes: videos that load late no longer hidden, tap-to-load works on them, bookmark
+dates for "weeks/months ago", Prev/Next on titles like "Celtic v F91", no Queen's Park
+Rangers emote, avatar trim straight away after leaving Original, less lag when scrolling.

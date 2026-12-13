@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.15
+// @version      1.16
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
+// @match        https://www.kerrydalestreet.co.uk/*
 // @grant        none
 // @noframes
 // @run-at       document-start
@@ -403,7 +404,7 @@ function findMatchTitle() {
 }
 const isRangers = team =>
   /\b(rangers|huns?|sevco|zombies?)\b/i.test(team) &&
-  !/queens park|cove|berwick/i.test(team);
+  !/queen'?s park|qpr|cove|berwick/i.test(team);
 
 function addEmote(box) {
   const show = src => {
@@ -513,7 +514,10 @@ function scoreboard() {
 }
 
 // ---------- Signatures, avatars, media ----------
-const videoSites = /\/\/([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|twitter\.com|x\.com|vimeo\.com|streamable\.com|s9e\.github\.io)\//i;
+const videoSites = /\/\/([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|twitter\.com|x\.com|vimeo\.com|streamable\.com|s9e\.github\.io|instagram\.com|tiktok\.com|dailymotion\.com|streamja\.com|streamff\.com|imgur\.com|reddit(media)?\.com|twitch\.tv)\//i;
+// some videos only get their address once they're scrolled into view
+const isVideo = f => videoSites.test(f.getAttribute('src') || '') ||
+  videoSites.test(f.dataset.s9eMediaembedSrc || '');
 
 function hideExtras() {
   let css = '';
@@ -539,13 +543,16 @@ function tapToLoad() {
   document.querySelectorAll('img.postimage, .content img, iframe').forEach(el => {
     if (el.dataset.kdsTap) return;
     const frame = el.tagName === 'IFRAME';
-    const src = el.getAttribute('src') || el.dataset.s9eMediaembedSrc;
+    const lazy = frame && el.dataset.s9eMediaembedSrc;
+    const src = lazy || el.getAttribute('src');
     if (!src) return;
     if (frame && !videoSites.test(src)) return;
     if (!frame && /smil|emoji|avatar/i.test(el.className + src)) return;
     el.dataset.kdsTap = '1';
     const display = el.style.display;
     el.removeAttribute('src');
+    // stop the site loading it anyway when it scrolls into view
+    if (lazy) el.removeAttribute('data-s9e-mediaembed-src');
     el.style.display = 'none';
     const b = document.createElement('button');
     b.textContent = frame ? '▶️ Tap to load video' : '🖼️ Tap to load image';
@@ -561,7 +568,12 @@ function tapToLoad() {
   });
 }
 
-const threadId = (location.pathname.match(/-(t\d+)/) || [])[1];
+// the last "-t123" or "-f5" in the address, so a title like "Celtic v F91" can't fool it
+const lastId = (path, kinds) =>
+  [...path.matchAll(new RegExp('-([' + kinds + ']\\d+)(?=[-./]|$)', 'g'))].map(m => m[1]).pop() ||
+  (path.match(new RegExp('-([' + kinds + ']\\d+)')) || [])[1];
+const threadId = lastId(location.pathname, 't');
+const key = url => lastId(url.pathname, 'tf');
 const offset = url => Number((url.href.match(/(?:-s|[?&]start=)(\d+)/) || [0, 0])[1]);
 
 // ---------- Tapatalk adverts, mark read, spacing ----------
@@ -627,7 +639,7 @@ function trimPosts() {
       if (el.offsetHeight < 60 || el.innerText.trim()) return;
       if (hasPicture(el)) return;
       const frames = el.tagName === 'IFRAME' ? [el] : [...el.querySelectorAll('iframe')];
-      if (frames.some(f => videoSites.test(f.src))) return;
+      if (frames.some(isVideo)) return;
       if (el.matches(media) || el.querySelector(media)) return;
       set(el, { display: 'none' });
     });
@@ -676,7 +688,8 @@ function hideBottom() {
   for (let el = toTop; el && el !== document.body; el = el.parentElement) {
     for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
       if (next === bar || next === toggle || /^(SCRIPT|STYLE|KDS-)/.test(next.tagName)) continue;
-      if (/modal|popup|dialog|overlay/i.test(next.id + ' ' + next.getAttribute('class'))) continue;
+      if (/modal|popup|popover|dialog|overlay|menu|dropdown/i.test(next.id + ' ' + next.getAttribute('class')) ||
+          /^(menu|dialog|alertdialog|listbox)$/.test(next.getAttribute('role'))) continue;
       if (!next.offsetHeight || getComputedStyle(next).position === 'fixed') continue;
       set(next, { display: 'none' });
     }
@@ -740,7 +753,7 @@ function tightenPosts() {
       el.innerText.replace(/advertise?ments?/gi, '').trim() ||
       el.matches(stuff) || el.querySelector(stuff) ||
       [el, ...el.querySelectorAll('iframe')]
-        .some(f => f.tagName === 'IFRAME' && videoSites.test(f.src)));
+        .some(f => f.tagName === 'IFRAME' && isVideo(f)));
     if (wanted) continue;
     showing.forEach(el => set(el, { display: 'none' }));
     const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().bottom;
@@ -903,11 +916,14 @@ function postTime(label) {
     const m = el.textContent.match(/(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*(Today|Yesterday|\d+ \w+ ago|[A-Z][a-z]{2} \d{1,2}(, \d{4})?)/);
     if (!m) continue;
     const [, time, when] = m;
-    const days = when === 'Today' ? 0 : when === 'Yesterday' ? 1
-      : /day/.test(when) ? parseInt(when, 10) : /ago/.test(when) ? 0 : null;
-    if (days === null) return time + ', ' + when;
+    const n = parseInt(when, 10) || 0;
     const date = new Date();
-    date.setDate(date.getDate() - days);
+    if (when === 'Yesterday') date.setDate(date.getDate() - 1);
+    else if (/day/.test(when)) date.setDate(date.getDate() - n);
+    else if (/week/.test(when)) date.setDate(date.getDate() - 7 * n);
+    else if (/month/.test(when)) date.setMonth(date.getMonth() - n);
+    else if (/year/.test(when)) date.setFullYear(date.getFullYear() - n);
+    else if (!/ago/.test(when)) return time + ', ' + when;
     return time + ', ' + date.toLocaleDateString('en-GB',
       { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -1064,7 +1080,7 @@ function openSettings() {
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.15</div>
+      <div>Version 1.16</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1174,14 +1190,12 @@ function makeButton(label, action) {
   return b;
 }
 
-const key = url => (url.pathname.match(/-([tf]\d+)/) || [])[1];
-
 function pageLinks() {
   const here = key(location);
   if (!here) return [];
   return [...document.querySelectorAll('a[href]')]
-    .map(a => new URL(a.href))
-    .filter(u => u.host === location.host && key(u) === here)
+    .map(a => { try { return new URL(a.href); } catch (e) { return null; } })
+    .filter(u => u && u.host === location.host && key(u) === here)
     .sort((a, b) => offset(a) - offset(b));
 }
 
@@ -1225,7 +1239,7 @@ const themeBtn = makeButton('', () => {
   localStorage.setItem('kdsTheme', current);
   // Retro changes the layout, so it needs a fresh page
   if (before === 'Retro' || current === 'Retro') location.reload();
-  else apply();
+  else { apply(); trimAvatars(); }
 });
 const sizeBtn = makeButton('', () => {
   size = (size + 1) % sizes.length;
@@ -1355,8 +1369,7 @@ function closeGaps() {
     if (getComputedStyle(el).position === 'fixed') return;
     if (el.matches('[class*="avatar"]') || el.querySelector('[class*="avatar"]') ||
         hasPicture(el)) return;
-    const frames = [...el.querySelectorAll('iframe')];
-    if (frames.some(f => videoSites.test(f.src))) return;
+    if ([...el.querySelectorAll('iframe')].some(isVideo)) return;
     set(el, { display:'none' });
   });
 }
@@ -1392,7 +1405,13 @@ trimAvatars();
 tightenPosts();
 const settle = () => { fitBanner(); retroDress(); tightenPosts(); trimAvatars(); };
 window.addEventListener('load', settle);
-window.addEventListener('resize', settle);
+let lastWidth = window.innerWidth, settleTimer;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settle, 250);
+});
 setTimeout(tapToLoad, 2000);
 [500, 2000, 5000].forEach(ms => setTimeout(() => { closeGaps(); trimPosts(); moveShare(); settle(); }, ms));
 if (location.hash === '#kdsEnd') setTimeout(scrollToLast, 2500);
