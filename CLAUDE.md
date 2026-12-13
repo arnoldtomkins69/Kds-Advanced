@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.28. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.29. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -98,3 +98,4 @@ long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic
 1.26: Classic matched to the real 2008 stylesheet (colours, white column headings, quote box under a bold heading, olive bar under posts, text-style page links, smaller text, faded signatures).
 1.27: Classic uses the real 2008 button pictures (QUOTE on each post, ADD REPLY, NEW TOPIC), built into the script; copies in classic-buttons/.
 1.28: new pictures in the 2008 style for Reply, Like, Dislike and Locked (classic-buttons/p_*.gif; drawn with the old letters, K and S added); buttons' own insides only hidden so Like/Dislike keep working; gold edge when already pressed.
+1.29: Share put at the top of each post's "..." menu (ul.post-buttons ul.dropdown-contents) and the Share dropdown (.postcontent_action_share) hidden; buttons/Share/Classic pictures redone when more posts load; "..." pop-up (.post-action-sheet, fixed to the bottom) moved to the bottom of the visible area in desktop mode, its backdrop kept see-through.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.28
+// @version      1.29
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1140,29 +1140,58 @@ async function sharePost(url) {
   }
 }
 
+// the address of one post, from its #number link
+function postUrl(post) {
+  const numberLink = post.label.closest('a[href]');
+  const href = numberLink && numberLink.getAttribute('href');
+  return href ? new URL(href, location.href).href : location.href;
+}
+
+function shareLink(post) {
+  const link = document.createElement('a');
+  link.textContent = 'Share post';
+  link.dataset.kdsShare = postUrl(post);
+  link.href = postUrl(post);
+  link.style.cssText = 'display:block;padding:8px 16px;cursor:pointer;';
+  return link;
+}
+
+// one listener for every Share post link, so it also works on copies the forum
+// makes of the menu (its pop-up sheet copies the menu's items)
+document.addEventListener('click', e => {
+  const link = e.target.closest && e.target.closest('[data-kds-share]');
+  if (!link) return;
+  e.preventDefault();
+  e.stopPropagation();
+  sharePost(link.dataset.kdsShare);
+}, true);
+
 function moveShare() {
   if (!threadId) return;
   const all = postNumbers();
   const posts = all.map(label => ({ label, box: postBox(label, all) }));
+  // the forum's own layout: put Share at the top of each post's "..." menu
+  posts.forEach(post => {
+    const menu = post.box.querySelector('ul.post-buttons ul.dropdown-contents');
+    if (!menu) return;
+    if (!menu.querySelector('[data-kds-share]')) {
+      const row = document.createElement('li');
+      row.appendChild(shareLink(post));
+      menu.prepend(row);
+    }
+    post.box.querySelectorAll('.postcontent_action_share')
+      .forEach(e => set(e, { display: 'none' }));
+  });
+  // other layouts: put it next to "Report this post"
   [...document.querySelectorAll('a, button')].forEach(report => {
     const words = report.textContent.trim() || report.title;
     if (!/^report( this)?( post)?$/i.test(words)) return;
     const post = posts.find(x => x.box.contains(report)) || clickedPost;
     const item = report.closest('li') || report;
     if (!post || item.parentElement.querySelector('[data-kds-share]')) return;
-
-    const link = document.createElement('a');
-    link.textContent = 'Share post';
-    link.dataset.kdsShare = '1';
-    link.style.cssText = 'display:block;padding:8px 16px;cursor:pointer;';
-    link.onclick = e => {
-      e.preventDefault();
-      const numberLink = post.label.closest('a[href]');
-      const href = numberLink && numberLink.getAttribute('href');
-      sharePost(href ? new URL(href, location.href).href : location.href);
-    };
+    if (item.closest('.post-action-sheet')) return;   // the forum's copy of the menu
     const row = document.createElement(item.tagName === 'LI' ? 'li' : 'div');
-    row.appendChild(link);
+    row.appendChild(shareLink(post));
     item.after(row);
     // only take away the old button once the new one is in place
     [...post.box.querySelectorAll('a, button')]
@@ -1170,6 +1199,34 @@ function moveShare() {
       .forEach(e => set(e, { display: 'none' }));
   });
 }
+
+// the "..." pop-up sheet sits at the bottom of the screen. In desktop mode on a phone
+// that's below the part being looked at, so move it to the bottom of what's visible.
+function placeSheet(sheet) {
+  const vv = window.visualViewport;
+  if (!vv || sheet.dataset.kdsWatched) return;
+  sheet.dataset.kdsWatched = '1';
+  const props = ['top', 'bottom', 'left', 'width', 'max-height', 'transform'];
+  const fit = () => {
+    if (!sheet.classList.contains('is-open')) {
+      props.forEach(p => sheet.style.removeProperty(p));
+      return;
+    }
+    const below = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+    set(sheet, { top: 'auto', bottom: below + 'px',
+      left: (vv.offsetLeft + vv.width / 2) + 'px',
+      width: Math.min(vv.width, 620) + 'px',
+      'max-height': Math.round(vv.height * 0.8) + 'px',
+      transform: 'translate3d(-50%, 0, 0)' });
+  };
+  new MutationObserver(fit).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  fit();
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('.post-buttons, .post-action-trigger')) return;
+  [50, 200, 500].forEach(ms => setTimeout(() =>
+    document.querySelectorAll('.post-action-sheet').forEach(placeSheet), ms));
+}, true);
 
 // some menus are only built when the dots are tapped
 document.addEventListener('click', e => {
@@ -1489,7 +1546,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.28</div>
+      <div>Version 1.29</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1741,6 +1798,7 @@ function apply() {
       { background-color:${t[1]} !important; border-color:${t[3]}55 !important; }
     input, textarea, select
       { background:${t[1]} !important; }
+    body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
     body .pagination a:not(#x), body .button:not(#x)
       { background:${t[1]} !important; }
   ` + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
@@ -1825,7 +1883,11 @@ window.addEventListener('load', () => { hideBottom(); hideVip(); });
 let vipTimer;
 new MutationObserver(() => {
   clearTimeout(vipTimer);
-  vipTimer = setTimeout(() => { hideVip(); hideBottom(); tightenPosts(); }, 300);
+  vipTimer = setTimeout(() => {
+    hideVip(); hideBottom(); tightenPosts();
+    // posts that load later ("Read more posts"): buttons, Share and Classic pictures
+    tidyButtons(); moveShare(); retroDress();
+  }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
 tidyPager();
