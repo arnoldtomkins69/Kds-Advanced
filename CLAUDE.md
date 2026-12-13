@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.42. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.43. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.42. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41 and 1.42
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42 and 1.43
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -179,3 +179,10 @@ at night it sets kdsNightPick), the trail home (tri.gif + "Kerrydale Street - A 
 #quicklinks bar (All, Celtic f5, Tickets/Travel f8, Wiki f10, General f6, Sport f19, F&D f11, Entertainment f13, Travel f14,
 Tipsters f15, Tech f16, KDS f17, Repository f18; white bold 10px, white dividers, black on hover) and a Radio: bar (Radio Scotland
 on BBC Sounds, Clyde 1 on planetradio.co.uk, talkSPORT; the old Real Radio and Clyde 2 no longer exist).
+1.43: the forum's own KDS logo kept on every theme (the hooped square hoopLogo is no longer swapped in; only myLogo would).
+All themes and Original: html/body overflow-x clip (the forum's search box could push the page sideways), search box
+kept inside the width, its writing in the page font. Classic: shirt cell 56px from the row's left edge with the shirt in
+its middle; Twitter bird the size of the X it replaces, no green avatar trim on it (trimAvatars skips .outbound-link-icon and
+data-kds pictures); profile numbers (Posts/Likes/Liked) without pale boxes behind them; topic list strip
+(.action-bar.bar-top with #forum-search, not threads) on tidy lines: NEW TOPIC, Subscribed, a square Verdana search box with
+a bevelled button, "Mark topics read • 46974 topics" on the right, the forum's page numbers as small text links with [1].

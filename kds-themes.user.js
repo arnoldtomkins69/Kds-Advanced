@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.42
+// @version      1.43
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -744,6 +744,7 @@ function classicDress(all) {
   classicFooter();
   classicProfile();
   classicForms();
+  classicActionBar();
   classicTwitter();
   classicBottom();
   classicBarIcons();
@@ -897,8 +898,14 @@ function classicProfile() {
     if (top) {
       set(top, { ...box, margin: '0 0 10px', padding: '8px', 'background-color': '#e7e7e7' });
       top.before(head);
-      top.querySelectorAll('.posts_block').forEach(b => set(b, { border: '0', 'border-radius': '0',
-        'background-color': '#cfefcf', 'box-shadow': 'none' }));
+      top.querySelectorAll('.posts_block').forEach(b => {
+        set(b, { border: '0', 'border-radius': '0', 'background-color': '#cfefcf', 'box-shadow': 'none' });
+        // the number and word had their own pale boxes behind them
+        b.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent',
+          'background-image': 'none', 'box-shadow': 'none', border: '0' }));
+      });
+      top.querySelectorAll('.ttg-profile-identity, .ttg-profile-identity *').forEach(el =>
+        set(el, { 'background-color': 'transparent' }));
       top.querySelectorAll('.posts_container').forEach(c => set(c, { border: '1px solid #1e3a1e',
         'border-radius': '0', gap: '1px', 'background-color': '#fff' }));
       top.querySelectorAll('.profile-rank-name').forEach(r => set(r, { 'background-color': 'transparent',
@@ -958,13 +965,16 @@ function classicTwitter() {
   document.querySelectorAll('a.outbound-link-icon[href*="twitter.com"], a.outbound-link-icon[href*="x.com"]')
     .forEach(a => {
       if (a.querySelector('[data-kds-bird]')) return;
+      const old = a.querySelector(':scope > svg, :scope > i, :scope > img');
+      const size = Math.round((old && old.getBoundingClientRect().width) || 0) || 32;
       a.querySelectorAll(':scope > svg, :scope > i, :scope > img').forEach(e => set(e, { display: 'none' }));
       const bird = document.createElement('img');
       bird.dataset.kdsBird = '1';
       bird.src = oldButtons.twitter;
       bird.alt = 'Twitter';
-      set(bird, { width: '25px', height: '25px', border: '0', 'border-radius': '0', 'max-width': 'none',
-                  display: 'inline-block', 'vertical-align': 'middle' });
+      set(bird, { width: size + 'px', height: size + 'px', border: '0', 'border-radius': '0',
+                  'max-width': 'none', display: 'inline-block', 'vertical-align': 'middle',
+                  outline: '0', 'image-rendering': 'auto' });
       a.appendChild(bird);
       set(a, { 'background-color': 'transparent', 'border-radius': '0' });
     });
@@ -1071,6 +1081,80 @@ function classicBottom() {
   if (body) body.after(box);
   else if (footer) footer.before(box);
   else document.body.appendChild(box);
+}
+
+// the strip above the topic list (New Topic, Subscribe, search, topic count) tidied onto one neat line
+function classicActionBar() {
+  // only the topic lists' strip (threads have their own, left as it was)
+  document.querySelectorAll('.action-bar.bar-top').forEach(barTop => {
+    if (!barTop.querySelector('#forum-search, .newtopic-button-container')) return;
+    set(barTop, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px 14px',
+                  padding: '4px 0', margin: '6px 0', 'min-height': '0', height: 'auto' });
+    [...barTop.children].forEach(el => set(el, { margin: '0', float: 'none', 'min-height': '0' }));
+    barTop.querySelectorAll('.newtopic-button-container, .newtopic-button-container > .button')
+      .forEach(el => set(el, { display: 'inline-flex', 'align-items': 'center', margin: '0', padding: '0',
+                               'background-color': 'transparent', border: '0', 'box-shadow': 'none' }));
+    barTop.querySelectorAll('.newtopic-button-container .caret').forEach(c => set(c, { 'margin-left': '2px',
+      padding: '0 4px', 'background-color': 'transparent', border: '0' }));
+    barTop.querySelectorAll('.watch-topic-link, .sr-b .button, .watch-topic-link .lb').forEach(el => set(el, {
+      'font-size': '11px', padding: '0', margin: '0', 'background-color': 'transparent', border: '0',
+      'box-shadow': 'none', height: 'auto', 'min-height': '0', width: 'auto' }));
+    barTop.querySelectorAll('.watch-topic-link .lb').forEach(el => set(el, { display: 'inline',
+      'font-family': 'Verdana, sans-serif', 'margin-left': '4px' }));
+    const search = barTop.querySelector('.search-box');
+    if (search) {
+      set(search, { flex: '1 1 160px', 'max-width': '260px', 'margin-left': 'auto', padding: '0', border: '0',
+                    'background-color': 'transparent', 'box-shadow': 'none', height: 'auto' });
+      search.querySelectorAll('form, fieldset').forEach(f => set(f, { display: 'flex', margin: '0', padding: '0',
+        border: '0', 'background-color': 'transparent', height: 'auto', 'align-items': 'stretch' }));
+      const input = search.querySelector('input.search, input[type=search]');
+      if (input) set(input, { 'font-family': 'Verdana, sans-serif', 'font-size': '11px', height: '22px',
+        padding: '2px 4px', border: '1px solid #999', 'border-right': '0', 'border-radius': '0',
+        'background-color': '#fff', color: '#000', '-webkit-text-fill-color': '#000', 'box-shadow': 'none',
+        flex: '1 1 auto', 'min-width': '0', width: 'auto', margin: '0' });
+      const go = search.querySelector('button');
+      if (go) {
+        set(go, { ...bevel, margin: '0', padding: '0 7px', height: '22px', 'min-width': '0', width: 'auto' });
+        go.querySelectorAll('i').forEach(i => set(i, { color: '#fff', '-webkit-text-fill-color': '#fff',
+          'font-size': '11px', 'background-color': 'transparent' }));
+      }
+    }
+    // "46974 topics" small, on the right of the line
+    barTop.querySelectorAll('.pagination').forEach(p => {
+      if (getComputedStyle(p).display === 'none') return;
+      set(p, { 'flex-basis': '100%', 'text-align': 'right', 'font-size': '11px', margin: '0', padding: '0',
+               'min-height': '0', display: 'block' });
+      // "Mark topics read • 46974 topics" on one line
+      p.querySelectorAll(':scope > .viewforum-mark-actions, :scope > .viewforum-topic-count, ' +
+                         ':scope > .viewforum-mark-actions > *').forEach(el => {
+        // left alone if hidden (the "Hide Mark topics read" setting)
+        if (getComputedStyle(el).display === 'none') return;
+        set(el, { display: 'inline', 'font-size': '11px', margin: '0', padding: '0', float: 'none',
+                  position: 'static' });
+      });
+      const sep = p.querySelector('.viewforum-count-sep');
+      const mark = p.querySelector('.viewforum-mark-actions');
+      if (sep && mark && getComputedStyle(mark).display !== 'none')
+        set(sep, { display: 'inline', margin: '0 4px' });
+      // the page numbers below, as small text links like the old board's
+      p.querySelectorAll(':scope > ul').forEach(ul => {
+        set(ul, { display: 'flex', 'flex-wrap': 'wrap', 'justify-content': 'flex-end', 'align-items': 'center',
+                  gap: '0', margin: '6px 0 0', padding: '0' });
+        ul.querySelectorAll(':scope > li').forEach(li => {
+          set(li, { margin: '0', padding: '0', 'background-color': 'transparent', border: '0',
+                    'min-width': '0', width: 'auto', height: 'auto' });
+          li.querySelectorAll(':scope > a, :scope > span').forEach(a => set(a, { 'background-color': 'transparent',
+            'background-image': 'none', border: '0', 'border-radius': '0', 'box-shadow': 'none',
+            padding: '2px 4px', margin: '0', 'min-width': '0', width: 'auto', height: 'auto',
+            'line-height': '1.4', 'font-family': 'Verdana, sans-serif', 'font-size': '12px', color: '#000',
+            '-webkit-text-fill-color': '#000', 'text-decoration': li.matches('.active, .ellipsis') ||
+              a.querySelector('i') ? 'none' : 'underline', 'font-weight': li.matches('.active') ? 'bold' : 'normal' }));
+          const now = li.matches('.active') && li.querySelector(':scope > span');
+          if (now && !/^\[/.test(now.textContent)) now.textContent = '[' + now.textContent.trim() + ']';
+        });
+      });
+    });
+  });
 }
 
 // the old line at the very bottom
@@ -1244,13 +1328,14 @@ function classicFolders() {
                                            item.getBoundingClientRect().left)) || 16;
       const cell = document.createElement('span');
       cell.dataset.kdsShirt = '1';
-      set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: (inset + 44) + 'px',
+      // a 56px cell from the row's own left edge, shirt in the middle of it; the writing starts after
+      set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: '56px',
         display: 'flex', 'align-items': 'center', 'justify-content': 'center',
-        'padding-left': inset + 'px', 'box-sizing': 'border-box', 'border-right': '1px solid #fff',
+        padding: '0', margin: '0', 'box-sizing': 'border-box', 'border-right': '1px solid #fff',
         'background-color': '#e7e7e7', 'pointer-events': 'none', 'z-index': '1' });
       cell.appendChild(img);
       set(item, { position: 'relative' });
-      set(name, { 'padding-left': '52px', 'box-sizing': 'border-box' });
+      set(name, { 'padding-left': Math.max(0, 64 - inset) + 'px', 'box-sizing': 'border-box' });
       item.prepend(cell);
     } else name.prepend(img);
     // pinned topics: the old pin beside the folder, and "Sticky:" before the title
@@ -2463,6 +2548,8 @@ function trimAvatars() {
   if (current === 'Original') return;
   document.querySelectorAll('img, a, span, div, i, figure').forEach(el => {
     if (bar.contains(el) || el === toggle || el.dataset.old || el.dataset.kdsRetro) return;
+    // the old board's pictures (Twitter bird, shirts, folders) aren't avatars
+    if (el.closest('.outbound-link-icon, [data-kds-shirt], [data-kds-bird], [data-kds-folder]')) return;
     const w = el.offsetWidth, h = el.offsetHeight;
     if (w < 24 || w > 160 || Math.abs(w - h) > 3) return;
     // never page numbers, buttons or smilies
@@ -2965,7 +3052,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.42</div>
+      <div>Version 1.43</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -3301,7 +3388,8 @@ function apply() {
   ` : '') + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
   paint(t);
   paintBanner();
-  logos.forEach(img => img.src = t ? (myLogo || hoopLogo) : img.dataset.old);
+  // the forum's own KDS logo stays on every theme (unless you put your own in myLogo)
+  logos.forEach(img => img.src = t && myLogo ? myLogo : img.dataset.old);
   retroDress();
   themeBtn.textContent = '🎨 ' + current;
 }
@@ -3400,6 +3488,19 @@ addBookmarkButtons();
 trimPosts();
 moveShare();
 document.head.appendChild(style);
+// fixes for every theme, Original included: the forum's search box could stick out past the
+// right edge (the whole page then slid sideways), and its writing was in a different font
+const fixes = document.createElement('style');
+fixes.textContent = `
+  html, body { overflow-x:clip !important; }
+  .search-box, .search-box form, .search-box fieldset { max-width:100% !important; min-width:0 !important;
+    box-sizing:border-box !important; }
+  .search-box fieldset { display:flex !important; }
+  .search-box input.search { min-width:0 !important; flex:1 1 auto !important; width:auto !important;
+    font-family:inherit !important; }
+  .search-box input.search::placeholder { font-family:inherit !important; }
+`;
+document.head.appendChild(fixes);
 document.body.append(bar, toggle);
 apply();
 if (size) resize();
