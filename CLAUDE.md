@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.45. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.46. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.45. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44 and 1.45
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45 and 1.46
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -203,3 +203,13 @@ idFrom(url, kinds) now also reads ?t= / ?f=, and hereOffset() works out the page
 quote; Quote does), TOP moved small (18px) to the right of the grey strip's first line beside the "...", ADD REPLY at the
 bottom of threads hidden and no FAST REPLY there (the reply box is right under it). Phones: strip is name / "rank · posts
 · likes" / "Posted: … #n 🔖" beside a 40px avatar without trim; device icon (.post-client-type) hidden.
+1.46: forum's top bar (#navbar_home + .nv-ph: logo, search, account picture) hidden on every theme but Original (setting
+hideTopBar, on by default); the account panel (nav#menu, outside that bar) opens from a new ☰ "👤 Account" button (clicks
+.topbar-drawer-toggle, or unhides nav#menu / .account-drawer-scrim itself); the banner (img[data-kds-retro]) and the
+header title area link home. Pins take the theme's link colour (green on Original/Classic/Retro); the thread title pin is
+white on Classic/Retro's green bar and sits in the title box's bottom right corner. Classic: thread title has no "›" or
+nav_m icon; thread top in two lines: OPTIONS left, "46627 posts" + sort button right, then "( First unread post )" left
+and the pages right (top kds-pager has data-kds-top: its own info hidden; on phones under 500px, three numbers and no
+"Pages: (n)" lead), first post 6px under it; lime bar under posts the same distance in from both sides. Phone post strip:
+avatar centred down the left (absolute, 50%), TOP level with the "..." (absolute, right 46px), bookmark straight under the
+"..." (right 9px, top 32px), strip text min-height 58px.

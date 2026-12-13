@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.45
+// @version      1.46
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -192,6 +192,7 @@ const cfg = Object.assign({
   bannerShow: 'all',   // 'all', 'main' or 'never'
   noTapatalk: false,
   hideMarkRead: false,
+  hideTopBar: true,     // hide the forum's top bar (logo, search, account); ☰ has an Account button
   oldReactions: true,   // the forum's own smilies in place of the reaction emojis
   reactionPicks: {},    // reaction -> smiley code you chose, e.g. { sad: ':cry:' }
   markMine: true,       // green edge on my own posts and the topics I started
@@ -307,6 +308,14 @@ let iconRow;
 
 function paintBanner() {
   const retro = oldLook();
+  // the title area takes you home too (it's the way back once the top bar is hidden)
+  if (header && !header.dataset.kdsHome && current !== 'Original') {
+    header.dataset.kdsHome = '1';
+    header.style.cursor = 'pointer';
+    header.addEventListener('click', e => {
+      if (!e.target.closest('a, button, input, select, textarea')) location.href = '/';
+    });
+  }
   if (hideBanner || retro) {
     if (iconRow === undefined) iconRow = removeBanner();
     // the icons need a green strip on these themes
@@ -354,6 +363,9 @@ function addRetroBanner() {
   img.alt = 'Kerrydale Street';
   img.style.cssText = 'display:block;width:100%;height:auto;margin:0 auto;';
   img.onerror = () => img.remove();
+  // a tap on the banner goes home, like the forum's title in its top bar
+  img.style.cursor = 'pointer';
+  img.addEventListener('click', () => { location.href = '/'; });
   if (header && header.parentElement) header.before(img);
   else document.body.prepend(img);
   img.addEventListener('load', fitBanner);
@@ -524,6 +536,7 @@ const classicCss = `
   body a:not(.button):not([data-kds-btn]):hover { color:#003000 !important;
     -webkit-text-fill-color:#003000 !important; }
   body h2::before, body h3::before { content:"› "; }
+  body h2.topic-title::before { content:none; }
   body h2 > a, body h3 > a { display:inline !important; }
   body .forum_description a:not(#x), body .forum-description a:not(#x)
     { text-decoration:none !important; }
@@ -673,7 +686,10 @@ function classicDress(all) {
   // the row under each post: the old olive-green bar with small dark green buttons
   document.querySelectorAll('[data-kds-actions]').forEach(row => {
     set(row, { 'background-color': '#c6d9a8', 'border-top': '1px solid #fff',
-               'border-bottom': '5px solid #aed9a7', padding: '3px 6px' });
+               'border-bottom': '5px solid #aed9a7', padding: '3px 6px',
+               // the same distance in from both sides of the post
+               'margin-left': '0', 'margin-right': '0', width: 'auto', 'max-width': '100%',
+               'box-sizing': 'border-box' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
     row.querySelectorAll('[data-kds-btn]').forEach(b => {
       if (b.dataset.kdsPic) return;
@@ -789,7 +805,7 @@ function classicPostLinks() {
     // TOP sits small at the right of the grey Posted strip, not in the button bar
     const strip = post && post.querySelector('.pb1 p.author');
     if (strip) {
-      set(up, { float: 'right', margin: '1px 0 0 6px' });
+      up.dataset.kdsUp = 'strip';
       set(up.querySelector('img'), { height: '18px' });
       // on the first line of the strip, beside the "..." button (the Posted line has no room on a phone)
       const posted = strip.querySelector('[data-kds-posted]');
@@ -880,7 +896,7 @@ function classicToolbar() {
 // the small square of green lines at the start of each green title bar
 function classicBarIcons() {
   document.querySelectorAll('h2, h3, .alt-block-title').forEach(bar => {
-    if (!bar.offsetHeight || bar.querySelector(':scope > [data-kds-nav]')) return;
+    if (!bar.offsetHeight || bar.matches('h2.topic-title') || bar.querySelector(':scope > [data-kds-nav]')) return;
     bar.prepend(navIcon());
   });
 }
@@ -1250,18 +1266,41 @@ function classicTopicOptions() {
     box.style.setProperty('display', box.style.display === 'none' ? 'block' : 'none', 'important');
   });
   // the button sits to the left of "Pages:", as in 2008; the options open underneath
+  // first line: OPTIONS on the left; the post count and the sort button on the right
+  // second line, right above the posts: First unread post on the left, the pages on the right
   const line = document.createElement('div');
-  set(line, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 8px', width: '100%' });
+  set(line, { display: 'flex', 'align-items': 'center', gap: '8px', width: '100%' });
+  const lower = document.createElement('div');
+  set(lower, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 10px', width: '100%',
+               'margin-top': '4px' });
   pager.before(wrap);
-  wrap.append(line, box);
-  line.append(button, pager);
-  set(pager, { flex: '1 1 200px', margin: '2px 0', width: 'auto', 'min-width': '0' });
+  wrap.append(line, box, lower);
+  pager.dataset.kdsTop = '1';
+  const shadow = pager.shadowRoot;
+  const total = document.createElement('span');
+  total.textContent = shadow ? shadow.querySelector('.total').textContent : '';
+  set(total, { 'margin-left': 'auto', 'font-size': '11px', 'font-family': 'Verdana, sans-serif',
+               'white-space': 'nowrap' });
+  line.append(button, total);
+  const first = shadow && shadow.querySelector('.info a');
+  if (first && first.href) {
+    const unread = document.createElement('a');
+    unread.href = first.href;
+    unread.textContent = '( ' + first.textContent.trim() + ' )';
+    set(unread, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'white-space': 'nowrap' });
+    lower.appendChild(unread);
+  }
+  lower.appendChild(pager);
+  set(pager, { flex: '0 1 auto', margin: '0 0 0 auto', width: 'auto', 'min-width': '0' });
   set(wrap, { width: '100%', margin: '4px 0' });
-  // the sort button joins the same line, instead of sitting alone under it
+  // the pages sit right above the first post
+  const firstPost = document.querySelector('div.post');
+  if (firstPost) set(firstPost, { 'margin-top': '6px' });
+  // the sort button at the end of the first line, instead of sitting alone under it
   const sort = document.querySelector('form.topic-display-options-form');
   if (sort) {
     line.appendChild(sort);
-    set(sort, { margin: '0 0 0 auto', flex: 'none', padding: '0' });
+    set(sort, { margin: '0', flex: 'none', padding: '0' });
     sort.querySelectorAll('.sort-tools, .sort-tools > .button').forEach(el => set(el, { margin: '0',
       'min-height': '0', height: 'auto', padding: '2px 4px', 'background-color': 'transparent',
       border: '0', 'box-shadow': 'none' }));
@@ -1565,12 +1604,24 @@ function classicCompactPosts() {
     css.id = 'kds-compact';
     css.textContent = `
       [data-kds-av], [data-kds-mini], [data-kds-br] { display:none !important; }
+      /* TOP in the grey strip: on the right of the line on wide screens */
+      a[data-kds-up="strip"] { float:right; margin:1px 0 0 6px; }
       @media (max-width: 699px) {
         div.post .post-profile-block { display:none !important; }
-        [data-kds-av] { display:block !important; float:left; }
+        /* the strip: picture centred down the left, three lines beside it, the "..." button top right
+           with TOP level with it and the bookmark straight under it */
+
+        [data-kds-av] { display:block !important; position:absolute !important; left:14px !important;
+          top:50% !important; transform:translateY(-50%) !important; float:none !important; }
         [data-kds-mini] { display:inline !important; }
         [data-kds-br] { display:block !important; height:0; }
-        p.author[data-kds-compact] { display:flow-root !important; padding-right:34px !important; }
+        p.author[data-kds-compact] { display:block !important; padding:4px 50px 0 50px !important;
+          min-height:58px !important; box-sizing:border-box !important; }
+        p.author[data-kds-compact] a.unread { position:static !important; }
+        p.author[data-kds-compact] button[data-kds-mark] { position:absolute !important; right:9px !important;
+          top:32px !important; margin:0 !important; }
+        a[data-kds-up="strip"] { position:absolute !important; right:46px !important; top:13px !important;
+          float:none !important; margin:0 !important; }
       }`;
     document.head.appendChild(css);
   }
@@ -1580,14 +1631,15 @@ function classicCompactPosts() {
     const profile = post.querySelector('dl.postprofile');
     if (!posted || !profile || author.dataset.kdsCompact) return;
     author.dataset.kdsCompact = '1';
+    author.parentElement.dataset.kdsCompact = '1';
     // a small copy of the picture on the left
     const pic = profile.querySelector('a.avatar');
     if (pic) {
       const av = pic.cloneNode(true);
       av.dataset.kdsAv = '1';
       av.removeAttribute('id');
-      set(av, { width: '40px', height: '40px', margin: '1px 8px 0 0', padding: '0', overflow: 'hidden',
-                'box-sizing': 'border-box', position: 'static', border: '0', outline: '0',
+      set(av, { width: '40px', height: '40px', margin: '0', padding: '0', overflow: 'hidden',
+                'box-sizing': 'border-box', border: '0', outline: '0',
                 'box-shadow': 'none', 'border-radius': '0' });
       av.querySelectorAll('*').forEach(el => set(el, { display: 'block', width: '100%', height: '100%',
         'background-size': 'cover', 'background-position': 'center', position: 'static', margin: '0',
@@ -2103,10 +2155,14 @@ function reactionSmilies() {
 // Topics you pin yourself, shown in their own section under the forum's pinned
 // topics and above the rest (first page of the topic list only). Kept in kdsPins.
 const pinPath = 'M12 2l6 6-2 1-3 4 1 4-2 2-4-4-5 5-1-1 5-5-4-4 2-2 4 1 4-3z';
-function pinIcon(on) {
+// the pin takes the theme's link colour (green on the light themes), or white on a green title bar
+const pinColour = () => current === 'Original' || current === 'Classic' || current === 'Retro'
+  ? '#018749' : themes[current][3];
+function pinIcon(on, colour) {
+  const c = colour || pinColour();
   return '<svg width="18" height="18" viewBox="0 0 22 22"><path d="' + pinPath +
-    '" stroke="#018749" stroke-width="1.8" stroke-linejoin="round" fill="' +
-    (on ? '#018749' : 'none') + '"/></svg>';
+    '" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round" fill="' +
+    (on ? c : 'none') + '"/></svg>';
 }
 function pinButton(topic) {
   const b = document.createElement('button');
@@ -2123,7 +2179,7 @@ function pinButton(topic) {
     const was = pins.some(p => p.id === topic.id);
     save('kdsPins', was ? pins.filter(p => p.id !== topic.id) : [...pins, topic]);
     document.querySelectorAll('[data-kds-pin="' + topic.id + '"]')
-      .forEach(x => { x.innerHTML = pinIcon(!was); });
+      .forEach(x => { x.innerHTML = pinIcon(!was, x.dataset.kdsPinColour); });
     arrangePins();
   });
   return b;
@@ -2241,7 +2297,15 @@ function pinThreadTitle() {
   const forum = 'f' + last.dataset.forumId;
   const link = bar.querySelector('a') || bar;
   const url = (link.href || location.href).split(/[?#]/)[0].replace(/-s\d+(?=\.html)/, '');
-  bar.appendChild(pinButton({ id: threadId, forum, title: bar.textContent.trim(), url }));
+  const pin = pinButton({ id: threadId, forum, title: bar.textContent.trim(), url });
+  // in the bottom right corner of the title box, in the title's own colour so it shows on any bar
+  // white on the green title bars of Classic and Retro, the theme's link colour elsewhere
+  const colour = oldLook() ? '#fff' : pinColour();
+  pin.dataset.kdsPinColour = colour;
+  pin.innerHTML = pinIcon(load('kdsPins', []).some(p => p.id === threadId), colour);
+  pin.style.cssText += 'position:absolute;right:4px;bottom:4px;margin:0;';
+  set(bar, { position: 'relative', 'padding-right': '32px' });
+  bar.appendChild(pin);
 }
 
 // list of my pinned topics from anywhere (taskbar button)
@@ -2948,6 +3012,13 @@ function tidyPager() {
         ${current === 'Classic' ? `
         /* the 2008 board: a plain line of text links */
         .line { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
+        :host([data-kds-top]) .info { display:none; }
+        :host([data-kds-top]) .line { justify-content:flex-end; }
+        :host([data-kds-top]) .row { text-align:right; white-space:nowrap; }
+        @media (max-width: 499px) {
+          :host([data-kds-top]) .lead { display:none; }
+          :host([data-kds-top]) .row a, :host([data-kds-top]) .row span { font-size:11px; padding:6px 2px; }
+        }
         .info { font:11px Verdana, sans-serif; margin:0 0 0 auto; gap:8px; }
         .info a::before { content:"( "; } .info a::after { content:" )"; }
         .info a:empty { display:none; }
@@ -2981,8 +3052,10 @@ function tidyPager() {
       if (el.className === 'on' && current === 'Classic') el.textContent = '[' + label + ']';
       row.appendChild(el);
     };
-    const from = Math.max(1, Math.min(page - 2, last - 4));
-    const to = Math.min(last, from + 4);
+    // Classic on a phone: three numbers either side of nothing, so the line fits beside First unread
+    const reach = current === 'Classic' && window.innerWidth < 500 ? 1 : 2;
+    const from = Math.max(1, Math.min(page - reach, last - reach * 2));
+    const to = Math.min(last, from + reach * 2);
     if (current === 'Classic') {
       // Pages: (54) « First ... 3 4 [5] 6 7 ... Last »
       const text = (words, cls) => {
@@ -3183,6 +3256,7 @@ function openSettings() {
       <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
       <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
       <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+      <label class="check"><input type="checkbox" id="hideTopBar"> Hide the forum's top bar (logo, search, account) &ndash; not on Original; ☰ has a 👤 Account button</label>
       <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
       <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
       <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -3209,13 +3283,13 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.45</div>
+      <div>Version 1.46</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong'];
+    'noTapatalk', 'hideMarkRead', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -3365,6 +3439,28 @@ function openSettings() {
   document.body.appendChild(host);
 }
 
+// the forum's account panel (profile, messages, notifications, display mode, log out), which its
+// top bar opens: still there with the bar hidden
+function openAccount() {
+  const close = () => { if (toggle.textContent === '✕') toggle.click(); };
+  close();
+  const button = document.querySelector('.topbar-drawer-toggle');
+  const menu = document.getElementById('menu');
+  if (button) button.click();
+  setTimeout(() => {
+    if (!menu || !menu.hidden) return;
+    // the forum didn't open it: show it ourselves, with its close buttons and backdrop shutting it
+    const scrim = document.querySelector('.account-drawer-scrim');
+    menu.hidden = false;
+    if (scrim) scrim.hidden = false;
+    menu.classList.add('is-open', 'open');
+    document.querySelectorAll('[data-drawer-close]').forEach(el => el.addEventListener('click', () => {
+      menu.hidden = true;
+      if (scrim) scrim.hidden = true;
+    }, { once: true }));
+  }, 400);
+}
+
 // ---------- Taskbar ----------
 const style = document.createElement('style');
 const look = 'padding:8px 10px !important;border-radius:16px !important;background:#fff !important;color:#000 !important;border:2px solid #018749 !important;font-size:13px !important;';
@@ -3448,7 +3544,8 @@ const barButtons = [
   ...pages.map(([label, url]) => [label, makeButton(label, goTo(url))]),
   ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
   ['📍 Pinned', makeButton('📍 Pinned', openPins)],
-  ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))]
+  ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
+  ['👤 Account', makeButton('👤 Account', openAccount)]
 ];
 bar.append(
   ...barButtons.filter(([name]) => !cfg.hidden.includes(name)).map(([, b]) => b),
@@ -3700,6 +3797,10 @@ fixes.textContent = `
     font-family:inherit !important; }
   .search-box input.search::placeholder { font-family:inherit !important; }
 `;
+// the forum's top bar (logo, search, account picture) can go: the banner takes you home,
+// the search is in each forum, and ☰ has an Account button for the forum's account panel
+if (cfg.hideTopBar && current !== 'Original')
+  fixes.textContent += '#navbar_home, #page-header > .nv-ph { display:none !important; }';
 document.head.appendChild(fixes);
 document.body.append(bar, toggle);
 keepOnScreen();
