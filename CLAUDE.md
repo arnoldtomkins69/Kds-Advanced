@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.24. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.25. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -46,7 +46,7 @@ Current version: 1.24. I use Violentmonkey on an Android phone, sometimes with t
   forum sent it and as shown after the script (scripts and login tokens removed). Ask me to
   upload those files rather than guessing at the HTML.
 - web.archive.org also drops this cloud session's connections. Since 1.24 the script runs on
-  archived Kerrydale Street pages (web.archive.org/web/*kerrydalestreet.co.uk*) only to add a
+  archived Kerrydale Street pages (http or https, web.archive.org/web/*kerrydalestreet.co.uk*) only to add a
   "Save page for Claude" button (bottom right); the "as sent" copy uses the archive's id_ address,
   so it's the 2008 HTML untouched. Use these uploads to match Classic to the real old board.
 - Real HTML seen (Dec 2026, home + Celtic forum): phpBB "Tapatalk" style. Topic rows are
@@ -86,3 +86,4 @@ link on finished scoreboards (Google search "home v away highlights"), post butt
 of spread out, Classic: old-style bevelled buttons and "QUOTE (name @ time)" quote headers, faded edge on
 long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic-title is used first).
 1.24: Save button on archived Kerrydale Street pages on web.archive.org (nothing else changes there).
+1.25: archive save button also on http:// archive addresses.

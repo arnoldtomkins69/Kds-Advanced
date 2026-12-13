@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.24
+// @version      1.25
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
-// @match        https://web.archive.org/web/*kerrydalestreet.co.uk*
+// @match        *://web.archive.org/web/*kerrydalestreet.co.uk*
+// @match        *://*.web.archive.org/web/*kerrydalestreet.co.uk*
 // @grant        none
 // @noframes
 // @run-at       document-start
@@ -26,7 +27,7 @@ async function savePageCode(note) {
   try {
     // on web.archive.org, "id_" after the date gives the page exactly as archived,
     // without the archive's own toolbar and changed links
-    const address = location.hostname === 'web.archive.org'
+    const address = /(^|\.)web\.archive\.org$/.test(location.hostname)
       ? location.href.replace(/\/web\/(\d+)[a-z_]*\//, '/web/$1id_/') : location.href;
     raw = await (await fetch(address, { credentials: 'include' })).text();
   } catch (e) {
@@ -66,7 +67,7 @@ async function savePageCode(note) {
 }
 
 // old copies of the forum on web.archive.org: change nothing, just add a save button
-if (location.hostname === 'web.archive.org') {
+if (/(^|\.)web\.archive\.org$/.test(location.hostname)) {
   const addButton = () => {
     const host = document.createElement('kds-archive-save');
     const root = host.attachShadow({ mode: 'open' });
@@ -1343,7 +1344,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.24</div>
+      <div>Version 1.25</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
