@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.44. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.45. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.44. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43 and 1.44
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44 and 1.45
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -196,3 +196,10 @@ topics read after them (all one line where it fits); thread top: Replies / Page 
 no rule or gap above the LOCKED/ADD REPLY row, OPTIONS + Pages + "( First unread post ) 1068 posts" + sort button on one
 line; phones (under 700px wide): the profile block above each post hidden, a 34px avatar copy, "rank · 22K posts ·
 19,197 likes" beside the name and the Posted line under it, all in the grey strip (data-kds-av / -mini / -br, style #kds-compact).
+1.45: threads opened from viewtopic.php?f=5&t=123 addresses (first unread post, notifications) weren't seen as threads
+(threadId only read -t123 from the path), so the pager, OPTIONS line, compact top, Share-in-menu etc. didn't happen there;
+idFrom(url, kinds) now also reads ?t= / ?f=, and hereOffset() works out the page start when the address has no start=
+(Prev/Next/Latest, first page of pins); last read stores path + query. Classic: Reply under posts hidden (it doesn't
+quote; Quote does), TOP moved small (18px) to the right of the grey strip's first line beside the "...", ADD REPLY at the
+bottom of threads hidden and no FAST REPLY there (the reply box is right under it). Phones: strip is name / "rank · posts
+· likes" / "Posted: … #n 🔖" beside a 40px avatar without trim; device icon (.post-client-type) hidden.

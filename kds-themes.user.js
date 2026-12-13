@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.44
+// @version      1.45
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -756,7 +756,8 @@ function classicDress(all) {
 // under each post, as in 2008: PM the poster on the left, TOP on the right
 function classicPostLinks() {
   document.querySelectorAll('[data-kds-actions]').forEach(row => {
-    if (row.querySelector('[data-kds-pm], [data-kds-up]')) return;
+    if (row.dataset.kdsLinks || row.querySelector('[data-kds-pm], [data-kds-up]')) return;
+    row.dataset.kdsLinks = '1';
     const post = row.closest('.post') || row.closest('[id^="p"]');
     const profile = post && post.querySelector('dl.postprofile a[href*="viewprofile"], .postprofile a[href*="viewprofile"]');
     const id = profile && (profile.href.match(/[?&]u=(\d+)/) || [])[1];
@@ -785,9 +786,22 @@ function classicPostLinks() {
     up.href = '#';
     up.title = 'Back to the top';
     up.addEventListener('click', e => { e.preventDefault(); window.scrollTo(0, 0); });
-    set(up, { 'margin-left': 'auto' });
-    row.appendChild(up);
+    // TOP sits small at the right of the grey Posted strip, not in the button bar
+    const strip = post && post.querySelector('.pb1 p.author');
+    if (strip) {
+      set(up, { float: 'right', margin: '1px 0 0 6px' });
+      set(up.querySelector('img'), { height: '18px' });
+      // on the first line of the strip, beside the "..." button (the Posted line has no room on a phone)
+      const posted = strip.querySelector('[data-kds-posted]');
+      if (posted) posted.prepend(up);
+      else strip.prepend(up);
+    } else {
+      set(up, { 'margin-left': 'auto' });
+      row.appendChild(up);
+    }
   });
+  // Reply only opens the reply box without quoting anyone (Quote does that), so it goes
+  document.querySelectorAll('.postcontent_button_reply').forEach(b => set(b, { display: 'none' }));
 }
 
 // the trail at the top: a small triangle, then bold names joined by "->"
@@ -1325,8 +1339,13 @@ function classicFastReply() {
   }
   // FAST REPLY picture beside each ADD REPLY
   document.querySelectorAll('a.specialbutton[data-kds-pic]').forEach(add => {
-    if (!/add reply/i.test((add.querySelector('img') || {}).alt || '') ||
-        add.parentElement.querySelector('[data-kds-fast]')) return;
+    if (!/add reply/i.test((add.querySelector('img') || {}).alt || '')) return;
+    // at the bottom the reply box is right there, so neither button is needed
+    if (add.closest('.topic-action-bar-bottom, .bar-bottom')) {
+      set(add, { display: 'none' });
+      return;
+    }
+    if (add.parentElement.querySelector('[data-kds-fast]')) return;
     const fast = document.createElement('a');
     fast.dataset.kdsFast = '1';
     fast.href = '#qr_postform';
@@ -1567,11 +1586,12 @@ function classicCompactPosts() {
       const av = pic.cloneNode(true);
       av.dataset.kdsAv = '1';
       av.removeAttribute('id');
-      set(av, { width: '34px', height: '34px', margin: '2px 8px 0 0', padding: '0', overflow: 'hidden',
-                'box-sizing': 'border-box', position: 'static' });
+      set(av, { width: '40px', height: '40px', margin: '1px 8px 0 0', padding: '0', overflow: 'hidden',
+                'box-sizing': 'border-box', position: 'static', border: '0', outline: '0',
+                'box-shadow': 'none', 'border-radius': '0' });
       av.querySelectorAll('*').forEach(el => set(el, { display: 'block', width: '100%', height: '100%',
         'background-size': 'cover', 'background-position': 'center', position: 'static', margin: '0',
-        padding: '0', 'border-radius': '0' }));
+        padding: '0', 'border-radius': '0', border: '0', outline: '0', 'box-shadow': 'none' }));
       author.prepend(av);
     }
     // "Older than dirt · 22K posts · 19,197 likes" beside the name
@@ -1595,8 +1615,12 @@ function classicCompactPosts() {
                 'font-weight': 'normal' });
     const br = document.createElement('span');
     br.dataset.kdsBr = '1';
-    if (name) name.after(mini, br);
+    const br2 = document.createElement('span');
+    br2.dataset.kdsBr = '1';
+    // name / title and counts / Posted, beside the picture
+    if (name) name.after(br2, mini, br);
     else posted.prepend(mini, br);
+    author.querySelectorAll('.post-client-type').forEach(i => set(i, { display: 'none' }));
   });
 }
 
@@ -2107,7 +2131,7 @@ function pinButton(topic) {
 
 function pinListRows() {
   const list = document.querySelector('ul.topiclist.topics');
-  const forum = lastId(location.pathname, 'f');
+  const forum = idFrom(location, 'f');
   if (!list || !forum || threadId) return;
   const pins = load('kdsPins', []);
   let changed = false, added = false;
@@ -2149,9 +2173,9 @@ function pinHeading(words, kind) {
 
 function arrangePins() {
   const list = document.querySelector('ul.topiclist.topics');
-  const forum = lastId(location.pathname, 'f');
+  const forum = idFrom(location, 'f');
   if (!list || !forum || threadId) return;
-  const firstPage = !offset(location);
+  const firstPage = !hereOffset();
   const pins = load('kdsPins', []).filter(p => p.forum === forum);
   const ids = pins.map(p => p.id);
   list.querySelectorAll('[data-kds-pinhead], [data-kds-pinrow]').forEach(el => el.remove());
@@ -2383,7 +2407,7 @@ function trackReading() {
     const n = Math.max(...seen);
     const spots = load('kdsLastRead', {});
     if (spots[threadId] && spots[threadId].n >= n) return;
-    spots[threadId] = { n, url: location.pathname, time: Date.now() };
+    spots[threadId] = { n, url: location.pathname + location.search, time: Date.now() };
     const keys = Object.keys(spots);
     if (keys.length > 300) keys.sort((a, b) => spots[a].time - spots[b].time)
       .slice(0, keys.length - 300).forEach(k => delete spots[k]);
@@ -2516,9 +2540,26 @@ function tapToLoad() {
 const lastId = (path, kinds) =>
   [...path.matchAll(new RegExp('-([' + kinds + ']\\d+)(?=[-./]|$)', 'g'))].map(m => m[1]).pop() ||
   (path.match(new RegExp('-([' + kinds + ']\\d+)')) || [])[1];
-const threadId = lastId(location.pathname, 't');
-const key = url => lastId(url.pathname, 'tf');
+// the thread / forum number from an address: in the name (-t123.html) or, for viewtopic.php?f=5&t=123
+// links (first unread post, notifications), in the query
+const idFrom = (url, kinds) => lastId(url.pathname, kinds) ||
+  [...kinds].map(k => {
+    const v = new URLSearchParams(url.search).get(k) || '';
+    return /^\d+$/.test(v) ? k + v : '';
+  }).find(Boolean);
+const threadId = idFrom(location, 't');
+const key = url => idFrom(url, 'tf');
 const offset = url => Number((url.href.match(/(?:-s|[?&]start=)(\d+)/) || [0, 0])[1]);
+// where this page starts, also when the address doesn't say (viewtopic.php?...&view=unread)
+function hereOffset() {
+  if (/(?:-s|[?&]start=)\d+/.test(location.href)) return offset(location);
+  const on = document.querySelector('.pagination li.active > span');
+  const n = on && parseInt(on.textContent.replace(/\D/g, ''), 10);
+  if (!n || n === 1) return 0;
+  const sample = [...document.querySelectorAll('.pagination a[href]')].find(a =>
+    /^\d+$/.test(a.textContent.trim()) && Number(a.textContent) > 1 && offset(new URL(a.href, location)) > 0);
+  return sample ? (n - 1) * offset(new URL(sample.href, location)) / (Number(sample.textContent) - 1) : 0;
+}
 
 // ---------- Tapatalk adverts, mark read, spacing ----------
 function removeTapatalk() {
@@ -2664,7 +2705,7 @@ function trimAvatars() {
   document.querySelectorAll('img, a, span, div, i, figure').forEach(el => {
     if (bar.contains(el) || el === toggle || el.dataset.old || el.dataset.kdsRetro) return;
     // the old board's pictures (Twitter bird, shirts, folders) aren't avatars
-    if (el.closest('.outbound-link-icon, [data-kds-shirt], [data-kds-bird], [data-kds-folder]')) return;
+    if (el.closest('.outbound-link-icon, [data-kds-shirt], [data-kds-bird], [data-kds-folder], [data-kds-av]')) return;
     const w = el.offsetWidth, h = el.offsetHeight;
     if (w < 24 || w > 160 || Math.abs(w - h) > 3) return;
     // never page numbers, buttons or smilies
@@ -3168,7 +3209,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.44</div>
+      <div>Version 1.45</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -3351,12 +3392,12 @@ function go(url) {
 }
 
 function nextPage() {
-  const u = pageLinks().find(u => offset(u) > offset(location));
+  const u = pageLinks().find(u => offset(u) > hereOffset());
   if (u) go(u); else alert('No next page');
 }
 
 function prevPage() {
-  const u = pageLinks().filter(u => offset(u) < offset(location)).pop();
+  const u = pageLinks().filter(u => offset(u) < hereOffset()).pop();
   if (u) go(u); else alert('No previous page');
 }
 
@@ -3370,7 +3411,7 @@ function scrollToLast() {
 function latestPost() {
   if (!threadId) return alert('Open a thread first');
   const u = pageLinks().pop();
-  if (u && offset(u) > offset(location)) {
+  if (u && offset(u) > hereOffset()) {
     u.hash = 'kdsEnd';
     location.href = u.href;
   } else scrollToLast();
