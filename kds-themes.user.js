@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.23
+// @version      1.24
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
+// @match        https://web.archive.org/web/*kerrydalestreet.co.uk*
 // @grant        none
 // @noframes
 // @run-at       document-start
@@ -15,6 +16,77 @@
 (() => {
 // never run inside other frames
 if (window.top !== window.self) return;
+
+// ---------- Save the page's code to a file, to help fix the script ----------
+// Two copies: as the forum sent it, and as it looks after this script.
+// Scripts and login tokens are taken out first.
+async function savePageCode(note) {
+  note.textContent = 'Saving...';
+  let raw;
+  try {
+    // on web.archive.org, "id_" after the date gives the page exactly as archived,
+    // without the archive's own toolbar and changed links
+    const address = location.hostname === 'web.archive.org'
+      ? location.href.replace(/\/web\/(\d+)[a-z_]*\//, '/web/$1id_/') : location.href;
+    raw = await (await fetch(address, { credentials: 'include' })).text();
+  } catch (e) {
+    raw = '(could not fetch: ' + e.message + ')';
+  }
+  const live = document.documentElement.outerHTML;
+  const token = '(?:form_token|creation_time|sid|_token|csrf[\\w-]*|token)';
+  const clean = t => t
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>')
+    .replace(/([?&;]sid=)[0-9a-f]{16,}/gi, '$1x')
+    .replace(new RegExp('(name=["\']' + token + '["\'][^>]*?value=["\'])[^"\']*', 'gi'), '$1x')
+    .replace(new RegExp('(value=["\'])[^"\']*(["\'][^>]*?name=["\']' + token + '["\'])', 'gi'), '$1x$2');
+  // the site's stylesheets, so the page can be shown with its real look
+  const css = [];
+  const grab = (sheet, depth) => {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { css.push('/* not readable: ' + sheet.href + ' */'); return; }
+    css.push('/* ===== ' + sheet.href + ' ===== */');
+    for (const rule of rules) {
+      if (rule.styleSheet && depth < 5) grab(rule.styleSheet, depth + 1);
+      else css.push(rule.cssText);
+    }
+  };
+  [...document.styleSheets].filter(sh => sh.href).forEach(sh => grab(sh, 0));
+  const text = '<!-- KDS page code: ' + location.pathname + location.search + ' -->\n' +
+    '<!-- ===== AS SENT BY THE FORUM ===== -->\n' + clean(raw) +
+    '\n<!-- ===== AS SHOWN, AFTER THE SCRIPT ===== -->\n' + clean(live) +
+    '\n<!-- ===== STYLESHEETS ===== -->\n<style>\n' + css.join('\n') + '\n</style>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = 'kds-' + ((location.pathname + location.search).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'home') + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  note.textContent = 'Saved to Downloads as ' + a.download;
+}
+
+// old copies of the forum on web.archive.org: change nothing, just add a save button
+if (location.hostname === 'web.archive.org') {
+  const addButton = () => {
+    const host = document.createElement('kds-archive-save');
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <style>
+        .box { position:fixed; right:10px; bottom:10px; z-index:2147483647;
+          font:14px sans-serif; text-align:right; }
+        button { padding:10px 14px; border-radius:10px; border:2px solid #018749;
+          background:#fff; color:#018749; font:bold 14px sans-serif; }
+        .note { margin-top:4px; background:#fff; color:#000; padding:2px 6px; }
+        .note:empty { display:none; }
+      </style>
+      <div class="box"><button>💾 Save page for Claude</button><div class="note"></div></div>`;
+    root.querySelector('button').onclick = () => savePageCode(root.querySelector('.note'));
+    document.body.appendChild(host);
+  };
+  if (document.body) addButton();
+  else document.addEventListener('DOMContentLoaded', addButton);
+  return;
+}
 
 // ---------- Cover the page until it's ready, so changes aren't seen ----------
 // same colours as the themes list below
@@ -1213,50 +1285,6 @@ function openBookmarks() {
   document.body.appendChild(host);
 }
 
-// ---------- Save the page's code to a file, to help fix the script ----------
-// Two copies: as the forum sent it, and as it looks after this script.
-// Scripts and login tokens are taken out first.
-async function savePageCode(note) {
-  note.textContent = 'Saving...';
-  let raw;
-  try {
-    raw = await (await fetch(location.href, { credentials: 'include' })).text();
-  } catch (e) {
-    raw = '(could not fetch: ' + e.message + ')';
-  }
-  const live = document.documentElement.outerHTML;
-  const token = '(?:form_token|creation_time|sid|_token|csrf[\\w-]*|token)';
-  const clean = t => t
-    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>')
-    .replace(/([?&;]sid=)[0-9a-f]{16,}/gi, '$1x')
-    .replace(new RegExp('(name=["\']' + token + '["\'][^>]*?value=["\'])[^"\']*', 'gi'), '$1x')
-    .replace(new RegExp('(value=["\'])[^"\']*(["\'][^>]*?name=["\']' + token + '["\'])', 'gi'), '$1x$2');
-  // the site's stylesheets, so the page can be shown with its real look
-  const css = [];
-  const grab = (sheet, depth) => {
-    let rules;
-    try { rules = sheet.cssRules; } catch (e) { css.push('/* not readable: ' + sheet.href + ' */'); return; }
-    css.push('/* ===== ' + sheet.href + ' ===== */');
-    for (const rule of rules) {
-      if (rule.styleSheet && depth < 5) grab(rule.styleSheet, depth + 1);
-      else css.push(rule.cssText);
-    }
-  };
-  [...document.styleSheets].filter(sh => sh.href).forEach(sh => grab(sh, 0));
-  const text = '<!-- KDS page code: ' + location.pathname + ' -->\n' +
-    '<!-- ===== AS SENT BY THE FORUM ===== -->\n' + clean(raw) +
-    '\n<!-- ===== AS SHOWN, AFTER THE SCRIPT ===== -->\n' + clean(live) +
-    '\n<!-- ===== STYLESHEETS ===== -->\n<style>\n' + css.join('\n') + '\n</style>';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  a.download = 'kds-' + (location.pathname.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'home') + '.txt';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  note.textContent = 'Saved to Downloads as ' + a.download;
-}
-
 // ---------- Settings panel ----------
 function openSettings() {
   const host = document.createElement('kds-settings');
@@ -1315,7 +1343,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.23</div>
+      <div>Version 1.24</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
