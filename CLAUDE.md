@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.40. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.41. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.40. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39 and 1.40
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40 and 1.41
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -169,3 +169,7 @@ buttons stay the forum's green #358639 with white writing, except Retro/Classic)
 white (now dark); light grey edges on span.button on dark themes; paint() now reads color(srgb ...) backgrounds (profile
 rank badge was white on dark themes); Classic gap above signatures removed. Retro's New Topic label touches its edge (left
 as is, Retro is kept as it is).
+1.41: Classic: the forum shirt sits in its own grey column down the left of each forum row (span[data-kds-shirt], absolute in
+li.row, white line on its right), centred both ways as on the 2008 board. X (Twitter) icons (a.outbound-link-icon to
+twitter.com / x.com, .sr-ic.tw share icon) replaced with the old Twitter bird (classic-buttons/twitter.gif, sent by the user,
+light blue turned green).

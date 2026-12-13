@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.40
+// @version      1.41
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -576,6 +576,7 @@ const oldButtons = {
   navM: 'data:image/gif;base64,R0lGODlhDAAMAIMAAP////n6+WKdaFOFWD5kQv8A/zldPTlcPStFLhkoGgAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAUALAAAAAAMAAwAAAhHAAsQGEiQIAKBBAYoXKjQQIKEAwRInKjwAIEAADJqzBhgIMaNGjsmnEhSwICBEUtKPHkRZEiPLjmiTElSIUGGDAciLFiwQEAAOw==',
   stripOff: 'data:image/gif;base64,R0lGODlhHQAZAIIAAP///+3t7bKyskxzJv8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAdABkAQAiqAAkIHEiwoMGDAgsAWDigocOHEBsuBFAAYcKIEAsIsMixo0eFECeGrNixQIACDwuoRNlQo8mNJVfKnAnTIwGZAAZSXPlR4sSfQBkOIGlQ4UKjQScifclxaVKNNhMm/Qk1qtWrWC0iXRhAIFCiWoVifHgUIUifKr8adUixqMixEZUGqDlQYdqgS+3O5SiA5dCVKTfSDTv16OCmcFseJly4alQBkCNLjpy1ckAAOw==',
   stripOn: 'data:image/gif;base64,R0lGODlhHQAZAIQAAP///+3t7f/8BLKysobKe4DIdHzFcHjCbHfAa3S+aHG8ZW65Ymm1XVOZSVN7Qkt5OlB1QUxzJkVtN/8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAABMALAAAAAAdABkAQAjMACcIHEiwoMEJEB5MoECQAoCHESJKnEgx4kMADA8KpFCRIoUBGkOKHNkQAMWLJwsYoCCgZcaGAThKpEBTZoSPFAKAHFmzp8+PJAf2BDAQY80JDRywdNnQ4sWnUB8iULCAwUuhFx1GfaoVo06RXbty3RlU7FagQdOqVSuhQQOWV0s+DSAQKgUCS1sKuKq1Y0UABg4kgFtS4kOadvtajLsQpd+/h78WdIg4aljKkjUOsNlzIlCyYLeOVWvTL9qyorOCJjmgtevXrtfKJhgQADs=',
+  twitter: 'data:image/gif;base64,R0lGODdhGQAZAIcAAP///////f/+///9//3//P7+/v39/fz++/z8/Pv7++//8Ob75+X55+T55eP55OD44t754dz53dr529f42NX819D70sz7zsz7zcv9zMr8y8r6zMn8y8n7ysn4y9X31tT21dP21dL21NH11ND008z1zsr2zMj6ysj6ycf5yMT6xsP6xsP5xcL5xcb2yb/6wcD5wr75wL36vrv7vLr6u7j6urn5u7f7uLT6trP6tbL5tK/5sa35r7H4s7D4sq/4sa/3sa74sK73sK33r7P2tbL2tLHus6r6q6v5rar4rKv3rqr3raz2rqr2ran2rKj2q6P3paH4o6L2pJ/4oZ35n573oJ33n5z3npv5nZn3m6n1rKj1q6f1qqfuqqjtrKbtqqnsrafsq6X1qaX1qJj0m6Ptp5zvnaHspZfsm6vrr6bqq5nqnZjrnJjqnZfrm5fqnJfqm5zpoJnpnZfpnJron5vnoJnnnpfonJfnnJflnJb2mZb1mZbrm5brmpbqm5bqmpbpm5bpmpbom5bnm5bmnJbmm5L3lZD4ko74kJP2lZH2lJTrmJXqmpPqmJXpmpXpmZTpmZPpmJXompTomZXnmpTnmZXmmpTmmZPlmI35j434j433j4z3jov2job2iIT1ho30kIT0hoP0hYDzgnXtd3TtdnXreHbqeHTqd27mcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAGQAZAEAI/wAFTZJDsKDBgwf9vHGk8I9DADUi1qBRY4aMiTRo2BDw543DPwrd/GEzwBAiRIkKXXlxAgWHDB0ATGjo8A0hPzhz6tzJ09HNN5EqMQKAQcMFCwDgyPnItGnDpQCiRHkiBoAAAgCsFgDw4U8dPx8Vgr3jqFGDAGVQqV2rtggAsGHfuLkTZw8JBAVCnPlzyVHTvzT/AFihgkWKAmm4gPHSpQsZRW/WLIq79E8AIUKOIDlypAkTJDuWADESQNCjuH/cyAFQZQoVKwDQ3DmztNGfQWrgOhQLSBAeAaI6eRpO3FOoUKAAMPwYqPLf500ZgYzkEbr1uAojAWrEAACFClkZOcVyDl1ho0V+ALTYYGLDgS+By1cXDMMFDBgKABjICmCrAC+NzBcYADcUeAMOORDRgw86+PDDEAAs0gdqDzmhxRZaMJFFGEwkwYQSQSyQAB+UxBUJVFJAkSIAZvwx2VJtCPKHHKftVp0lAIyhRx5Y8CCAByOA8IEIJdDxhh1rxMXGInJAEAMmnGSCySeHHKLJJpwcgokAkDClkEdgPeCAKaSUYuaZpZwyCkdxxCVIIG9IMtkcEfBnJwASCLJGmw7Bed11i/gVEAA7',
   help: 'data:image/gif;base64,R0lGODlhEAAPAIYAAPz8/Pv7+/r6+vHw5fHv5Ozr4ejn3eDj4uLi4uHg19D00snxyb/twN/f37fmt6nrqbXftt7e3t7c09nZ2dfX19bVy9PT09LRx77Yvs7Ozs3OzcTExLLMsru7u6PpqKTjpKbdpp/loI7djobfiX7jhXjffHfifo/Wj4TQhIDPgH3TfXjReHnNeqfHp5fMl5/BnovKi47AjpG8kYq6ipC4kHvGe4PBg4a+hoO7gnHicWXiZV/nYF3hXXHed2zccWTdZGjZbGfYa1/YYVrbWlnZWXHUcWnWbmnSaWXSaWPVZlrRW1bTVlXOVV/NYlPLU1bIV1bFWFvEW3XCdHG8cHa4d2m4aVu4WVi/WFHFUU/BT1G4UE24TUW6RIuui2C1XVGgUE+mTk6xTU2tSkasRkWsREWeRUS1Q0GxQP8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAGgALAAAAAAQAA8AAAi4ANEIHDgwBMGDBEcEARKkBMKBHnogQQEiChQjTRCS8PEkywoHAFRkGcOBoIkkTlIWERHgwxYqLDCgEeJjic0lCwQweKBkS4cyLaxcyYKFyBAFD34MGYIFR5cvaMS82FADi5McOnjwIBLlJw00XnBcqJABBRMmO3YwcTEDzEAyMTRISDDhhJIlRyyQkUGwChkbFAwUQAChAYwwD6ecqRFhAIEDZm48FCjFjJQGKbRMJiiFC5fNoAUGBAA7',
   search: 'data:image/gif;base64,R0lGODlhDwAPAIYAAP////7+/vz8/Pr6+vn5+fj4+N//497/4tv/39v93tj/3df+29T/2dT619n53NX52NH51dP41s/708760sv5z8n5zcj6zMb6yvf39/b29tL01c/00vPz8+fn59PT08zuz73mwbjivLLhtqjbrLLTs6HTpfy8PvS3PMTExKjAqJ3SoJK/lInBjIq+jZC5kZC4ke6yO6OWh6KVhqKVhZe2l6GTgJqJcYOvhIGwg4ymi4Okg4KhgYGggH+gfn6zgXiueXuje3mfeWubbH2ZfHGZcWaXZ3OWcnGScGWRZl2SXnGJcVyJXMKAIbt/KLl7JLV7JqZzHpttFppvHYJxW4FwV4FuVZZtIJZsHJlnF3xrUmdjY2ViYXVYLmpJIXhHDHFBCnFBCWtFGGA7Ef8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAGMALAAAAAAPAA8AAAiXAMcIHChwh5EeBBOOSaHDQwcSQHgoHIOCRgAACA4kcJFDYZACCy5UgJBgAxGFLwxYoBDBwQANNxSuUDDhQQECAz7gUPiDQYMBAwRkCCEk4YwtKiRkwMABRIsjBGdEgaKFxQgRJXwsIRjDigkmYpQUSYJkCEEZV040+VJl4hgbUmA8ATPF7RguWJx4yWJ3TI0uYaj0HZwwIAA7',
   members: 'data:image/gif;base64,R0lGODlhEwAPAIYAAP////T09Nzc3LD/uKbTtOvOnZ76onfteoHlg4Tjf2/+aHDTb2bPaf+7VP+wSf+uR/OuRuK8etK4hYzIoHzFd3K0hGT/WFj4TU/1RFzzVFLuSlXrT2TpYl7lX1bqU0TkPFHVTTHOKmPHXWK/ZFPHU0bBRjSwMS6rK/+jOumqQ/iUKNyiPuacNtaqY8epb8eaTtKULsiYQf2RMfSPMPiKLe2GLdSIIr+NRu59JsaDKtNqI7uqh6mpqb2URquLQJubm4mJiXSZW7qGJqGGW5drGJGCZXl5eXJycnJvZ2CqZFOogEOWRECUTyqTLl2LWGSEZD2RdR6MHmtqajxwMCZxNRRxFP8A/7ZlGrdSGmdhW4JSImFhYZBEGZczD34rLmZCOHkjDF8bAV5aWlNTU0REREk1KywsLEwoTVcnERQUFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAFYALAAAAAATAA8AAAjuAK0IHEhQoAsJLnYUtLJFihQxQAb2iFCgQIwiBMkc+cHDiJkjVnYIedGiRQwiA8mMGSPmSxcuZay8gLAiBQQIMJAINEOmzBUcMlBckdmgaFEWWXaa0UJjxowaWKzccED1wYMcUgSmScNFh1cdXKwMQUGWrJaIVraiwcIWCxiBNlTIvTKG4NYwXbqAKfMkSZAbOXxMWXjijBcvTk5ASTAhgIAKDJYQ3KDAAwIDBxRoUEIBAIERC0gMtgLCggIFHQYcyGCBiYjPDEiUiCIwBAbTGQ5wsICBiokmJUqYMFFF4IkQHy5Y+BAixMLn0KEHBAA7',
@@ -742,6 +743,7 @@ function classicDress(all) {
   classicFooter();
   classicProfile();
   classicForms();
+  classicTwitter();
   classicBarIcons();
   classicTopicOptions();
   classicFastReply();
@@ -949,6 +951,27 @@ function classicForms() {
     .forEach(b => { if (!b.closest('#qr_postform')) set(b, bevel); });
 }
 
+// X (Twitter) links and share buttons get the old Twitter bird
+function classicTwitter() {
+  document.querySelectorAll('a.outbound-link-icon[href*="twitter.com"], a.outbound-link-icon[href*="x.com"]')
+    .forEach(a => {
+      if (a.querySelector('[data-kds-bird]')) return;
+      a.querySelectorAll(':scope > svg, :scope > i, :scope > img').forEach(e => set(e, { display: 'none' }));
+      const bird = document.createElement('img');
+      bird.dataset.kdsBird = '1';
+      bird.src = oldButtons.twitter;
+      bird.alt = 'Twitter';
+      set(bird, { width: '25px', height: '25px', border: '0', 'border-radius': '0', 'max-width': 'none',
+                  display: 'inline-block', 'vertical-align': 'middle' });
+      a.appendChild(bird);
+      set(a, { 'background-color': 'transparent', 'border-radius': '0' });
+    });
+  document.querySelectorAll('.sr-ic.tw, [class*="fa-x-twitter"], [class*="fa-twitter"]').forEach(i => set(i, {
+    'background-image': `url("${oldButtons.twitter}")`, 'background-size': 'contain',
+    'background-repeat': 'no-repeat', 'background-position': 'center', 'background-color': 'transparent',
+    color: 'transparent', '-webkit-text-fill-color': 'transparent', 'min-width': '25px', 'min-height': '25px' }));
+}
+
 // the old line at the very bottom
 function classicFooter() {
   const footer = document.querySelector('footer#footer, footer.site-footer');
@@ -1094,7 +1117,8 @@ function classicFastReply() {
 function classicFolders() {
   document.querySelectorAll('li.row dl.row-item').forEach(row => {
     const name = row.querySelector('dt.item-name');
-    if (!name || name.querySelector('[data-kds-folder]')) return;
+    const item = row.closest('li.row');
+    if (!name || !item || item.querySelector('[data-kds-folder]')) return;
     const fresh = /_unread/.test(row.className) || /^unread/i.test(name.title || '');
     const hot = /_hot/.test(row.className);
     const img = document.createElement('img');
@@ -1110,10 +1134,24 @@ function classicFolders() {
       : (moved ? 'moved topic' : locked ? 'locked topic, ' : hot ? 'hot topic, ' : '') +
       (moved ? '' : fresh ? 'new posts' : 'no new posts');
     img.title = img.alt;
-    set(img, { float: 'left', width: forum ? '29px' : '16px', height: forum ? '25px' : '16px',
-               margin: forum ? '0 8px 0 0' : '3px 8px 0 0',
+    set(img, { float: forum ? 'none' : 'left', width: forum ? '29px' : '16px', height: forum ? '25px' : '16px',
+               margin: forum ? '0' : '3px 8px 0 0',
                border: '0', 'border-radius': '0', 'max-width': 'none' });
-    name.prepend(img);
+    if (forum) {
+      // forums: the shirt in a cell of its own down the left, centred, as on the old board
+      const inset = Math.max(0, Math.round(name.getBoundingClientRect().left -
+                                           item.getBoundingClientRect().left)) || 16;
+      const cell = document.createElement('span');
+      cell.dataset.kdsShirt = '1';
+      set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: (inset + 44) + 'px',
+        display: 'flex', 'align-items': 'center', 'justify-content': 'center',
+        'padding-left': inset + 'px', 'box-sizing': 'border-box', 'border-right': '1px solid #fff',
+        'background-color': '#e7e7e7', 'pointer-events': 'none', 'z-index': '1' });
+      cell.appendChild(img);
+      set(item, { position: 'relative' });
+      set(name, { 'padding-left': '52px', 'box-sizing': 'border-box' });
+      item.prepend(cell);
+    } else name.prepend(img);
     // pinned topics: the old pin beside the folder, and "Sticky:" before the title
     if (/sticky|announce/.test(row.className)) {
       const pin = document.createElement('img');
@@ -1134,7 +1172,6 @@ function classicFolders() {
       }
     }
     // the forum's own unread markers aren't needed now
-    const item = row.closest('li.row');
     item.querySelectorAll('.forum-unread-mark').forEach(m => set(m, { display: 'none' }));
     item.querySelectorAll('.unread-mark').forEach(m => set(m, { 'background-color': 'transparent',
       'background-image': 'none', 'border-color': 'transparent' }));
@@ -2827,7 +2864,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.40</div>
+      <div>Version 1.41</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
