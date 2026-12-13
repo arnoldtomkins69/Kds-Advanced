@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.21. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.22. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -76,3 +76,4 @@ Rangers emote, avatar trim straight away after leaving Original, less lag when s
 1.19: Settings button to save the page's code to a file.
 1.20: stop hiding row links/unread markers, no tap button for hidden Twitter frames, save button includes stylesheets.
 1.21: real-thread fixes (post box, button row, share link, scoreboard placement, full width, poster colours).
+1.22: Classic forum descriptions not underlined, New Topic / Post Reply buttons green with white writing.

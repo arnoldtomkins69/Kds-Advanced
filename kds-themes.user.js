@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.21
+// @version      1.22
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -388,6 +388,8 @@ const classicCss = `
   body blockquote cite { font-weight:bold !important; font-style:normal !important; }
   body h2::before, body h3::before { content:"› "; }
   body h2 > a, body h3 > a { display:inline !important; }
+  body .forum_description a:not(#x), body .forum-description a:not(#x)
+    { text-decoration:none !important; }
   body h2 a:not(.button):not(#x), body h3 a:not(.button):not(#x) { text-decoration:none !important; }
   body h2, body h3, body h2 *, body h3 * { font-size:16px !important; }
   @media (min-width: 900px) {
@@ -402,6 +404,13 @@ const classicCss = `
 `;
 
 function classicDress(all) {
+  // big green buttons (New Topic, Post Reply): white writing, as on the old board
+  document.querySelectorAll('.specialbutton').forEach(b => {
+    [b, ...b.querySelectorAll('*')].forEach(el => set(el, { color: '#fff',
+      '-webkit-text-fill-color': '#fff', 'text-decoration': 'none', 'font-weight': 'bold',
+      'background-color': '#6a9a66', 'border-color': '#3c5a3c' }));
+    if (!b.parentElement.closest('.specialbutton')) set(b, { border: '1px solid #3c5a3c' });
+  });
   // the row under each post: pale green with small dark green buttons
   document.querySelectorAll('[data-kds-actions]').forEach(row => {
     set(row, { 'background-color': '#c8e2c0', 'border-top': '1px solid #3c5a3c',
@@ -1243,7 +1252,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.21</div>
+      <div>Version 1.22</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
