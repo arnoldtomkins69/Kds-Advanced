@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.33. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.34. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -76,7 +76,7 @@ Current version: 1.33. I use Violentmonkey on an Android phone, sometimes with t
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
   losing my settings and bookmarks.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.33
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26 and 1.34
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -107,3 +107,6 @@ The list comes from /posting.php?mode=smilies&f=5 and is kept a week in kdsSmili
 1.33: 1.32 did nothing on the real site: the forum sends span.reaction-emoji empty and its own JS fills (and refills) the emoji.
 Now the emoji is left in place, made invisible (font-size 0), and the smiley drawn as the span's background (data-kds-smiley).
 Also covers lone emojis inside .reaction-summary-list / .reaction-popup-tabs / .emotion-icons (count pill markup not yet seen).
+1.34: 1.33 hid the emojis but showed no smiley on the phone. Smiley boxes now get a fixed size (20px, picker 34px,
+inline-block) so they can't collapse once the text is size 0; smiley addresses read from data-src/data-original/src (no data: placeholders),
+https forced; kdsSmilies cache now has v:2 so lists saved by 1.32/1.33 are fetched again. Not yet confirmed on the real site.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.33
+// @version      1.34
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1182,12 +1182,12 @@ const reactionGuesses = {
 // the forum's smilies, { ':lol:': 'https://...gif' }, kept for a week
 function smileyList() {
   const kept = load('kdsSmilies', null);
-  return kept && kept.list ? kept.list : smileyMem || {};
+  return kept && kept.list && kept.v === 2 ? kept.list : smileyMem || {};
 }
 let smileyFetch, smileyMem;
 function fetchSmilies(force) {
   const kept = load('kdsSmilies', null);
-  if (!force && kept && kept.list && Date.now() - kept.time < 7 * 864e5)
+  if (!force && kept && kept.list && kept.v === 2 && Date.now() - kept.time < 7 * 864e5)
     return Promise.resolve(kept.list);
   if (smileyFetch) return smileyFetch;
   smileyFetch = fetch('/posting.php?mode=smilies&f=5', { credentials: 'include' })
@@ -1197,15 +1197,16 @@ function fetchSmilies(force) {
       const list = {};
       doc.querySelectorAll('img').forEach(img => {
         const code = (img.getAttribute('alt') || img.getAttribute('title') || '').trim();
-        const src = img.getAttribute('src');
+        const src = ['data-src', 'data-original', 'src'].map(a => img.getAttribute(a))
+          .find(u => u && !/^data:/.test(u));
         if (!src || !/^:\S+:?$|^[:;8][\S]{1,3}$/.test(code)) return;
-        list[code] = new URL(src, location.origin + '/').href;
+        list[code] = new URL(src, location.origin + '/').href.replace(/^http:/, 'https:');
       });
       // ones seen in posts on this page too
-      document.querySelectorAll('img.smilies[alt]').forEach(img => {
-        if (!list[img.alt]) list[img.alt] = img.src;
+      document.querySelectorAll('img.smilies[alt^=":"]').forEach(img => {
+        if (!list[img.alt] && /^https?:/.test(img.src)) list[img.alt] = img.src;
       });
-      if (Object.keys(list).length) { smileyMem = list; save('kdsSmilies', { time: Date.now(), list }); }
+      if (Object.keys(list).length) { smileyMem = list; save('kdsSmilies', { time: Date.now(), v: 2, list }); }
       return list;
     })
     .catch(() => smileyList());
@@ -1240,6 +1241,11 @@ function reactionSmilies() {
     if (!src || span.dataset.kdsSmiley === src) return;
     span.dataset.kdsSmiley = src;
     span.title = reactionNames[kind].replace(/^\S+\s/, '');
+    // a real box, so it can't shrink to nothing once the emoji text is made size 0
+    const px = span.classList.contains('reaction-picker-emoji') ? '34px' : '20px';
+    set(span, { display: 'inline-block', width: px, height: px, 'line-height': px,
+                'vertical-align': 'middle', overflow: 'hidden', opacity: '1', visibility: 'visible',
+                'flex': '0 0 ' + px });
     set(span, { 'background-image': 'url("' + src + '")', 'background-repeat': 'no-repeat',
                 'background-position': 'center', 'background-size': 'contain',
                 'background-color': 'transparent', 'font-size': '0', color: 'transparent',
@@ -1937,7 +1943,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.33</div>
+      <div>Version 1.34</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
