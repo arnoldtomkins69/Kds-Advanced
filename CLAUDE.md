@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.20. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.21. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -50,6 +50,15 @@ Current version: 1.20. I use Violentmonkey on an Android phone, sometimes with t
   an empty div.unread-mark (home: div.forum-unread-mark strip) holding a.row-item-link over the
   whole row. Header: div.headerbar > #site-description > h1. Pages: name-t123.html, -s20.html.
   Profiles: memberlist.php?mode=viewprofile. Main CSS (stylesheet.css) is added by the site's JS.
+- Threads: each post is div.post#p_123 (profile block dl.postprofile + div.postbody); the
+  number is a.unread > span "#5"; the button row is .postcontent_footer with
+  .postcontent_button_reply/_quote/_like/_dislike and a share dropdown; the "..." menu
+  (ul.post-buttons) holds "Report this post". Post #1 contains a hidden h1 copy of the title.
+  Locked threads have no Reply/Quote. Title bar: h2.topic-title. Desktop layout:
+  #contentcolumn with a 300px #rightcolumn (VIP advert).
+- Match titles look like "Omonia Nicosia v Celtic - Live Match Thread || FT: 2-3 (Duran, Yang, Høgh)".
+  MIDWEEK / WEEKEND match threads list all the week's games and must not get a scoreboard.
+- Posters colour text with inline background/colour spans (TV channel logos); keep those.
 - Before Dec 2026 the real forum's HTML had never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
@@ -66,3 +75,4 @@ Rangers emote, avatar trim straight away after leaving Original, less lag when s
 1.18: post buttons styled the same whether logged in or not (row found without Share).
 1.19: Settings button to save the page's code to a file.
 1.20: stop hiding row links/unread markers, no tap button for hidden Twitter frames, save button includes stylesheets.
+1.21: real-thread fixes (post box, button row, share link, scoreboard placement, full width, poster colours).

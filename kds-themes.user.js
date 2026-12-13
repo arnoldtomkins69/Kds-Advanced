@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.20
+// @version      1.21
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -387,6 +387,8 @@ const classicCss = `
     padding:6px 8px !important; margin:6px 0 !important; }
   body blockquote cite { font-weight:bold !important; font-style:normal !important; }
   body h2::before, body h3::before { content:"› "; }
+  body h2 > a, body h3 > a { display:inline !important; }
+  body h2 a:not(.button):not(#x), body h3 a:not(.button):not(#x) { text-decoration:none !important; }
   body h2, body h3, body h2 *, body h3 * { font-size:16px !important; }
   @media (min-width: 900px) {
     body { max-width:1180px !important; margin:10px auto !important;
@@ -405,8 +407,7 @@ function classicDress(all) {
     set(row, { 'background-color': '#c8e2c0', 'border-top': '1px solid #3c5a3c',
                padding: '4px 6px' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
-    row.querySelectorAll('a, button').forEach(b => {
-      if (!/^(Reply|Quote|Like|Dislike|Share)$/.test(b.textContent.trim())) return;
+    row.querySelectorAll('[data-kds-btn]').forEach(b => {
       set(b, { 'background-color': '#6a9a66', color: '#fff', '-webkit-text-fill-color': '#fff',
         border: '1px solid #3c5a3c', 'text-transform': 'uppercase', 'font-weight': 'bold',
         'text-decoration': 'none', 'letter-spacing': '1px', 'font-size': '10px',
@@ -491,7 +492,7 @@ function findMatchTitle() {
   const size = e => parseFloat(getComputedStyle(e).fontSize);
   return [...document.querySelectorAll('h1, h2, h3, h4, a, div, span')]
     .filter(e => e.textContent.length < 300 && matchTitle.test(tidy(e.textContent)) &&
-                 size(e) >= 18)
+                 e.offsetHeight && size(e) >= 18)   // not the hidden copy inside post #1
     .sort((a, b) => size(b) - size(a) || a.textContent.length - b.textContent.length)[0];
 }
 const isRangers = team =>
@@ -702,6 +703,9 @@ const postNumbers = () => [...document.querySelectorAll('a, span, strong')]
 
 // everything belonging to one post: author, text and buttons
 function postBox(label, all) {
+  // the forum wraps each post in <div class="post" id="p_123">
+  const own = label.closest('div.post[id^="p_"]');
+  if (own) return own;
   let post = label;
   while (post.parentElement && post.parentElement !== document.body) {
     const up = post.parentElement;
@@ -771,6 +775,16 @@ function hideVip() {
         box = box.parentElement;
       set(box, { display: 'none' });
     });
+  // with the advert gone the right-hand column is empty: let the posts use the width
+  const side = document.getElementById('rightcolumn');
+  const main = document.getElementById('contentcolumn');
+  const showing = side && side.offsetHeight &&
+    [...side.querySelectorAll('div, img, iframe, video')].some(e => e.offsetHeight > 20 &&
+      (e.matches('img, iframe, video') || e.innerText.trim()));
+  if (side && main && !showing) {
+    set(side, { display: 'none' });
+    set(main, { 'margin-right': '0', 'padding-right': '0' });
+  }
 }
 
 function hideBottom() {
@@ -887,7 +901,8 @@ function moveShare() {
     link.style.cssText = 'display:block;padding:8px 16px;cursor:pointer;';
     link.onclick = e => {
       e.preventDefault();
-      const href = post.label.getAttribute('href');
+      const numberLink = post.label.closest('a[href]');
+      const href = numberLink && numberLink.getAttribute('href');
       sharePost(href ? new URL(href, location.href).href : location.href);
     };
     const row = document.createElement(item.tagName === 'LI' ? 'li' : 'div');
@@ -1228,7 +1243,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.20</div>
+      <div>Version 1.21</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -1439,6 +1454,8 @@ function resize() {
 function paint(t) {
   pageElements().forEach(el => {
     if (el.tagName === 'MARK' || el.closest('.active')) return;
+    // writing a poster put on their own background colour keeps the poster's colours
+    if (el.closest('.content [style*="background"]')) return;
     if (el.dataset.kds)
       ['color', '-webkit-text-fill-color', 'opacity', 'text-shadow']
         .forEach(p => el.style.removeProperty(p));
@@ -1490,6 +1507,22 @@ function apply() {
 
 // ---------- Layout tidying ----------
 function tidyButtons() {
+  // the forum's own row under each post (Reply, Quote, Like, Dislike, Share)
+  document.querySelectorAll('.postcontent_footer').forEach(row => {
+    const buttons = [...row.querySelectorAll('.postcontent_button')]
+      .map(box => box.querySelector(':scope > a, :scope > span > a'))
+      .filter(Boolean);
+    if (!buttons.length) return;
+    row.dataset.kdsActions = '1';
+    set(row, { display: 'flex', 'flex-wrap': 'nowrap', 'justify-content': 'space-between',
+               'align-items': 'center' });
+    buttons.forEach(b => {
+      b.dataset.kdsBtn = '1';
+      set(b, { 'white-space': 'nowrap' });
+    });
+  });
+  if (document.querySelector('[data-kds-actions]')) return;
+  // otherwise find the row from the button names
   const labels = ['Reply', 'Quote', 'Like', 'Dislike', 'Share'];
   const all = [...document.querySelectorAll('a, button')]
     .filter(e => labels.includes(e.textContent.trim()));
@@ -1503,6 +1536,7 @@ function tidyButtons() {
     const mine = all.filter(e => row.contains(e));
     if (mine.length > 5 || mine.filter(e => e.textContent.trim() === 'Reply').length > 1) return;
     row.dataset.kdsActions = '1';
+    mine.forEach(b => b.dataset.kdsBtn = '1');
     set(row, { display:'flex', 'flex-wrap':'nowrap',
                'justify-content':'space-between', 'align-items':'center' });
     mine.forEach(b => {
