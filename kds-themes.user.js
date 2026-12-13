@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.31
+// @version      1.32
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -165,6 +165,8 @@ const cfg = Object.assign({
   bannerShow: 'all',   // 'all', 'main' or 'never'
   noTapatalk: false,
   hideMarkRead: false,
+  oldReactions: true,   // the forum's own smilies in place of the reaction emojis
+  reactionPicks: {},    // reaction -> smiley code you chose, e.g. { sad: ':cry:' }
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
 }, load('kdsSettings', {}));
@@ -1161,6 +1163,89 @@ async function matchDay() {
   }
 }
 
+// ---------- Reactions shown with the forum's own smilies ----------
+const reactionKinds = { '👍': 'like', '❤': 'love', '😄': 'haha', '🤗': 'hug',
+                        '😮': 'wow', '😢': 'sad', '😡': 'angry' };
+const reactionNames = { like: '👍 Like', love: '❤️ Love', haha: '😄 Haha', hug: '🤗 Hug',
+                        wow: '😮 Wow', sad: '😢 Sad', angry: '😡 Angry' };
+// first smiley code that exists on the forum is used, unless you pick one in Settings
+const reactionGuesses = {
+  like: [':thumbsup:', ':thumbup:', ':up:'],
+  love: [':heart:', ':love:', ':inlove:', ':wub:', ':kiss:', ':hearts:'],
+  haha: [':lol:', ':laugh:', ':D', ':biggrin:', ':rofl:'],
+  hug: [':hug:', ':hugs:', ':grouphug:', ':cuddle:'],
+  wow: [':shock:', ':shocked:', ':eek:', ':o', ':ohmy:', ':wow:', ':surprised:'],
+  sad: [':cry:', ':sad:', ':(', ':greet:', ':crying:', ':tears:'],
+  angry: [':mad:', ':angry:', ':rant:', ':x', ':evil:', ':furious:'],
+};
+
+// the forum's smilies, { ':lol:': 'https://...gif' }, kept for a week
+function smileyList() {
+  const kept = load('kdsSmilies', null);
+  return kept && kept.list ? kept.list : {};
+}
+let smileyFetch;
+function fetchSmilies(force) {
+  const kept = load('kdsSmilies', null);
+  if (!force && kept && kept.list && Date.now() - kept.time < 7 * 864e5)
+    return Promise.resolve(kept.list);
+  if (smileyFetch) return smileyFetch;
+  smileyFetch = fetch('/posting.php?mode=smilies&f=5', { credentials: 'include' })
+    .then(r => r.text())
+    .then(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const list = {};
+      doc.querySelectorAll('img').forEach(img => {
+        const code = (img.getAttribute('alt') || img.getAttribute('title') || '').trim();
+        const src = img.getAttribute('src');
+        if (!src || !/^:\S+:?$|^[:;8][\S]{1,3}$/.test(code)) return;
+        list[code] = new URL(src, location.origin + '/').href;
+      });
+      // ones seen in posts on this page too
+      document.querySelectorAll('img.smilies[alt]').forEach(img => {
+        if (!list[img.alt]) list[img.alt] = img.src;
+      });
+      if (Object.keys(list).length) save('kdsSmilies', { time: Date.now(), list });
+      return list;
+    })
+    .catch(() => smileyList());
+  return smileyFetch;
+}
+
+function reactionSmiley(kind, list) {
+  const picked = (cfg.reactionPicks || {})[kind];
+  if (picked === 'emoji') return '';
+  if (picked && list[picked]) return list[picked];
+  const code = (reactionGuesses[kind] || []).find(c => list[c]);
+  return code ? list[code] : '';
+}
+
+function reactionSmilies() {
+  if (!cfg.oldReactions) return;
+  const list = smileyList();
+  if (!Object.keys(list).length) {
+    fetchSmilies().then(l => { if (Object.keys(l).length) reactionSmilies(); });
+    return;
+  }
+  document.querySelectorAll('span.reaction-emoji').forEach(span => {
+    if (span.querySelector('img[data-kds-reaction]')) return;
+    const char = span.textContent.trim().replace(/\uFE0F/g, '');
+    const kind = reactionKinds[char] || span.dataset.reactionEmoji;
+    if (!char || !reactionNames[kind]) return;
+    const src = reactionSmiley(kind, list);
+    if (!src) return;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = char;
+    img.title = reactionNames[kind].replace(/^\S+\s/, '');
+    img.dataset.kdsReaction = kind;
+    set(img, { height: '20px', width: 'auto', 'max-width': 'none', 'vertical-align': 'middle',
+               border: '0', 'border-radius': '0', margin: '0', padding: '0' });
+    span.textContent = '';
+    span.appendChild(img);
+  });
+}
+
 // ---------- Signatures, avatars, media ----------
 const videoSites = /\/\/([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|twitter\.com|x\.com|vimeo\.com|streamable\.com|s9e\.github\.io|instagram\.com|tiktok\.com|dailymotion\.com|streamja\.com|streamff\.com|imgur\.com|reddit(media)?\.com|twitch\.tv)\//i;
 // some videos only get their address once they're scrolled into view
@@ -1837,6 +1922,8 @@ function openSettings() {
       <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
       <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
       <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+      <label class="check"><input type="checkbox" id="oldReactions"> Show reactions with the forum's own smilies</label>
+      <div id="reactionPicks"></div>
       <label>Add a shortcut to the taskbar</label>
       <input type="text" id="linkName" placeholder="Name, e.g. General">
       <input type="text" id="linkUrl" placeholder="Page address">
@@ -1848,13 +1935,13 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.31</div>
+      <div>Version 1.32</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead'];
+    'noTapatalk', 'hideMarkRead', 'oldReactions'];
   fields.forEach(k => q(k).value = cfg[k]);
   ticks.forEach(k => q(k).checked = cfg[k]);
 
@@ -1925,6 +2012,49 @@ function openSettings() {
     q('shown').appendChild(label);
   });
 
+  // which smiley each reaction shows
+  const picks = Object.assign({}, cfg.reactionPicks);
+  q('reactionPicks').textContent = 'Loading the forum\'s smilies...';
+  fetchSmilies().then(list => {
+    const box = q('reactionPicks');
+    box.textContent = '';
+    const codes = Object.keys(list).sort((a, b) => a.localeCompare(b));
+    if (!codes.length) {
+      box.textContent = 'Could not load the smilies. Try again on a forum page.';
+      return;
+    }
+    Object.keys(reactionNames).forEach(kind => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0;';
+      const name = document.createElement('span');
+      name.textContent = reactionNames[kind];
+      name.style.cssText = 'width:90px;flex:none;';
+      const pick = document.createElement('select');
+      pick.style.cssText = 'flex:1;margin:0;';
+      const auto = (reactionGuesses[kind] || []).find(c => list[c]);
+      [['', 'Automatic' + (auto ? ' (' + auto + ')' : ' (none found, emoji kept)')], ['emoji', 'Modern emoji'],
+       ...codes.map(c => [c, c])].forEach(([value, words]) => {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = words;
+        pick.appendChild(o);
+      });
+      pick.value = picks[kind] || '';
+      const preview = document.createElement('img');
+      preview.style.cssText = 'height:22px;min-width:22px;width:auto;flex:none;';
+      const show = () => {
+        picks[kind] = pick.value;
+        const src = pick.value === 'emoji' ? '' : list[pick.value] || (auto ? list[auto] : '');
+        preview.src = src || '';
+        preview.style.visibility = src ? 'visible' : 'hidden';
+      };
+      pick.onchange = show;
+      show();
+      row.append(name, pick, preview);
+      box.appendChild(row);
+    });
+  });
+
   q('pageCode').onclick = () => savePageCode(q('codeNote'));
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
@@ -1935,6 +2065,7 @@ function openSettings() {
     fields.forEach(k => cfg[k] = q(k).value);
     ticks.forEach(k => cfg[k] = q(k).checked);
     cfg.links = links;
+    cfg.reactionPicks = Object.fromEntries(Object.entries(picks).filter(([, v]) => v));
     cfg.hidden = [...root.querySelectorAll('#shown input:not(:checked)')].map(b => b.value);
     try {
       save('kdsSettings', cfg);
@@ -2188,11 +2319,12 @@ new MutationObserver(() => {
   vipTimer = setTimeout(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
-    tidyButtons(); moveShare(); retroDress();
+    tidyButtons(); moveShare(); retroDress(); reactionSmilies();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
 tidyPager();
+reactionSmilies();
 addBookmarkButtons();
 trimPosts();
 moveShare();
