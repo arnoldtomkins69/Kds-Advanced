@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.14
+// @version      1.15
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @grant        none
 // @noframes
 // @run-at       document-start
+// @updateURL    https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kds-themes.user.js
+// @downloadURL  https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kds-themes.user.js
 // ==/UserScript==
 
 (() => {
@@ -1062,7 +1064,7 @@ function openSettings() {
       <div id="shown"></div>
       <button id="testDate">Test 25 May picture</button><br>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.14</div>
+      <div>Version 1.15</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
