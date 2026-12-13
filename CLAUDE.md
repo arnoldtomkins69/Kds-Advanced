@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.47. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.48. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.47. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46 and 1.47
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47 and 1.48
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -216,3 +216,7 @@ avatar centred down the left (absolute, 50%), TOP level with the "..." (absolute
 1.47: phone post strip as the user's mock-up: the "..." button (ul.post-buttons, right 48px, 30px tall) then TOP at the very
 right edge (right 6px), both centred 15px down; the bookmark back after "#n" on the Posted line; a float spacer
 (data-kds-spacer, 92x14) keeps only the name line clear of them.
+1.48: follow-on posts (same poster again, the forum gives them no profile block) get the same strip layout without the
+avatar column (p.author data-kds-compact="follow"), so the "..." no longer sits on TOP; bookmarks on them save the poster
+from the nearest post above that has a profile (posterName ignores quoted names). Bookmark icon smaller (14x16), outline in
+the theme's writing colour (green on Original, black on Classic), green and filled once saved (markColour()).

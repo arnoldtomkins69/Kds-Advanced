@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.47
+// @version      1.48
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1619,6 +1619,8 @@ function classicCompactPosts() {
           min-height:50px !important; box-sizing:border-box !important; }
         /* top right: the "..." button, then TOP at the very edge, level with each other; a spacer keeps
            the name line clear of them, the lines under it use the full width */
+        p.author[data-kds-compact="follow"] { padding-left:0 !important; min-height:0 !important;
+          padding-top:0 !important; padding-bottom:2px !important; }
         [data-kds-spacer] { display:block !important; float:right; width:92px; height:14px; }
         div.post .pb1[data-kds-compact] > ul.post-buttons { right:48px !important; top:0 !important;
           height:30px !important; }
@@ -1633,12 +1635,14 @@ function classicCompactPosts() {
     const author = post.querySelector('.pb1 p.author');
     const posted = author && author.querySelector('[data-kds-posted]');
     const profile = post.querySelector('dl.postprofile');
-    if (!posted || !profile || author.dataset.kdsCompact) return;
-    author.dataset.kdsCompact = '1';
+    if (!posted || author.dataset.kdsCompact) return;
+    // a second post in a row by the same person has no profile of its own: same layout, no picture
+    author.dataset.kdsCompact = profile ? '1' : 'follow';
     author.parentElement.dataset.kdsCompact = '1';
     const spacer = document.createElement('span');
     spacer.dataset.kdsSpacer = '1';
     author.prepend(spacer);
+    if (!profile) return;
     // a small copy of the picture on the left
     const pic = profile.querySelector('a.avatar');
     if (pic) {
@@ -3096,8 +3100,18 @@ function goToPost(number) {
 }
 
 function posterName(post) {
-  const link = [...post.querySelectorAll('a[href*="viewprofile"]')]
-    .find(a => a.textContent.trim());
+  const own = p => p && [...p.querySelectorAll('dl.postprofile a[href*="viewprofile"], ' +
+    '[data-kds-name] a[href*="viewprofile"]')].find(a => a.textContent.trim());
+  let link = own(post);
+  // a second post in a row by the same person has no name of its own: the forum leaves it out,
+  // so it's the name on the nearest post above that has one
+  if (!link && post) {
+    const box = post.closest('div.post') || post;
+    for (let p = box.previousElementSibling; p && !link; p = p.previousElementSibling)
+      if (p.matches('div.post')) link = own(p);
+  }
+  if (!link) link = post && [...post.querySelectorAll('a[href*="viewprofile"]')]
+    .find(a => a.textContent.trim() && !a.closest('blockquote'));
   return link ? link.textContent.trim() : '';
 }
 
@@ -3146,8 +3160,8 @@ function addBookmarkButtons() {
     b.type = 'button';
     b.dataset.kdsMark = number;
     b.title = 'Bookmark this post';
-    b.innerHTML = '<svg width="18" height="20" viewBox="0 0 18 20">' +
-      '<path d="M3 2h12v16l-6-4.5L3 18z" stroke="#018749" stroke-width="2" ' +
+    b.innerHTML = '<svg width="14" height="16" viewBox="0 0 18 20">' +
+      '<path d="M3 2h12v16l-6-4.5L3 18z" stroke="' + markColour() + '" stroke-width="2" ' +
       'stroke-linejoin="round" fill="none"/></svg>';
     b.style.cssText = 'margin-left:8px;padding:2px 4px;background:transparent;border:none;box-shadow:none;vertical-align:middle;';
     label.after(b);
@@ -3160,9 +3174,13 @@ function drawBookmarks() {
   const marks = load('kdsMarks', []);
   document.querySelectorAll('[data-kds-mark]').forEach(b => {
     const saved = marks.some(m => m.thread === threadId && m.number === b.dataset.kdsMark);
-    b.querySelector('path').setAttribute('fill', saved ? '#018749' : 'none');
+    const path = b.querySelector('path');
+    path.setAttribute('fill', saved ? '#018749' : 'none');
+    path.setAttribute('stroke', saved ? '#018749' : markColour());
   });
 }
+// an unsaved bookmark is drawn in the theme's writing colour (green on Original)
+function markColour() { return current === 'Original' ? '#018749' : themes[current][2]; }
 
 function openBookmarks() {
   const host = document.createElement('kds-marks');
@@ -3290,7 +3308,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.47</div>
+      <div>Version 1.48</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
