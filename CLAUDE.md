@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.26. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.27. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -96,3 +96,4 @@ long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic
 1.24: Save button on archived Kerrydale Street pages on web.archive.org (nothing else changes there).
 1.25: archive save button also on http:// archive addresses.
 1.26: Classic matched to the real 2008 stylesheet (colours, white column headings, quote box under a bold heading, olive bar under posts, text-style page links, smaller text, faded signatures).
+1.27: Classic uses the real 2008 button pictures (QUOTE on each post, ADD REPLY, NEW TOPIC), built into the script; copies in classic-buttons/.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.26
+// @version      1.27
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -505,9 +505,55 @@ const classicCss = `
   }
 `;
 
+// the 2008 board's own button pictures (saved from web.archive.org; copies in classic-buttons/)
+const oldButtons = {
+  quote: 'data:image/gif;base64,R0lGODlhQAAZANUuAGKdaAAAAP///729vQ0UDZ//qXS6e43ilhclGDVUOCM5Jo3ilTtePgUJBkFpRVCBVXS6fD1iQR4xIDJQNZrVoIeHh43hljBOMzFPNEdzTCg/Ki5KMU9SVyxGLnW6eyE2Iy1JMDpdPiU6JxEbEnS7eyY8KJOTk3S7fDJRNa+vry44RI3hlStFLjQ+TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC4ALAAAAABAABkAAAb/QJdwSCwaj8ikcikMOJ/QKHNKVQYG2Kw2G6h6q9CBYEwuCwbRtHrNbjcLhasAQK8DyGi4fs/v+/9/XS4BFgdyZmZoBwsLFiuLCweSk5GTiwcWkYyWnJ0LggEGHnIAandoBgYQqqkQq6ker6mzrbW0J7OyJKmgdIdXWgFjaHbFxsfIyXa9pWKlFNDQAafTytbXycy/W8Jn1djg4NrOpt7h59fjiInfAAoE8AgR7gQIGO/y9PHz7/Dx/fEc+Griyxkyc3QUNCiDgAWBMRIeChChkOEGBIgkkmEwcFBBRClMVBjJoVpFARowChghMeIYBAtRqkSAAoTEEjYhfpjwoGM1tFJ2WqShI7FDhhASWyYdYxTpmAQAJEJNikCgz49mKgBzUkfiBaJjlIYd8zXqU7MCppbheLUZmToqrnCtM/NeTLErX9odw1EqWgki5rU9VEbr3DoRVBKI+UFxzJRhY/JEq1ZAwMFbsJRsh1hlWAQXy0zIkFh0TwAqOXrmO5hNMgcJLnieADtBAgana98+DQA27t62bf8uRRCdsdrDjVtjpry5cubOo4tr0qa69evYBX3Zzj1JEAA7',
+  reply: 'data:image/gif;base64,R0lGODlhXQAZANUnAGKdaAAAAP///w0UDZ//qY3ilnS6e729vTVUOBclGP/8BDtePkFpRXS6fI3ilR4xICM5JgUJBhEbElCBVSU6Jz1iQStFLjJQNTFPNI3hlnW6e4zilkdzTHS7fDpdPig/KnS7eyY8KDBOMyxGLiE2Iy1JMI3hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACcALAAAAABdABkAAAb/wJNwSCwaj8ikcslsKgPQqHTqrFqv1sBhy+1yA9iw2DmNHgTotFpwKLvf8Lh87hYGCPi8VgDo+wFpbXmDhIWGh4iJioRgJwEZBZEFGXtra20mBQ4OkpKcnZwZnJudpaafpZwbqJqskquSjQEGGgYGDQ17f7tsAQ22uLa0v8LFt8DGHcLEBiDIwsq3xMzHxs+yuwCVloEB2d/g4eLj5LvY5mfhveXs7e7i53/baVFobe/4+ezxfrryCt7W6RtIUJ6dbPPQBABoz9s3CAMSMAAAcUDEChQtXtxV0WICDB0jhvwIUWKfkiAjTuzDj2W6fwHvfRuARgQAmmkSWMCJJgFG/z880UgIKoDoUDQI+uB8gDMpy4PoFEoBKOVhhJ47hQrFKaHnyptomKJZSoLCUpxN+yQYe1XAgn5Q5aVbqKCu3boOdwUVK4DvWaRA2Y4dqxNt27QAKqxNc2ECXEcIzwiYQjVKNghtt4ZFuxmw0jV80ZhdM1qAUwAecI5w/DhvP8l8WFYGR7Roz8O30bz9LKBr76UUsgoIgWBBajQl/iBuHdnSQijh/toW0LZ028aB+3IuOuCo6eweJy5/ChmdlzbQwy3+sHgxmguK1WD3s779msW7AbjXrZ+/wfLywDEOA8VxQOACBCJQnGMJLrjLgQYW16CEDvYx4QIMVshcQRx26BtOSx6GKOKGI5Yooix0pKjiiiyqOMaLMMZIRBAAOw==',
+  topic: 'data:image/gif;base64,R0lGODlhXQAZANUvAGKdaP///wAAAA0UDZ//qY3ilnS6e729vRclGDVUODtePnS6fCM5JkFpRY3ilVCBVQUJBj1iQR4xIDpdPixGLoeHhxEbEiU6Jyg/KjFPNEdzTI3hlnS7fE9SVyY8KHW6ezBOMzJQNYziljhbPCE2I5OTky1JMC44RDNTNzQ+THS7eytELStFLq+vr43hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC8ALAAAAABdABkAAAb/wJdwSCwaj8ikcslsKgXQqHTqrFqvVsFhy+1yBdiw2DmNHgLotDpwKLvf8Lh87hYKCPi8NgDo+wFpbXmDhIWGh4iJioRgLwIbBZEFG3tra20uBQ4OkpKcnZwbnJudpaafpZwiqJqskquSjQIGHwYGCwt7f7tsAgu2uLa0v8LFt8DGHMLEBirIwsq3xMzHxs+yuwCVloEC2d/g4eLj5LvY5mfhveXs7e7i53/b3Ovv9vfl8X664PX4/wD32ck2j1ubPwwGDECQkKFChQ4RZGg4cWEDPwkfLowAIOPGjholNuToEcFFbQPR8el30M+ANC8DxISJRkJMm2gS+EFgaQUD/whqELCYicZCzAs/1Sjoo4/pmTUtSlSY2sGbyzRAZdYkgYGnzKwDsi7t08BETA8okgboWvRmzJgIslJIoOAB05Ty0v1JUeYPUTRvEYyY8DcNBbt+cwKISUEDYcCAwUIOcNgc3n1P1VTQ0sbq1TVElxZWvCumzpgg+rxdc2F1gNSWHRHM7OeEFijZXGsNIOECR6+WxiYOoNOrSMkBPNB9HMACGgQTYnvGbGkz7txFacpcONgtmsqlFUfwGhZNa9KL0ZAgb/GubHReDlSd/scr2wDA0Sy171V4ff19jKdGCAIGIJxXBOY3VlPawBFOA3RpAKECECZgYV0ATCghXYjtMi9hhxVymKGIZIkYIoYovRfQiiy2w2CLMMboHn0y1siiLHTkqOOOPOo4xo9ABklEEAA7',
+};
+
+// swap a button's writing for one of the old pictures (the link itself stays, so it still works)
+function oldPicture(button, src, alt) {
+  if (button.dataset.kdsPic) return;
+  button.dataset.kdsPic = '1';
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = alt;
+  set(img, { display: 'block', width: 'auto', height: '25px', 'max-width': 'none', border: '0',
+             margin: '0', padding: '0', 'border-radius': '0' });
+  button.replaceChildren(img);
+  set(button, { 'background-color': 'transparent', 'background-image': 'none', border: '0',
+                outline: '0', padding: '0', margin: '1px', 'min-height': '0', height: 'auto',
+                width: 'auto', 'min-width': '0', display: 'inline-block', 'line-height': '0',
+                'box-shadow': 'none' });
+}
+
 function classicDress(all) {
-  // big green buttons (New Topic, Post Reply): white writing, as on the old board
+  // the old pictures for New Topic, Post Reply and each post's Quote
+  // (only on the links themselves: New Topic sits in a wrapper that also reads "New Topic")
+  document.querySelectorAll('a.specialbutton').forEach(b => {
+    const words = b.textContent.trim();
+    if (/^new topic$/i.test(words)) oldPicture(b, oldButtons.topic, 'New Topic');
+    else if (/^post reply$/i.test(words)) oldPicture(b, oldButtons.reply, 'Add Reply');
+    else return;
+    // a wrapper round the link (with the New Poll arrow) loses its green box
+    const wrap = b.parentElement.closest('.specialbutton');
+    if (wrap) {
+      set(wrap, { 'background-color': 'transparent', 'background-image': 'none', border: '0',
+                  padding: '0', 'box-shadow': 'none', 'min-height': '0', height: 'auto',
+                  display: 'inline-flex', 'align-items': 'center', color: '#003000',
+                  '-webkit-text-fill-color': '#003000' });
+      wrap.querySelectorAll('.caret').forEach(c => set(c, { color: '#003000',
+        'border-top-color': '#003000', 'background-color': 'transparent' }));
+    }
+  });
+  document.querySelectorAll('.postcontent_button_quote').forEach(box => {
+    const a = box.querySelector(':scope > a, :scope > span > a');
+    if (a) oldPicture(a, oldButtons.quote, 'Quote');
+  });
+  // other big green buttons (Locked): white writing, as on the old board
   document.querySelectorAll('.specialbutton').forEach(b => {
+    if (b.dataset.kdsPic || b.closest('[data-kds-pic]') || b.querySelector('[data-kds-pic]')) return;
     [b, ...b.querySelectorAll('*')].forEach(el => set(el, { color: '#fff',
       '-webkit-text-fill-color': '#fff', 'text-decoration': 'none', 'font-weight': 'bold',
       'background-color': '#629d68', 'border-color': '#1e3a1e' }));
@@ -519,6 +565,7 @@ function classicDress(all) {
                'border-bottom': '5px solid #aed9a7', padding: '3px 6px' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
     row.querySelectorAll('[data-kds-btn]').forEach(b => {
+      if (b.dataset.kdsPic) return;
       // the old picture buttons: raised dark green bevel, small white capitals
       set(b, { 'background-color': '#4f7f4b',
         'background-image': 'linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c)',
@@ -1397,7 +1444,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.26</div>
+      <div>Version 1.27</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
