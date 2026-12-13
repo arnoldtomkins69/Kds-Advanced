@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.30. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.31. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -100,3 +100,4 @@ long collapsed quotes, scoreboard back on phones (title is ~17px there; h2.topic
 1.28: new pictures in the 2008 style for Reply, Like, Dislike and Locked (classic-buttons/p_*.gif; drawn with the old letters, K and S added); buttons' own insides only hidden so Like/Dislike keep working; gold edge when already pressed.
 1.29: Share put at the top of each post's "..." menu (ul.post-buttons ul.dropdown-contents) and the Share dropdown (.postcontent_action_share) hidden; buttons/Share/Classic pictures redone when more posts load; "..." pop-up (.post-action-sheet, fixed to the bottom) moved to the bottom of the visible area in desktop mode, its backdrop kept see-through.
 1.30: Highlights search adds the date of post #1 (time[datetime], fetches page 1 if needed). Classic: grey "Posted: Dec 6 2026, 11:26 PM" strip at the top of posts (.pb1; original .posttime only hidden, bookmarks read it), poster title/Posts/Likes as text, old column headings (Forum/Topics/Replies/Last Post Info; Topic Title/Replies/Views/Last Action), old Last Post column (date / In: / By:, or Last Post by:), sidebar boxes with green title bars and Board Statistics written out. Joined date / member number aren't in the thread page, so not shown.
+1.31: Classic: poster's name leads the grey Posted strip (original name hidden in the profile column), folder pictures in topic/forum lists (classic-buttons/f_new.gif green with star for unread rows (row-item class *_unread), f_old.gif grey) replacing the unread markers, "--------------------" above signatures (site's dashed border removed), pale green "Logged in as: name ( Log Out )" / "Welcome Guest ( Log In | Register )" strip under the menu with View New Posts · My Messages.

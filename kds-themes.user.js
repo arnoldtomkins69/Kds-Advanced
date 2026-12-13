@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.30
+// @version      1.31
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -474,6 +474,10 @@ const classicCss = `
     font:bold 11px Verdana, sans-serif !important; color:#000 !important;
     -webkit-text-fill-color:#000 !important; }
   body [data-kds-qhead] a { text-decoration:none !important; }
+  /* the old dashed line above each signature */
+  body .signature { border-top:0 !important; }
+  body .signature::before { content:"--------------------"; display:block; margin:6px 0 2px;
+    color:#000; -webkit-text-fill-color:#000; font-size:12px; }
   /* signatures were small and faded */
   body .signature, body .signature :not(img)
     { font-size:10px !important; color:#aaa !important; -webkit-text-fill-color:#aaa !important; }
@@ -514,6 +518,8 @@ const oldButtons = {
   replyPost: 'data:image/gif;base64,R0lGODlhSQAZAIMAAP/////8BJ//qY3ilr29vXW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAACH5BAEAAAkALAAAAABJABkAQAj/ABMIHEiwoMGDCBMqXIhwgYGHEBcQAACx4kMABBxa3Mixo8ePDxcI1FhRIsWQATQuCJCSIwIAABTAVIDgZcyaB2zSxKnzQMWePkMyHEq0qNGCCwQoXWqSI0yMSZdKnUq1qtWrU0UmIBlxooGVLMOG5QrR5tOdT2eaVdvzoc62X0eCnLvxgN27ePPirag36N6ICSUSGEy48GCtRxMTXVCgseOmHaE6nky5suXLmCtrJfvVK0qSUOmKHr1xc2mvYMWOdTlT5s3WCHK2VjszaM20NIOatijYMOEFwDkbeEsbN9zhaWP6PB53K+nn0KEjNhi8uvXgirMzvA58YvLkGbmLph9Pvnz1kQPSqzf5PW1G9fDjy59Pv7783SW9t4eZMbp/j/h1ldwC4An3n38BhqQfWNy5pMCDDyIwHIQRIkAhTRNi6FaFEQLmHG8TpaYaS8IR99pNNZlIU21uzaacUB/m9xSDwZHImnFrKSAbjiy69ZZdMHLG3owz2riRijpVWNtdSWrIXIJfmQecSylWaeWVQQ2HpZY4lSTXgWCCuZmUZJZppnkJBAQAOw==',
   like: 'data:image/gif;base64,R0lGODlhOwAZAIMAAP///729vZ//qY3ilnW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAAA7ABkAQAj/ABEIHEiwoMGDCBMqLKiggMOHCgIoUACgosWLDR9q3Mixo0cFAjNqnNiQpEmPBQ5UTGDAoUoACV6uPJBy5oGWDkEu3Mmzp0IFAoIKHSqAIgCJRJMqXcp0qE6RECVeBGDUItSaMHG+jLkywcypLHOGREnWo4GzaNOqXatWbE+jOn3KTaiAgN27eKtKxMu3r9+/gJ9yjFi1YmGqZROXFbyR8NTCV7GGlSwT5s2tMc+6jay4Y2XLX0GLtjiZcefTqD/KnTi3NUKTsGEbjk27tu3bIQfo3s17gFGJvYMLH06ct2mIEwtAhp069fGcUh8zb376ufLoGKc/PJAg5vbuB7jHThQfvrt5mpsHY7eq3eVKraG9Wt4a/mb6xhIPU03OcSv80ZkZUNlkyo1FXX9djRefTQmiVyACnFFX34QUVmihfQ9GeOCGg4V024cghohbQAA7',
   dislike: 'data:image/gif;base64,R0lGODlhTwAZAIMAAP///5//qY3ilr29vXW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAgALAAAAABPABkAQAj/ABEIHEiwoMGDCBMqXMhQoIICECMqGKAAgMWLCjJqjMixo8ePIEOKhKjA4UiSD0UesJggAcuVABIcaHkApkyWBiDahPmywM4DOUk2HEq0qFGDCgIoXTqx4kWLGjUunUq1qtWrWLMqLYkgZUinFFU+lenzpcuLMm0G3cny7M2xQbl6PXnSgN27EO/m1Gu3AN+/gAMLRdjU6VONRxMrdkigseOmT6FGVeC4suXLmDNr3txYrseNhgFMnku3tGmQnkc6Jd2RbUzXLdOq1flyLFCbMvsWSH0aJM/XBn7a/v26dvHjaOOa7M28uXOuBxGPhr64OtHpkA8fxs69u/fvox0KmxhPPjvGyArIq1/Pvr379/DH85ZIET165/jpzidJMXRk0fkF+NVyqF0UVkgzxXaATjT5FBtZCS7IYFo0RZigghIRWCAAB/rG0kuwwbaWcW7VBCJQg7H2GVRiHfdWWsPhRBtyuQUHV4ZdCThjibCV2BaMLoL4o4S7aZhfTUgCFRySSybZZJJQRiklikXmqOOVAcoF3pZcdullSQEBADs=',
+  folderNew: 'data:image/gif;base64,R0lGODlhFAAQAIIAAP/8BJ//qXSzZ09/S/8A/wAAAAAAAAAAACH5BAEAAAQALAAAAAAUABAAQAhjAAkIHEiwIIECAwsIWMiwocOFCA8GmEgxYkIAGBEqfMiRoUWDBgtgBKCRosmTFQNo7MhS44CXMGPKfPkRZEGRHwvo3HlzZMYCKCfuHEpS4EaWD1ciTXpwKdOjTiEeHEq1Ks+AADs=',
+  folderOld: 'data:image/gif;base64,R0lGODlhFAAQAIIAAPDw8L29vYqKiv8A/wAAAAAAAAAAAAAAACH5BAEAAAMALAAAAAAUABAAQAhYAAcIHEiwYEECARIqXMgwIQGBBABInPjQIEGEDTMqrGix48WJIEOGfIhRY0aSAlKqXMkyJUePMAcQmEkzpkyREmnqnAnRpEaSPk/KDNoQKNGFJHcqXTogIAA7',
   locked: 'data:image/gif;base64,R0lGODlhUQAZAIMAAP/////8BMi+AJ//qY3ilnW6e2KdaFCBVRclGP8A/w0UDQAAAAAAAAAAAAAAAAAAACH5BAEAAAkALAAAAABRABkAQAj/ABMIHEiwoMGDCBMqXMiQ4AIDECMuCECxosUADyNq3Mixo8ePIDcuEJgxpEkDCAAAUHAAYsqVCBAoUKngZc2IL2kiQKkTwQGbM1e2NDCyodGjSJMeXDCgqdOmCwAwhSr1qdWrWLNq3cq1aEmJFyda/IqT5lCUQXW6TAuTZtCaKuPClbtTIsmTeA/o3TuUr16NfgMLHnyWKMOocaUqXcx4aYHHkB9HXQB5cuTLmDNr3sy5s1eOYiuGpkgWr+nTHj+LvMi6NE+hLnvanL03J8yfbn3ONgtRNeqOtoXGTFxT73C6OpMTt118qO/f0KOjLrpwgXXrjbNnv879ukrvUruLrR9Pvrz5891JEljPfv1k9u/by59Pv779+/ef90Yvvb9p/UQFIMCABBKIkX8IhgTgRAYyOOCBHMl0k0YSKjDhWhbWJGFMFnKYoYYf1mVXAqU5WGCDwPGGlnIgymZTTy7SpFZvd4nEX4Qq2mQci3+9dhtucgE5F0s0kpjgaxnGBJRsbmkoI0xAObmSTs7ViKCSWLaEZUw9bunll2D6dBaAR5b5m1fopanmmmySl0BAADs=',
 };
 
@@ -670,6 +676,67 @@ function classicDress(all) {
   classicHeadings();
   classicLastPosts();
   classicSidebar();
+  classicFolders();
+  classicWelcome();
+}
+
+// folder pictures in topic and forum lists: green with a star for new posts, grey for none
+function classicFolders() {
+  document.querySelectorAll('li.row dl.row-item').forEach(row => {
+    const name = row.querySelector('dt.item-name');
+    if (!name || name.querySelector('[data-kds-folder]')) return;
+    const fresh = /_unread/.test(row.className) || /^unread/i.test(name.title || '');
+    const img = document.createElement('img');
+    img.dataset.kdsFolder = '1';
+    img.src = fresh ? oldButtons.folderNew : oldButtons.folderOld;
+    img.alt = fresh ? 'new posts' : 'no new posts';
+    img.title = img.alt;
+    set(img, { float: 'left', width: '20px', height: '16px', margin: '3px 8px 0 0',
+               border: '0', 'border-radius': '0', 'max-width': 'none' });
+    name.prepend(img);
+    // the forum's own unread markers aren't needed now
+    const item = row.closest('li.row');
+    item.querySelectorAll('.forum-unread-mark').forEach(m => set(m, { display: 'none' }));
+    item.querySelectorAll('.unread-mark').forEach(m => set(m, { 'background-color': 'transparent',
+      'background-image': 'none', 'border-color': 'transparent' }));
+  });
+}
+
+// the old strip under the menu: "Logged in as: name ( Log Out )"
+function classicWelcome() {
+  if (document.querySelector('[data-kds-welcome]') || !iconRow) return;
+  const strip = document.createElement('div');
+  strip.dataset.kdsWelcome = '1';
+  const left = document.createElement('span');
+  const right = document.createElement('span');
+  const link = (href, words) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = words;
+    return a;
+  };
+  const me = document.querySelector('.header-username .username');
+  const profile = document.querySelector('.thread-user-card-header a[href*="viewprofile"]');
+  const logout = document.querySelector('a[href*="mode=logout"]');
+  if (me && me.textContent.trim()) {
+    left.append('Logged in as: ', link(profile ? profile.href : '/ucp.php', me.textContent.trim()));
+    if (logout) left.append(' ( ', link(logout.href, 'Log Out'), ' )');
+    right.append(link('/search.php?search_id=newposts', 'View New Posts'), ' · ',
+                 link('/ucp.php?i=pm&folder=inbox', 'My Messages'));
+  } else {
+    const login = document.querySelector('a[href*="mode=login"]');
+    const register = document.querySelector('a[href*="mode=register"]');
+    left.append('Welcome Guest ( ', link(login ? login.href : '/ucp.php?mode=login', 'Log In'),
+                ' | ', link(register ? register.href : '/ucp.php?mode=register', 'Register'), ' )');
+  }
+  strip.append(left, right);
+  set(strip, { display: 'flex', 'justify-content': 'space-between', 'flex-wrap': 'wrap', gap: '4px 12px',
+    'background-color': '#d5f1d5', border: '1px solid #000', 'border-top': '0', padding: '6px',
+    'font-size': '11px', 'font-family': 'Verdana, sans-serif', color: '#000',
+    '-webkit-text-fill-color': '#000', 'box-sizing': 'border-box' });
+  strip.querySelectorAll('a').forEach(a => set(a, { color: '#000', '-webkit-text-fill-color': '#000',
+    'text-decoration': 'underline', 'font-size': '11px' }));
+  iconRow.after(strip);
 }
 
 // "11:26 PM - Dec 06, 2026" (the forum's exact time) written the old way: "Dec 6 2026, 11:26 PM"
@@ -694,6 +761,25 @@ function classicPostHeaders() {
       const b = document.createElement('b');
       b.textContent = 'Posted: ';
       posted.append(b, text + '  ');
+      // the poster's name leads the strip, as on the old board
+      const post = box.closest('div.post');
+      const name = post && post.querySelector(
+        'dl.postprofile .thread-user-name a.username, dl.postprofile .thread-user-name a.username-coloured');
+      if (name) {
+        const copy = document.createElement('a');
+        copy.href = name.href;
+        copy.className = name.className;
+        if (name.getAttribute('style')) copy.setAttribute('style', name.getAttribute('style'));
+        copy.textContent = name.textContent.trim();
+        const strong = document.createElement('b');
+        strong.dataset.kdsName = '1';
+        strong.appendChild(copy);
+        set(strong, { 'font-size': '12px', 'margin-right': '14px' });
+        if (!name.getAttribute('style'))
+          set(copy, { color: '#003000', '-webkit-text-fill-color': '#003000' });
+        posted.prepend(strong);
+        set(name, { display: 'none' });   // already shown in the strip
+      }
       if (when) {
         when.before(posted);
         set(when, { display: 'none' });   // kept for the bookmarks, which read it
@@ -1762,7 +1848,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.30</div>
+      <div>Version 1.31</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
