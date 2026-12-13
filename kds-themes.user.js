@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.39
+// @version      1.40
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -89,13 +89,40 @@ if (/(^|\.)web\.archive\.org$/.test(location.hostname)) {
   return;
 }
 
+// ---------- Night theme: a dark theme between two times, if switched on in Settings ----------
+const readJson = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+const clockMins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? m[1] * 60 + +m[2] : null; };
+function nightTimes() {
+  const s = readJson('kdsSettings');
+  const from = clockMins(s.nightFrom || '22:00'), to = clockMins(s.nightTo || '07:00');
+  return s.night && from !== null && to !== null && from !== to ? { theme: s.night, from, to } : null;
+}
+function isNight() {
+  const n = nightTimes();
+  if (!n) return false;
+  const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+  return n.from < n.to ? now >= n.from && now < n.to : now >= n.from || now < n.to;
+}
+// when tonight's dark spell ends (a theme picked during it lasts until then)
+function nightEnds() {
+  const n = nightTimes(), end = new Date();
+  end.setHours(Math.floor(n.to / 60), n.to % 60, 0, 0);
+  if (end <= new Date()) end.setDate(end.getDate() + 1);
+  return end.getTime();
+}
+function nightTheme() {
+  if (!isNight()) return '';
+  const pick = readJson('kdsNightPick');
+  return pick.until > Date.now() && pick.theme ? pick.theme : nightTimes().theme;
+}
+
 // ---------- Cover the page until it's ready, so changes aren't seen ----------
 // same colours as the themes list below
 const coverColours = { 'Green & White': '#f2f7f3', Midnight: '#121212',
                        Black: '#000', Sepia: '#f4ecd8' };
 const cover = document.createElement('style');
 cover.textContent = 'html { background:' +
-  (coverColours[localStorage.getItem('kdsTheme')] || '#fff') +
+  (coverColours[nightTheme() || localStorage.getItem('kdsTheme')] || '#fff') +
   ' !important; } body { opacity:0 !important; }';
 if (document.documentElement) document.documentElement.appendChild(cover);
 else new MutationObserver((changes, watcher) => {
@@ -168,6 +195,12 @@ const cfg = Object.assign({
   oldReactions: true,   // the forum's own smilies in place of the reaction emojis
   reactionPicks: {},    // reaction -> smiley code you chose, e.g. { sad: ':cry:' }
   markMine: true,       // green edge on my own posts and the topics I started
+  night: '',            // theme to use at night ('' = off)
+  nightFrom: '22:00',
+  nightTo: '07:00',
+  lastRead: true,       // offer a way back to where I got to in a thread
+  collapseLong: true,   // fold very long posts with a "Show more" button
+  quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
 }, load('kdsSettings', {}));
@@ -178,7 +211,7 @@ const swaps = cfg.swaps.split('\n')
 const highlights = cfg.highlights.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
 
 const names = Object.keys(themes);
-let current = localStorage.getItem('kdsTheme');
+let current = nightTheme() || localStorage.getItem('kdsTheme');
 if (!names.includes(current)) current = 'Original';
 
 const sizes = [1, 1.15, 1.3, 0.9];
@@ -479,7 +512,7 @@ const classicCss = `
     -webkit-text-fill-color:#000 !important; }
   body [data-kds-qhead] a { text-decoration:none !important; }
   /* the old dashed line above each signature */
-  body .signature { border-top:0 !important; }
+  body .signature { border-top:0 !important; margin-top:4px !important; padding-top:0 !important; }
   body .signature::before { content:"--------------------"; display:block; margin:6px 0 2px;
     color:#000; -webkit-text-fill-color:#000; font-size:12px; }
   /* signatures were small and faded */
@@ -707,6 +740,8 @@ function classicDress(all) {
   classicCrumbs();
   classicToolbar();
   classicFooter();
+  classicProfile();
+  classicForms();
   classicBarIcons();
   classicTopicOptions();
   classicFastReply();
@@ -839,6 +874,81 @@ function navIcon() {
   return img;
 }
 
+// profile pages: boxes with green title bars, grey labels beside pale green values
+function classicProfile() {
+  const card = document.querySelector('.member-profile-card');
+  if (!card) return;
+  const box = { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
+                'background-color': '#fff', padding: '0', margin: '0 0 10px' };
+  if (!card.dataset.kdsDone) {
+    card.dataset.kdsDone = '1';
+    const name = (card.querySelector('.edit-username-span, .username') || {}).textContent || '';
+    const head = document.createElement('div');
+    head.append(navIcon(), 'Viewing Profile -- ' + name.trim());
+    set(head, { 'background-color': '#629d68', color: '#fff', '-webkit-text-fill-color': '#fff',
+                'font-weight': 'bold', 'letter-spacing': '1px', padding: '8px 5px', 'font-size': '11px',
+                border: '1px solid #1e3a1e', 'border-bottom': '0', margin: '0', width: '100%',
+                'box-sizing': 'border-box', 'text-align': 'left' });
+    const top = card.querySelector('.profile-top');
+    if (top) {
+      set(top, { ...box, margin: '0 0 10px', padding: '8px', 'background-color': '#e7e7e7' });
+      top.before(head);
+      top.querySelectorAll('.posts_block').forEach(b => set(b, { border: '0', 'border-radius': '0',
+        'background-color': '#cfefcf', 'box-shadow': 'none' }));
+      top.querySelectorAll('.posts_container').forEach(c => set(c, { border: '1px solid #1e3a1e',
+        'border-radius': '0', gap: '1px', 'background-color': '#fff' }));
+      top.querySelectorAll('.profile-rank-name').forEach(r => set(r, { 'background-color': 'transparent',
+        padding: '0', 'font-size': '10px' }));
+    }
+  }
+  card.querySelectorAll('.profile-section').forEach(section => {
+    if (!section.querySelector('h3')) return;
+    set(section, box);
+    set(section.querySelector('h3'), { margin: '0' });
+    section.querySelectorAll(':scope > .cl-af, :scope > div > .cl-af').forEach(row => {
+      if (!row.querySelector(':scope > .left')) return;
+      set(row, { display: 'grid', 'grid-template-columns': 'minmax(90px, 30%) 1fr', gap: '1px',
+                 'background-color': '#fff', border: '0', 'border-top': '1px solid #fff', padding: '0',
+                 margin: '0' });
+      const left = row.querySelector(':scope > .left'), right = row.querySelector(':scope > .right');
+      set(left, { 'background-color': '#e7e7e7', padding: '5px 6px', float: 'none', width: 'auto',
+                  'font-weight': 'bold', 'text-transform': 'capitalize', border: '0' });
+      if (right) {
+        set(left, { 'align-self': 'stretch' });
+        set(right, { 'background-color': '#cfefcf', padding: '5px 6px', float: 'none',
+                     width: 'auto', 'text-align': 'left', border: '0', margin: '0' });
+        right.querySelectorAll('div, span, a').forEach(el => set(el, { 'background-color': 'transparent' }));
+      }
+    });
+    section.querySelectorAll('.signature, .profile-viewers-upsell, .profile-action-list')
+      .forEach(el => set(el, { padding: '6px', margin: '0' }));
+  });
+  const actions = card.querySelector('.profile-action-panel');
+  if (actions) set(actions, box);
+}
+
+// writing a post, private messages and search pages, in the old grey boxes
+// (their HTML hasn't been seen yet, so this goes by the usual phpBB names)
+function classicForms() {
+  if (!/^\/(posting|ucp|search)\.php/.test(location.pathname)) return;
+  document.querySelectorAll('.panel, fieldset.fields1, fieldset.fields2, div.search.post, .post.pm')
+    .forEach(p => {
+      if (p.closest('#qr_postform')) return;
+      set(p, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
+               'background-color': '#e7e7e7', 'background-image': 'none' });
+    });
+  document.querySelectorAll('textarea, input[type=text], input[type=search], input[type=email], select')
+    .forEach(f => {
+      if (f.closest('#qr_postform, kds-settings')) return;
+      set(f, { 'background-color': '#fff', color: '#000', '-webkit-text-fill-color': '#000',
+               border: '1px solid #999', 'border-radius': '0', 'box-shadow': 'none',
+               'font-family': 'Verdana, sans-serif', 'font-size': f.matches('textarea') ? '12px' : '11px' });
+    });
+  document.querySelectorAll('input[type=submit], input.button1, input.button2, button.button1, ' +
+      'button.button2, .submit-buttons button, fieldset.submit-buttons input')
+    .forEach(b => { if (!b.closest('#qr_postform')) set(b, bevel); });
+}
+
 // the old line at the very bottom
 function classicFooter() {
   const footer = document.querySelector('footer#footer, footer.site-footer');
@@ -910,6 +1020,14 @@ function classicTopicOptions() {
 
 // the quick reply box at the bottom of a thread, as the old Fast Reply, with a FAST REPLY
 // button beside ADD REPLY that jumps to it
+// the old raised green buttons
+const bevel = {
+  'background-color': '#4f7f4b', 'background-image': 'linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c)',
+  color: '#fff', '-webkit-text-fill-color': '#fff', border: '1px solid',
+  'border-color': '#a9cf9f #23391f #23391f #a9cf9f', 'border-radius': '0', 'font-weight': 'bold',
+  'font-family': 'Verdana, sans-serif', 'font-size': '11px', padding: '3px 10px',
+  'box-shadow': 'none', height: 'auto', 'min-height': '0', margin: '2px' };
+
 function classicFastReply() {
   const form = document.getElementById('qr_postform');
   if (!form) return;
@@ -944,12 +1062,7 @@ function classicFastReply() {
     if (buttons) {
       set(buttons, { 'background-color': '#d5f1d5', padding: '6px', margin: '0', border: '0',
                      'border-top': '1px solid #fff', 'text-align': 'center' });
-      buttons.querySelectorAll('button, input[type=submit]').forEach(b => set(b, {
-        'background-color': '#4f7f4b', 'background-image': 'linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c)',
-        color: '#fff', '-webkit-text-fill-color': '#fff', border: '1px solid',
-        'border-color': '#a9cf9f #23391f #23391f #a9cf9f', 'border-radius': '0', 'font-weight': 'bold',
-        'font-family': 'Verdana, sans-serif', 'font-size': '11px', padding: '3px 10px',
-        'box-shadow': 'none', height: 'auto', 'min-height': '0', margin: '2px' }));
+      buttons.querySelectorAll('button, input[type=submit]').forEach(b => set(b, bevel));
     }
   }
   // FAST REPLY picture beside each ADD REPLY
@@ -1854,6 +1967,119 @@ function markMine() {
   });
 }
 
+// ---------- Posts that quote me ----------
+// an amber line round any post quoting me, and a small note at the top of it
+function quoteAlerts() {
+  if (!cfg.quoteAlert || !threadId) return;
+  const me = myName();
+  if (!me) return;
+  const who = new RegExp('^\\s*(QUOTE\\s*\\()?\\s*' + escapeWord(me) + '(\\s|$|@|\\))', 'i');
+  document.querySelectorAll('div.post').forEach(post => {
+    if (post.dataset.kdsQuoted || post.closest('#qr_postform')) return;
+    const name = post.querySelector('dl.postprofile .username');
+    if (name && name.textContent.trim().toLowerCase() === me.toLowerCase()) return;
+    const heads = [...post.querySelectorAll('blockquote cite, blockquote [data-kds-qhead]')];
+    if (!heads.some(h => who.test(h.textContent))) return;
+    post.dataset.kdsQuoted = '1';
+  });
+  document.querySelectorAll('div.post[data-kds-quoted]').forEach(post => {
+    set(post, { outline: '2px solid #d99a00', 'outline-offset': '-2px' });
+    if (post.querySelector('[data-kds-quoteflag]')) return;
+    const flag = document.createElement('div');
+    flag.dataset.kdsQuoteflag = '1';
+    flag.textContent = '💬 Quotes you';
+    set(flag, { display: 'inline-block', 'background-color': '#d99a00', color: '#000',
+      '-webkit-text-fill-color': '#000', 'font-weight': 'bold', 'font-size': '11px', 'line-height': '1.4',
+      padding: '1px 8px', margin: '4px 0', 'border-radius': current === 'Classic' ? '0' : '8px' });
+    (post.querySelector('.postbody') || post).prepend(flag);
+  });
+}
+
+// ---------- Very long posts ----------
+// folded to about a screen, with a fade and a "Show more" button
+function collapseLong() {
+  if (!cfg.collapseLong || !threadId) return;
+  const limit = Math.max(450, Math.round(window.innerHeight * 0.8));
+  document.querySelectorAll('div.post .content').forEach(box => {
+    if (box.dataset.kdsLong || box.closest('#qr_postform, blockquote')) return;
+    if (box.scrollHeight < limit * 1.5) return;
+    box.dataset.kdsLong = 'shut';
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.dataset.kdsMore = '1';
+    const fold = shut => {
+      box.dataset.kdsLong = shut ? 'shut' : 'open';
+      const fade = shut ? 'linear-gradient(#000 70%, transparent)' : 'none';
+      set(box, { 'max-height': shut ? limit + 'px' : 'none', overflow: shut ? 'hidden' : 'visible',
+                 '-webkit-mask-image': fade, 'mask-image': fade });
+      more.textContent = shut ? 'Show more ▾' : 'Show less ▴';
+    };
+    more.addEventListener('click', e => {
+      e.preventDefault();
+      const shut = box.dataset.kdsLong === 'open';
+      fold(shut);
+      if (shut && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
+    });
+    const classic = current === 'Classic';
+    const t = themes[current];
+    set(more, classic ? { ...bevel, display: 'block', margin: '6px auto' } : {
+      display: 'block', margin: '6px auto', padding: '5px 16px', 'border-radius': '14px',
+      border: '1px solid ' + (t ? t[3] : '#018749'), 'background-color': t ? t[1] : '#fff',
+      color: t ? t[3] : '#018749', '-webkit-text-fill-color': t ? t[3] : '#018749',
+      'font-weight': 'bold', 'font-size': '13px', cursor: 'pointer' });
+    fold(true);
+    box.after(more);
+  });
+}
+
+// ---------- Where I got to in each thread ----------
+// the furthest post I've had on screen, kept for the last 300 threads
+function onScreenNumbers() {
+  return postNumbers().filter(l => {
+    const box = l.getBoundingClientRect();
+    return box.height && box.top >= 0 && box.top < window.innerHeight;
+  }).map(l => Number(l.textContent.trim().slice(1)));
+}
+function trackReading() {
+  if (!cfg.lastRead || !threadId) return;
+  let timer;
+  const note = () => {
+    const seen = onScreenNumbers();
+    if (!seen.length) return;
+    const n = Math.max(...seen);
+    const spots = load('kdsLastRead', {});
+    if (spots[threadId] && spots[threadId].n >= n) return;
+    spots[threadId] = { n, url: location.pathname, time: Date.now() };
+    const keys = Object.keys(spots);
+    if (keys.length > 300) keys.sort((a, b) => spots[a].time - spots[b].time)
+      .slice(0, keys.length - 300).forEach(k => delete spots[k]);
+    save('kdsLastRead', spots);
+  };
+  window.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(note, 600); },
+                          { passive: true });
+  // a button to go back there, if it's further on than what's on screen now
+  const spot = load('kdsLastRead', {})[threadId];
+  if (!spot || /^#kds/.test(location.hash)) return;
+  setTimeout(() => {
+    const seen = onScreenNumbers();
+    const furthest = postNumbers().map(l => Number(l.textContent.trim().slice(1)));
+    if (!furthest.length || (seen.length && Math.max(...seen) >= spot.n)) return;
+    const back = makeButton('↩ Back to #' + spot.n, () => {
+      back.remove();
+      if (furthest.includes(spot.n)) goToPost(spot.n);
+      else location.href = spot.url + '#kdsPost=' + spot.n;
+    });
+    back.style.cssText += 'position:fixed;left:12px;bottom:15px;z-index:999999;font-size:14px !important;';
+    document.body.appendChild(back);
+    const gone = () => {
+      const now = onScreenNumbers();
+      if (now.length && Math.max(...now) >= spot.n) { back.remove(); window.removeEventListener('scroll', gone); }
+    };
+    window.addEventListener('scroll', gone, { passive: true });
+    setTimeout(() => back.remove(), 30000);
+  }, 1200);
+}
+
 // ---------- Backup ----------
 // all my settings, bookmarks, pins and pictures (everything kept under kds... except
 // the smiley list, which is fetched again anyway) in one file, and back again
@@ -2333,6 +2559,11 @@ function tidyPager() {
         .row .on { background:#018749; color:#fff; -webkit-text-fill-color:#fff;
           font-weight:bold; }
         .row .off { opacity:.35; }
+        ${current === 'Midnight' || current === 'Black' ? `
+        /* dark themes: dark boxes, not white ones */
+        .row a, .row span { background:${themes[current][1]}; color:${themes[current][3]};
+          -webkit-text-fill-color:${themes[current][3]}; border-color:${themes[current][3]}88; }
+        .row .on { background:#018749; color:#fff; -webkit-text-fill-color:#fff; border-color:#018749; }` : ''}
         ${current === 'Classic' ? `
         /* the 2008 board: a plain line of text links */
         .info { font:11px Verdana, sans-serif; margin:4px 0 0; }
@@ -2536,7 +2767,7 @@ function openSettings() {
         font:15px sans-serif; }
       label { display:block; margin:12px 0 4px; font-weight:bold; }
       .check { font-weight:normal; }
-      textarea, select, input[type=text] { width:100%; margin-bottom:6px; box-sizing:border-box; font-size:15px;
+      textarea, select, input[type=text], input[type=time] { width:100%; margin-bottom:6px; box-sizing:border-box; font-size:15px;
         background:#fff; color:#000; }
       button { margin:14px 8px 0 0; padding:10px 18px; border-radius:10px;
         border:2px solid #018749; background:#fff; font-size:15px; }
@@ -2571,6 +2802,14 @@ function openSettings() {
       <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
       <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
       <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
+      <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
+      <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
+      <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
+      <label>Night theme</label>
+      <select id="night"></select>
+      <div style="display:flex;gap:8px;align-items:center"><span>From</span>
+        <input type="time" id="nightFrom" style="width:auto;margin:0"><span>to</span>
+        <input type="time" id="nightTo" style="width:auto;margin:0"></div>
       <label class="check"><input type="checkbox" id="oldReactions"> Show reactions with the forum's own smilies</label>
       <div id="reactionPicks"></div>
       <label>Add a shortcut to the taskbar</label>
@@ -2588,13 +2827,19 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.39</div>
+      <div>Version 1.40</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
-  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow'];
+  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'oldReactions', 'markMine'];
+    'noTapatalk', 'hideMarkRead', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong'];
+  [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
+    const o = document.createElement('option');
+    o.value = value;
+    o.textContent = words;
+    q('night').appendChild(o);
+  });
   fields.forEach(k => q(k).value = cfg[k]);
   ticks.forEach(k => q(k).checked = cfg[k]);
 
@@ -2726,6 +2971,7 @@ function openSettings() {
     cfg.links = links;
     cfg.reactionPicks = Object.fromEntries(Object.entries(picks).filter(([, v]) => v));
     cfg.hidden = [...root.querySelectorAll('#shown input:not(:checked)')].map(b => b.value);
+    localStorage.removeItem('kdsNightPick');
     try {
       save('kdsSettings', cfg);
       if (newPic !== null) save('kdsBannerPic', newPic);
@@ -2795,7 +3041,9 @@ bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:65px;z-index:99999
 const themeBtn = makeButton('', () => {
   const before = current;
   current = names[(names.indexOf(current) + 1) % names.length];
-  localStorage.setItem('kdsTheme', current);
+  // at night the pick lasts until morning, and the daytime theme is left alone
+  if (isNight()) save('kdsNightPick', { theme: current, until: nightEnds() });
+  else localStorage.setItem('kdsTheme', current);
   // Retro and Classic change the layout, so they need a fresh page
   if (['Retro', 'Classic'].includes(before) || oldLook()) location.reload();
   else { apply(); trimAvatars(); }
@@ -2868,14 +3116,18 @@ function paint(t) {
     }
     if ((current === 'Midnight' || current === 'Black') &&
         !el.matches('img, svg, input, textarea, select, [class*="avatar"]')) {
-      const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+      const bg = getComputedStyle(el).backgroundColor;
+      // newer colours come as color(srgb 0.9 0.9 0.9), from 0 to 1
+      const c = (bg.match(/[\d.]+/g) || []).map(Number)
+        .map((v, i) => /^color\(srgb/.test(bg) && i < 3 ? v * 255 : v);
       if (c && !(c[3] < 0.5) && 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 190) {
         set(el, { 'background-color': t[1] });
         el.dataset.kdsBg = '1';
       }
     }
     const link = el.closest('a');
-    const colour = link ? t[3] : t[2];
+    // the forum's green New Topic button keeps white writing
+    const colour = !oldLook() && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
     set(el, { color: colour, '-webkit-text-fill-color': colour, 'text-shadow': 'none' });
     if (link) set(el, { opacity: '1' });
     el.dataset.kds = '1';
@@ -2894,7 +3146,21 @@ function apply() {
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
     body .pagination a:not(#x), body .button:not(#x)
       { background:${t[1]} !important; }
-  ` + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
+  ` + (current !== 'Classic' ? `
+    /* the selected tab (Forums etc) kept the forum's white icon on the theme's pale tab */
+    body .nav-item.active, body .nav-item.active * { color:${t[3]} !important;
+      -webkit-text-fill-color:${t[3]} !important; }
+    body .nav-item.active svg, body .nav-item.active svg * { stroke:${t[3]} !important; }
+    body .nav-item.active { box-shadow:inset 0 -3px 0 ${t[3]} !important; }
+  ` : '') + (!oldLook() ? `
+    /* the forum's green buttons (New Topic, Post Reply...) stay green, arrow part included */
+    body .specialbutton:not(#x):not(#y)
+      { background:#358639 !important; border-color:#358639 !important; }
+    body .specialbutton *:not(.dropdown):not(.dropdown *)
+      { background-color:transparent !important; }
+    /* the light grey edge on Share and ... (glaring on the dark themes) */
+    body span.button:not(#x) { border-color:${t[3]}55 !important; }
+  ` : '') + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
   paint(t);
   paintBanner();
   logos.forEach(img => img.src = t ? (myLogo || hoopLogo) : img.dataset.old);
@@ -2981,6 +3247,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
+    quoteAlerts(); collapseLong();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
@@ -2989,6 +3256,8 @@ reactionSmilies();
 pinListRows();
 pinThreadTitle();
 markMine();
+quoteAlerts();
+trackReading();
 addBookmarkButtons();
 trimPosts();
 moveShare();
@@ -3008,7 +3277,7 @@ window.addEventListener('resize', () => {
   settleTimer = setTimeout(settle, 250);
 });
 setTimeout(tapToLoad, 2000);
-[500, 2000, 5000].forEach(ms => setTimeout(() => { tidyPager(); closeGaps(); trimPosts(); moveShare(); settle(); }, ms));
+[500, 2000, 5000].forEach(ms => setTimeout(() => { tidyPager(); closeGaps(); trimPosts(); moveShare(); settle(); collapseLong(); }, ms));
 if (location.hash === '#kdsEnd') setTimeout(scrollToLast, 2500);
 const wanted = (location.hash.match(/^#kdsPost=(\d+)/) || [])[1];
 if (wanted) [2500, 5500].forEach(ms => setTimeout(() => goToPost(wanted), ms));

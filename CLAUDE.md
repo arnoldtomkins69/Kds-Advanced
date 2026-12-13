@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.39. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.40. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -35,7 +35,15 @@ Current version: 1.39. I use Violentmonkey on an Android phone, sometimes with t
 - Share moved into the post's three dot menu.
 - Tidied pagination, hidden VIP box and footer links (keep "Back to top"), no big gaps,
   page stays covered while themes apply so the change isn't seen.
-- "Back to where you were" was removed for now.
+- "Back to where you were" (old) was removed; since 1.40 a "↩ Back to #n" button (bottom left, 30s) offers the
+  furthest post I've had on screen in that thread (kdsLastRead {t123: {n, url, time}}, newest 300; setting lastRead).
+- Night theme (1.40): Settings "Night theme" + From/To (cfg.night, nightFrom, nightTo). Worked out before the page
+  cover, outside main(). A theme picked with the theme button during the night is kept in kdsNightPick {theme, until}
+  until the night ends; kdsTheme (daytime) is left alone. Saving Settings clears kdsNightPick.
+- Posts quoting me (1.40, quoteAlert): amber #d99a00 outline and "💬 Quotes you" note (cite "Name wrote:" or Classic
+  "QUOTE (Name @").
+- Very long posts folded (1.40, collapseLong): .content taller than 1.5x the limit (80% of screen, min 450px) gets a
+  fade and a "Show more ▾" / "Show less ▴" button.
 - My own pinned topics (all themes): pin button (outline pin, filled green when pinned) at the end of each
   topic row's "by name · time" line and beside the thread title. Pinned topics get their own "📌 My pinned
   topics" section under the forum's sticky topics and above the rest, first page of that forum only.
@@ -89,7 +97,7 @@ Current version: 1.39. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38 and 1.39
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39 and 1.40
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -151,3 +159,13 @@ star, f_hot / f_hot_no flame bright / faded, f_closed / f_closed_no red lock, f_
 on the index (strip_off.gif, strip_on.gif with star, 29x25), breadcrumb arrow tri.gif (16x16), toolbar Help/Search/Members
 (atb_*.gif), nav_m.gif (8x8) at the start of every green title bar. atb_calendar.gif and lock_sm.gif (small grey padlock) are
 saved but unused: the forum has no calendar, and where the padlock went isn't known.
+1.40: night theme, back to where I got to, long posts folded, quote alerts (see above). Classic: profile page as 2008
+("Viewing Profile -- name" bar, sections boxed, grey labels / pale green values); posting, private message and search
+pages (paths /posting.php, /ucp.php, /search.php) get grey boxed .panel / fieldset.fields1 / div.search.post, white
+square inputs and bevelled buttons: guessed from normal phpBB markup, those pages' real HTML not yet seen (ask for uploads).
+Screenshot sweep fixes: selected nav tab (.nav-item.active) icon was white on the pale tab in Green & White / Sepia / Retro
+(now the theme's link colour with an underline; not Classic); New Topic clipped by its pale arrow part (all .specialbutton
+buttons stay the forum's green #358639 with white writing, except Retro/Classic); Midnight/Black page number boxes were
+white (now dark); light grey edges on span.button on dark themes; paint() now reads color(srgb ...) backgrounds (profile
+rank badge was white on dark themes); Classic gap above signatures removed. Retro's New Topic label touches its edge (left
+as is, Retro is kept as it is).
