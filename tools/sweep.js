@@ -2,6 +2,7 @@
 // the edge are not pulled back on screen as they are on the real site) and the script's taskbar / Bookmarks / Pinned / Settings.
 // Reports page errors, low contrast, blue, writing off screen, covered menu items; saves crops in sweep/.
 // usage (from a folder holding real/ and fa/, see render.js): node sweep.js <page> <urlpath> <phone|desktop> [theme,theme]
+const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const [page, urlpath, device, only] = process.argv.slice(2);
 const script = fs.readFileSync('/home/user/Kds-Advanced/kds-themes.user.js', 'utf8');
