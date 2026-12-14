@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.62. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.63. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -51,6 +51,14 @@ Current version: 1.62. I use Violentmonkey on an Android phone, sometimes with t
   Taskbar "📍 Pinned" lists them from any page (with unpin).
 - Green left edge on my own posts and on topics I started (setting markMine, on by default; my name from
   .header-username .username).
+- Fixture lists (1.63): any post whose writing has day lines ("Mon 14/12", "Monday 14th December") and 3+ lines like
+  "Hull v Tottenham 20:00 <channel spans>" (fixtureLists / buildFixtures, shadow DOM kds-fixtures before the hidden
+  .content[data-kds-fixtures=yes]): a bar per day (tap folds; today open with TODAY, TOMORROW tag, past days folded),
+  competition headings (short lines followed by games), rows with a star, teams, the poster's channel spans copied as
+  they are (Range.cloneContents) and kick-off + "in 2h 9m" / "Live now" (until 115 min after) / "Finished", every 30s.
+  Celtic games bold with a green edge. Starred games in kdsPicks {t123: {k: ['Mon 14/12|Hull v Tottenham'], time}}
+  (newest 30), listed in "My picks" at the top (tap jumps there). "Show as posted" toggles back. Posts with a quote skipped.
+  Built from the screenshot only: the real markup of a MIDWEEK / WEEKEND post hasn't been seen (ask for an upload).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -102,7 +110,7 @@ Current version: 1.62. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61 and 1.62
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62 and 1.63
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -298,3 +306,4 @@ bevelled buttons now whiten everything inside them (bevelButton()). PM inbox / s
 h2.ttg-ui-title + span.ttg-ui-title-count, button1.ttg-ui-head-action) is one green bar across the box, title left, New message
 right; the list card (.ttg-ui-card, the forum pulls it 8px out on phones) fits the box. Profile "Other actions"
 (.profile-action-panel-title) and "Recently uploaded" (.profile-gallery-card .view_profile_title) get the green title bar.
+1.63: fixture lists in midweek / weekend threads (see What it does). Tested on a mock post in thread2; real post not seen.

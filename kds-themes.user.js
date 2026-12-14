@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.62
+// @version      1.63
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2837,7 +2837,7 @@ function collapseLong() {
   if (!cfg.collapseLong || !threadId) return;
   const limit = Math.max(450, Math.round(window.innerHeight * 0.8));
   document.querySelectorAll('div.post .content').forEach(box => {
-    if (box.dataset.kdsLong || box.closest('#qr_postform, blockquote')) return;
+    if (box.dataset.kdsLong || box.dataset.kdsFixtures === 'yes' || box.closest('#qr_postform, blockquote')) return;
     if (box.scrollHeight < limit * 1.5) return;
     box.dataset.kdsLong = 'shut';
     const more = document.createElement('button');
@@ -2866,6 +2866,332 @@ function collapseLong() {
     fold(true);
     box.after(more);
   });
+}
+
+// ---------- Fixture lists (midweek / weekend threads) ----------
+// a post listing the week's games ("Mon 14/12", "Premier League", "Hull v Tottenham 20:00" + channel
+// logos) is shown as a tidy list: a bar per day (tap to fold; today open and marked, past days folded),
+// a row per match with the kick-off on the right and live status, Celtic games picked out and a star
+// to add a match to "My picks" at the top. Posters' channel logos are copied as they are.
+// "Show as posted" brings the post back as it was written.
+const fxDays = 'sun|mon|tue|wed|thu|fri|sat';
+const fxMonths = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+const fxDayLine = new RegExp('^(' + fxDays + ')[a-z]*\\.?,?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s*' +
+  '(?:[/.\\-]\\s*(\\d{1,2})|(' + fxMonths + ')[a-z]*)', 'i');
+const fxMatchLine = /^[\s ]*(.+?)[\s ]+(?:v|vs\.?)[\s ]+(.+?)[\s ,\-–]+(\d{1,2})[:.](\d{2})(?!\d)/i;
+
+function fxDate(m) {
+  const day = Number(m[2]);
+  const month = m[3] ? Number(m[3]) - 1 : fxMonths.split('|').indexOf(m[4].slice(0, 3).toLowerCase());
+  if (!(day >= 1 && day <= 31 && month >= 0 && month <= 11)) return null;
+  const now = new Date();
+  // the year that puts the date nearest today (a list in late December can run into January)
+  return [-1, 0, 1].map(y => new Date(now.getFullYear() + y, month, day))
+    .sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
+}
+
+// the post's writing split into lines (at <br> and block edges), each with the bits it is made of
+function fxLines(box) {
+  const lines = [[]];
+  const block = /^(DIV|P|LI|UL|OL|H[1-6]|TABLE|TR|DL|DD|DT|HR|CENTER)$/;
+  const walk = node => {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { if (n.nodeValue.trim() || lines.at(-1).length) lines.at(-1).push(n); continue; }
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|H1|NOSCRIPT)$/.test(n.tagName)) continue;
+      if (n.tagName === 'BR') { lines.push([]); continue; }
+      if (n.tagName === 'IMG') { lines.at(-1).push(n); continue; }
+      if (getComputedStyle(n).display === 'none') continue;
+      const edge = block.test(n.tagName);
+      if (edge) lines.push([]);
+      walk(n);
+      if (edge) lines.push([]);
+    }
+  };
+  walk(box);
+  return lines.map(leaves => {
+    const raw = leaves.map(l => l.nodeType === 3 ? l.nodeValue : '').join('');
+    return { leaves, raw, text: tidy(raw) };
+  }).filter(l => l.text || l.leaves.some(x => x.tagName === 'IMG'));
+}
+
+// a copy of part of a line, formatting and posters' colours kept, words swapped as on the page
+function fxCopy(line, from) {
+  const range = document.createRange();
+  if (from) range.setStart(from[0], from[1]); else range.setStartBefore(line.leaves[0]);
+  range.setEndAfter(line.leaves.at(-1));
+  const part = range.cloneContents();
+  part.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) n.nodeValue = swapText(n.nodeValue);
+  return part;
+}
+// where in the line's bits a character position falls
+function fxPoint(line, at) {
+  let seen = 0;
+  for (const l of line.leaves) {
+    if (l.nodeType !== 3) continue;
+    const len = l.nodeValue.length;
+    if (at <= seen + len) return [l, at - seen];
+    seen += len;
+  }
+  return null;
+}
+
+function fixtureLists() {
+  document.querySelectorAll('div.post[id^="p_"] .content').forEach(box => {
+    if (box.dataset.kdsFixtures || box.closest('#qr_postform') || box.querySelector('blockquote')) return;
+    box.dataset.kdsFixtures = 'no';
+    // quick look first: a list has several kick-off times
+    if ((box.textContent.match(/\d{1,2}[:.]\d{2}(?!\d)/g) || []).length < 3) return;
+    const lines = fxLines(box);
+    const items = [];
+    let days = 0, games = 0;
+    lines.forEach(line => {
+      const d = line.text.length < 50 && line.text.match(fxDayLine);
+      if (d && fxDate(d)) { days++; items.push({ kind: 'day', line, date: fxDate(d), label: line.text }); return; }
+      const m = line.raw.match(fxMatchLine);
+      if (m && Number(m[3]) < 24 && Number(m[4]) < 60 && m[1].length < 40 && m[2].length < 40) {
+        games++;
+        items.push({ kind: 'match', line, home: tidy(m[1]), away: tidy(m[2]),
+          time: m[3].padStart(2, '0') + ':' + m[4], h: Number(m[3]), min: Number(m[4]),
+          rest: fxPoint(line, m.index + m[0].length) });
+        return;
+      }
+      items.push({ kind: line.text.length < 45 && !/[.!?]$/.test(line.text) && line.text ? 'comp' : 'note', line });
+    });
+    if (!days || games < 3) return;
+    // a heading is only a heading if games follow it ("Enjoy :lol:" at the end stays as written)
+    items.forEach((it, i) => {
+      if (it.kind !== 'comp') return;
+      const next = items.slice(i + 1).find(x => x.kind !== 'note');
+      if (!next || next.kind !== 'match' || it.line.leaves.some(x => x.tagName === 'IMG')) it.kind = 'note';
+    });
+    box.dataset.kdsFixtures = 'yes';
+    buildFixtures(box, items);
+  });
+}
+
+function buildFixtures(box, items) {
+  const t = themes[current];
+  const dark = current === 'Midnight' || current === 'Black';
+  const old = oldLook();
+  const classic = current === 'Classic';
+  const pal = {
+    bg: t ? t[1] : '#fff', text: t ? t[2] : '#1d2a22',
+    accent: !t || old || current === 'Green & White' ? '#018749' : t[3],
+    bar: old ? '#629d68' : current === 'Sepia' ? '#8a4b08' : current === 'Midnight' ? '#2a2a2a'
+      : current === 'Black' ? '#132a1c' : '#018749',
+    barText: current === 'Midnight' ? '#ffb347' : current === 'Black' ? '#4ade80' : '#fff',
+    rule: dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)',
+    celtic: dark ? 'rgba(74,222,128,.12)' : 'rgba(1,135,73,.09)',
+    edge: dark ? '#4ade80' : '#018749'
+  };
+  const round = classic ? '0' : '10px';
+  const picksKey = threadId || 'p' + (box.closest('div.post').id || '');
+  const allPicks = load('kdsPicks', {});
+  const picked = new Set((allPicks[picksKey] || {}).k || []);
+  const savePicks = () => {
+    const all = load('kdsPicks', {});
+    if (picked.size) all[picksKey] = { k: [...picked], time: Date.now() };
+    else delete all[picksKey];
+    // only the newest 30 lists are kept
+    Object.keys(all).sort((a, b) => all[b].time - all[a].time).slice(30).forEach(k => delete all[k]);
+    save('kdsPicks', all);
+  };
+
+  let timer;
+  const host = document.createElement('kds-fixtures');
+  host.style.display = 'block';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${scaleFonts(`
+    :host { all:initial; display:block; font-family:inherit; }
+    * { box-sizing:border-box; -webkit-text-fill-color:currentColor; }
+    .fx { color:${pal.text}; font-family:inherit; font-size:13px; line-height:1.35; margin:4px 0 8px; }
+    button { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; }
+    .tools { display:flex; justify-content:flex-end; margin:10px 0 6px; line-height:1.6; }
+    .tools button { font-size:11px; color:${pal.accent}; text-decoration:underline; }
+    .box { border:1px solid ${classic ? '#1e3a1e' : pal.rule}; border-radius:${round}; overflow:hidden;
+      background:${pal.bg}; margin:0 0 8px; }
+    .dh { display:flex; align-items:center; gap:8px; width:100%; padding:7px 10px; background:${pal.bar};
+      color:${pal.barText}; font-weight:bold; font-size:14px; ${classic ? 'letter-spacing:1px;' : ''} }
+    .dh .tag { font-size:10px; padding:1px 7px; border-radius:${classic ? '0' : '9px'}; background:${pal.barText};
+      color:${pal.bar}; letter-spacing:.5px; text-transform:uppercase; }
+    .dh .cnt { margin-left:auto; font-weight:normal; font-size:11px; opacity:.9; }
+    .dh .ar { font-size:11px; width:12px; text-align:center; }
+    .shut .db { display:none; }
+    .comp { padding:6px 10px 3px; font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.6px;
+      color:${pal.accent}; border-bottom:1px solid ${pal.rule}; ${classic ? 'background:#e7e7e7; color:#003000;' : ''} }
+    .m { display:grid; grid-template-columns:26px 1fr auto; gap:0 6px; align-items:center; padding:6px 10px 6px 4px;
+      border-bottom:1px solid ${pal.rule}; }
+    .m:last-child, .note:last-child { border-bottom:0; }
+    .m.celtic { background:${pal.celtic}; box-shadow:inset 3px 0 0 ${pal.edge}; }
+    .m.celtic .teams { font-weight:bold; }
+    .m.done .teams, .m.done .ko b { opacity:.55; }
+    .teams { font-size:13px; }
+    .tv { margin-top:3px; font-size:11px; line-height:1.7; }
+    .tv:empty { display:none; }
+    .tv img { max-height:18px; vertical-align:middle; }
+    .ko { text-align:right; white-space:nowrap; }
+    .ko b { display:block; font-size:14px; }
+    .st { display:block; font-size:10px; margin-top:2px; opacity:.8; }
+    .st.live { opacity:1; display:inline-block; background:#1f8f4e; color:#fff; font-weight:bold;
+      padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
+    .star { width:26px; height:26px; display:flex; align-items:center; justify-content:center; }
+    .star svg { width:16px; height:16px; fill:none; stroke:${pal.text}; stroke-width:1.6; opacity:.6; }
+    .star.on svg { fill:${pal.accent}; stroke:${pal.accent}; opacity:1; }
+    .note { padding:5px 10px; font-size:12px; border-bottom:1px solid ${pal.rule}; }
+    .intro { padding:0 2px 6px; font-size:12px; }
+    .picks .dh { cursor:default; }
+    .pk { display:grid; grid-template-columns:1fr auto; gap:6px; width:100%; padding:6px 10px;
+      border-bottom:1px solid ${pal.rule}; }
+    .pk:last-child { border-bottom:0; }
+    .pk .when { text-align:right; font-size:11px; white-space:nowrap; }
+    .pk .when .st { display:inline-block; margin-left:4px; }
+    .hit { animation:hit 1.6s; }
+    @keyframes hit { from { background:${pal.celtic}; outline:2px solid ${pal.accent}; } to { outline:2px solid transparent; } }
+    .raw .list { display:none; }
+  `)}</style>
+  <div class="fx"><div class="tools"><button type="button" class="flip">Show as posted</button></div><div class="list"></div></div>`;
+  const q = s => root.querySelector(s);
+  const list = q('.list');
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const starSvg = '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></svg>';
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const picksBox = make('div', 'box picks');
+  picksBox.hidden = true;
+  list.append(picksBox);
+  const matches = [];
+  let day = null, body = list;
+  const intro = make('div', 'intro');
+  items.forEach(it => {
+    if (it.kind === 'day') {
+      const sec = make('section', 'box');
+      const head = make('button', 'dh');
+      head.type = 'button';
+      const diff = Math.round((it.date - today) / 864e5);
+      head.append(make('span', 'dn', swapText(it.label)));
+      if (diff === 0) head.append(make('span', 'tag', 'Today'));
+      if (diff === 1) head.append(make('span', 'tag', 'Tomorrow'));
+      const cnt = make('span', 'cnt');
+      head.append(cnt, make('span', 'ar'));
+      body = make('div', 'db');
+      sec.append(head, body);
+      list.append(sec);
+      day = { sec, head, cnt, date: it.date, games: 0 };
+      const fold = shut => { sec.classList.toggle('shut', shut); head.querySelector('.ar').textContent = shut ? '▸' : '▾'; };
+      fold(diff < 0);
+      head.addEventListener('click', () => fold(!sec.classList.contains('shut')));
+      day.fold = fold;
+      return;
+    }
+    if (!day) {   // writing before the first day stays at the top as it was
+      if (intro.childNodes.length) intro.append(document.createElement('br'));
+      intro.append(fxCopy(it.line));
+      return;
+    }
+    if (it.kind === 'comp') { body.append(make('div', 'comp', swapText(it.line.text))); return; }
+    if (it.kind === 'note') { const n = make('div', 'note'); n.append(fxCopy(it.line)); body.append(n); return; }
+    day.games++;
+    const row = make('div', 'm');
+    const key = day.head.querySelector('.dn').textContent + '|' + it.home + ' v ' + it.away;
+    if (/\bceltic\b/i.test(it.home + ' ' + it.away)) row.classList.add('celtic');
+    const star = make('button', 'star');
+    star.type = 'button';
+    star.innerHTML = starSvg;
+    star.setAttribute('aria-label', 'Add to my picks');
+    const mid = make('div', 'mt');
+    mid.append(make('div', 'teams', swapText(it.home) + ' v ' + swapText(it.away)));
+    const tv = make('div', 'tv');
+    if (it.rest) tv.append(fxCopy(it.line, it.rest));
+    if (!tv.textContent.trim() && !tv.querySelector('img')) tv.textContent = '';
+    mid.append(tv);
+    const ko = make('div', 'ko');
+    ko.append(make('b', '', it.time), make('span', 'st'));
+    row.append(star, mid, ko);
+    body.append(row);
+    const start = new Date(day.date); start.setHours(it.h, it.min, 0, 0);
+    const game = { row, star, key, start, day, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time };
+    matches.push(game);
+    const show = () => { star.classList.toggle('on', picked.has(key)); };
+    show();
+    star.addEventListener('click', e => {
+      e.preventDefault();
+      picked.has(key) ? picked.delete(key) : picked.add(key);
+      show(); savePicks(); drawPicks(); tick();
+    });
+  });
+  if (intro.childNodes.length) list.prepend(intro);
+  list.querySelectorAll('section.box').forEach(sec => {
+    const n = sec.querySelectorAll('.m').length;
+    sec.querySelector('.cnt').textContent = n + (n === 1 ? ' game' : ' games');
+  });
+
+  const status = g => {
+    const mins = Math.round((g.start - Date.now()) / 6e4);
+    if (mins > 0) {
+      if (mins < 60) return ['in ' + mins + 'm', ''];
+      if (mins < 24 * 60) return ['in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm', ''];
+      return ['in ' + Math.round(mins / 1440) + 'd', ''];
+    }
+    if (mins > -115) return ['Live now', 'live'];
+    return ['Finished', 'done'];
+  };
+  const jump = g => {
+    g.day.fold(false);
+    g.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    g.row.classList.remove('hit'); void g.row.offsetWidth; g.row.classList.add('hit');
+  };
+  function drawPicks() {
+    const mine = matches.filter(g => picked.has(g.key));
+    picksBox.hidden = !mine.length;
+    picksBox.textContent = '';
+    if (!mine.length) return;
+    const head = make('div', 'dh', 'My picks');
+    head.append(make('span', 'cnt', mine.length + (mine.length === 1 ? ' game' : ' games')));
+    picksBox.append(head);
+    mine.forEach(g => {
+      const b = make('button', 'pk');
+      b.type = 'button';
+      b.append(make('span', 'teams', g.label));
+      const when = make('span', 'when', g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ' + g.time);
+      when.append(make('span', 'st'));
+      b.append(when);
+      b.addEventListener('click', () => jump(g));
+      g.pick = when.querySelector('.st');
+      picksBox.append(b);
+    });
+  }
+  function tick() {
+    if (timer && !host.isConnected) return clearInterval(timer);
+    matches.forEach(g => {
+      const [words, kind] = status(g);
+      const st = g.row.querySelector('.st');
+      st.textContent = words;
+      st.className = 'st' + (kind === 'live' ? ' live' : '');
+      g.row.classList.toggle('done', kind === 'done');
+      if (g.pick && g.pick.isConnected) { g.pick.textContent = words; g.pick.className = 'st' + (kind === 'live' ? ' live' : ''); }
+    });
+  }
+  drawPicks();
+  tick();
+  timer = setInterval(tick, 30000);
+
+  // "Show as posted" / "Show as fixture list"
+  const flip = q('.flip');
+  flip.addEventListener('click', () => {
+    const raw = !q('.fx').classList.contains('raw');
+    q('.fx').classList.toggle('raw', raw);
+    flip.textContent = raw ? 'Show as fixture list' : 'Show as posted';
+    if (raw) box.style.removeProperty('display'); else set(box, { display: 'none' });
+  });
+  set(box, { display: 'none' });
+  box.before(host);
 }
 
 // ---------- Where I got to in each thread ----------
@@ -3692,7 +4018,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.62</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.63</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4224,6 +4550,7 @@ function closeGaps() {
 // ---------- Start ----------
 tidyButtons();
 scoreboard();   // runs before the word filter so it reads real team names
+fixtureLists(); // likewise: fixture lists read the post as written
 removeTapatalk();
 filterWords();
 highlightWords();
@@ -4241,7 +4568,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); collapseLong();
+    quoteAlerts(); fixtureLists(); collapseLong();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
