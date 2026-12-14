@@ -1,4 +1,4 @@
-# Handoff (14 Dec 2026, version 1.55)
+# Handoff (14 Dec 2026, version 1.56)
 
 Read CLAUDE.md first: it has the rules, what the script does, what the real forum's HTML looks
 like, and notes on every version. This file is about where things stand and how to carry on.
@@ -59,6 +59,8 @@ Playwright on saved copies of real pages:
   posts). They were made from the user's "Save this page's code for Claude" uploads. Next time, ask
   the user to upload fresh ones (home, a forum, a thread, a profile) and rebuild the `-clean.html`
   copies: the "as sent" half of the upload with scripts removed.
+- A real Celtic forum page (topic list) was uploaded on 14 Dec 2026 and used as `forum5` (its "as shown"
+  <style> blocks saved as forum3.css). Not kept: ask again next session.
 - Pages used so far: home3, forum3, live (a locked match thread), deep (live as page 2323 of 2332
   with a "First unread post" link, opened as `viewtopic.php`), midweek, longtest, profile, posting.
 - Before each commit: check every theme (Original, Green & White, Midnight, Black, Sepia, Retro,

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.55
+// @version      1.56
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -780,6 +780,7 @@ function classicDress(all) {
   classicCompactPosts();
   classicStripFit();
   classicPinCorner();
+  classicTopicRows();
   classicHeadings();
   classicLastPosts();
   classicSidebar();
@@ -1952,8 +1953,54 @@ function classicPinCorner() {
     li.appendChild(pin);
     if (getComputedStyle(li).position === 'static') set(li, { position: 'relative' });
     set(pin, { position: 'absolute', top: '6px', right: '6px', margin: '0', 'z-index': '3' });
-    const dt = li.querySelector('dt') || li;
-    set(dt, { 'padding-right': '30px', 'box-sizing': 'border-box' });
+    // only the title keeps clear of it; the lines under the title use the full width
+    const title = li.querySelector('a.topictitle');
+    if (title) set(title, { 'max-width': 'calc(100% - 30px)' });
+    else set(li.querySelector('dt') || li, { 'padding-right': '30px', 'box-sizing': 'border-box' });
+  });
+}
+
+// topic rows: replies and views small under the starter's picture, all three centred in that
+// column (the title gets the width); no paper clip; one fewer number in the row's page list
+function classicTopicRows() {
+  document.querySelectorAll('ul.topiclist.topics > li.row dt.item-name').forEach(dt => {
+    // the paper clip (topic has attachments) and the empty span round it
+    dt.querySelectorAll('i.icon-attachment').forEach(i => {
+      const holder = i.parentElement.matches('span') && !i.parentElement.textContent.trim() ? i.parentElement : i;
+      set(holder, { display: 'none' });
+    });
+    // "1 … 154 155 156 157 158" becomes "1 … 155 156 157 158"
+    dt.querySelectorAll('.pagination.tp-pg ul').forEach(ul => {
+      if (ul.dataset.kdsShort || !ul.offsetHeight) return;
+      // the numbers on show (the forum itself hides some on small screens)
+      const gap = ul.querySelector(':scope > li.ellipsis');
+      const numbers = [...ul.querySelectorAll(':scope > li')].filter(li => li.offsetWidth &&
+        /^\d+$/.test(li.textContent.trim()));
+      if (!gap || numbers.length < 5) return;
+      ul.dataset.kdsShort = '1';
+      const next = numbers.find(li => gap.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (next) set(next, { display: 'none' });
+    });
+    const stats = dt.querySelector('.responsive_forumlist_row_stats');
+    // the picture on show (the phone one, or the starter's on wider pages)
+    const col = [...dt.querySelectorAll(':scope > .posteravatar')].find(c => getComputedStyle(c).display !== 'none' || c.contains(stats));
+    if (!col) return;
+    if (stats && !col.contains(stats)) col.appendChild(stats);
+    set(col, { display: 'flex', 'flex-direction': 'column', 'align-items': 'center', float: 'left',
+               width: '52px', margin: '0 10px 0 0', padding: '0', 'box-sizing': 'border-box' });
+    set(dt, { display: 'flow-root' });
+    // the picture (a photo, or the forum's letter square) centred at the top of the column
+    [...col.children].forEach(c => { if (c !== stats) set(c, { float: 'none', margin: '0' }); });
+    if (stats) {
+      set(stats, { display: 'flex', 'flex-direction': 'column', 'align-items': 'center', gap: '1px',
+                   margin: '5px 0 0', padding: '0', 'font-size': '10px', 'line-height': '1.25', width: '100%' });
+      // the forum makes every span in a picture box a 50px circle: not these
+      stats.querySelectorAll('.topic-stat').forEach(st => set(st, { display: 'inline-flex', 'align-items': 'center',
+        gap: '3px', margin: '0', 'font-size': '10px', 'white-space': 'nowrap', width: 'auto', height: 'auto',
+        'min-height': '0', float: 'none', 'border-radius': '0', 'vertical-align': 'baseline' }));
+      stats.querySelectorAll('.topic-stat *').forEach(el => set(el, { 'font-size': '10px' }));
+      stats.querySelectorAll('.topic-stat .fa').forEach(el => set(el, { 'font-size': '9px' }));
+    }
   });
 }
 
@@ -3590,7 +3637,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.55</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.56</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

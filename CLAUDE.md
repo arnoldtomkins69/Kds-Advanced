@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.55. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.56. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.55. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54 and 1.55
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55 and 1.56
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -261,3 +261,10 @@ theme, Banner, Taskbar, Backup and help), version in its header, Save/Cancel sid
 right corner of each row (absolute in li.row, dt padding-right 30px, classicPinCorner); bottom strip's Jump to moved onto
 the NEW TOPIC line at the right. Waiting on an uploaded forum page for: replies/views under the topic avatar, hiding the
 paper clip icons, one fewer number in each row's mini page list.
+1.56 (from an uploaded Celtic forum page, Dec 2026): topic row dt.item-name holds div.posteravatar.topiclist-starter-avatar
+(i.avatar-bg) and div.posteravatar.topiclist-mobile-avatar (img.avatar, or the forum's letter span.ttg-default-avatar),
+then div.list-inner: a.topictitle, span > i.icon-attachment (paper clip), div.topic-poster, div.pagination.tp-pg (ul li,
+li.ellipsis; the forum hides one number itself on phones), div.responsive_forumlist_row_stats (span.topic-stat[title=Replies/
+Views] > i.fa + b). The forum styles every span inside .posteravatar as a 50px circle. Classic (classicTopicRows): the stats
+moved into the shown avatar box, which becomes a 52px centred column (picture, then replies and views at 10px); paper clips
+hidden; the first number on show after "…" hidden; the pin keeps only the title clear (max-width calc(100% - 30px)).
