@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.70. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.71. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -29,6 +29,15 @@ Current version: 1.70. I use Violentmonkey on an Android phone, sometimes with t
 - Live scores (1.70, liveScore): on a match thread whose title isn't FT/AET/Post, the page's own address is fetched every
   60s (not while hidden; again on returning to the tab), h2.topic-title read; a new title redraws the scoreboard
   (scoreboard(fresh) replaces kds-score), flashes it gold 3x and updates the page's title link. Stops at FT.
+- Real scores from ESPN (1.71): plain fetch of https://site.api.espn.com/apis/site/v2/sports/soccer/<league>/scoreboard?dates=YYYYMMDD
+  (public, no key, CORS *, unofficial; @grant stays none). espnDay() caches per league|day (finished days in sessionStorage
+  kdsEspn), espnFindGame() matches poster names loosely (teamWords/teamAliases: hibs, sevco, man, utd, lyonnais...; a name
+  wholly inside the other counts .75) within 3h of kick-off. ESPN files games by US date (before 6am: also the day before).
+  Match threads: Celtic's competitions (celticLeagues) today/yesterday; when found, espnBoard() redraws the scoreboard
+  ("LIVE · 67'", both teams' scorers with minutes, (pen)/(og)), title polling is skipped. Fixture lists: heading -> league
+  (espnLeagueList, else 'all'), started games on open days and picks get "1-0 · 67'" (live pill) / "2-1 FT" every minute.
+  ESPN has no Scottish League One/Two. Saved real replies: Kds-Test-Pages espn/<league>_<date>.json (tools/render.js serves
+  them, ESPN_DIR to override).
 - Custom title banners (phone picture or links), banner visibility setting, and a special
   picture on 25 May with a test button.
 - Bookmarks showing poster, thread title and time. Outline icon, filled green when saved.
@@ -122,7 +131,7 @@ Current version: 1.70. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69 and 1.70
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70 and 1.71
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -330,3 +339,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.68: Classic fixture lists: competition headings on the 2008 lime (#aed9a7, #003000 writing), apart from the green day bars and grey rows.
 1.69: picks reminder on other pages, no blue letter avatars (see What it does).
 1.70: live scores on the match thread scoreboard (see What it does). Tested with a faked title change only.
+1.71: real live scores and results from ESPN on match thread scoreboards and fixture lists (see What it does).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.70
+// @version      1.71
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2454,6 +2454,151 @@ function scoreboard(fresh) {
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
 }
 
+// ---------- Real scores from ESPN ----------
+// ESPN's public score feeds (no key; they allow other sites to read them). Unofficial, so everything
+// falls back to the old behaviour (thread title, times) when they don't answer or a game isn't found.
+const espnBase = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+// competition headings in fixture posts -> ESPN league codes (Scottish ones first)
+const espnLeagueList = [
+  [/scottish.*premiership|^premiership$|spfl premiership/i, 'sco.1'],
+  [/scottish.*championship/i, 'sco.2'],
+  [/scottish.*league one/i, 'sco.3'],
+  [/scottish.*league two/i, 'sco.4'],
+  [/scottish.*league cup|premier sports cup|viaplay cup/i, 'sco.cis'],
+  [/scottish cup/i, 'sco.tennents'],
+  [/champions league/i, 'uefa.champions'],
+  [/conference league/i, 'uefa.europa.conf'],
+  [/europa league/i, 'uefa.europa'],
+  [/carabao|efl cup|league cup/i, 'eng.league_cup'],
+  [/fa cup/i, 'eng.fa'],
+  [/premier league/i, 'eng.1'],
+  [/championship/i, 'eng.2'],
+  [/league one/i, 'eng.3'],
+  [/league two/i, 'eng.4'],
+  [/serie a/i, 'ita.1'],
+  [/coppa italia/i, 'ita.coppa_italia'],
+  [/la ?liga/i, 'esp.1'],
+  [/copa del rey/i, 'esp.copa_del_rey'],
+  [/bundesliga/i, 'ger.1'],
+  [/ligue 1/i, 'fra.1'],
+  [/a-?league/i, 'aus.1'],
+  [/eredivisie/i, 'ned.1'],
+  [/intercontinental/i, 'fifa.intercontinental_cup'],
+  [/club world cup/i, 'fifa.cwc']
+];
+const espnLeague = heading => (espnLeagueList.find(([re]) => re.test(heading || '')) || [])[1] || 'all';
+// where Celtic play
+const celticLeagues = ['sco.1', 'sco.cis', 'sco.tennents', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf',
+  'uefa.champions_qual', 'uefa.europa_qual', 'uefa.europa.conf_qual', 'club.friendly'];
+const ymdOf = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+// ESPN files games by American date: a game before 6am here sits on the day before
+const espnDates = start => {
+  const d = new Date(start);
+  return d.getHours() < 6 ? [ymdOf(d), ymdOf(new Date(+d - 864e5))] : [ymdOf(d)];
+};
+
+const espnMem = {};
+// one league's games on one day, trimmed to what's needed; finished days kept for the session
+function espnDay(league, ymd) {
+  const key = league + '|' + ymd;
+  const hit = espnMem[key];
+  if (hit && (hit.done || Date.now() - hit.at < 50e3)) return hit.wait || Promise.resolve(hit.events);
+  const kept = JSON.parse(sessionStorage.getItem('kdsEspn') || '{}')[key];
+  if (kept) { espnMem[key] = { events: kept, done: true }; return Promise.resolve(kept); }
+  const wait = fetch(espnBase + league + '/scoreboard?dates=' + ymd).then(r => r.ok ? r.json() : null).then(d => {
+    const events = ((d && d.events) || []).map(e => {
+      const c = (e.competitions || [])[0] || {};
+      const st = e.status || {};
+      return {
+        id: e.id, start: Date.parse(e.date), state: (st.type || {}).state, detail: (st.type || {}).shortDetail || '',
+        clock: st.displayClock || '',
+        teams: (c.competitors || []).map(x => ({ id: x.team.id, score: x.score,
+          names: [x.team.displayName, x.team.shortDisplayName, x.team.abbreviation, x.team.location, x.team.name] })),
+        goals: (c.details || []).filter(g => g.scoringPlay && !g.shootout).map(g => ({ team: (g.team || {}).id,
+          min: (g.clock || {}).displayValue || '', og: g.ownGoal, pen: g.penaltyKick,
+          who: ((g.athletesInvolved || [])[0] || {}).shortName || '' }))
+      };
+    });
+    const done = events.length > 0 && events.every(e => e.state === 'post');
+    espnMem[key] = { events, at: Date.now(), done };
+    if (done) try {
+      const all = JSON.parse(sessionStorage.getItem('kdsEspn') || '{}');
+      all[key] = events;
+      sessionStorage.setItem('kdsEspn', JSON.stringify(all));
+    } catch (e) { /* full: just not kept */ }
+    return events;
+  }).catch(() => { delete espnMem[key]; return hit ? hit.events : []; });
+  espnMem[key] = { events: hit ? hit.events : [], at: Date.now(), wait };
+  return wait;
+}
+
+// how alike two team names are, 0 to 1 ("Man City" / "Manchester City" 1, "Hull" / "Hull City" .5)
+const teamAliases = { hibs: 'hibernian', sevco: 'rangers', huns: 'rangers', man: 'manchester', utd: 'united',
+  spurs: 'tottenham', wolves: 'wolverhampton', sth: 'south', psg: 'paris saint germain', atletico: 'atletico',
+  inter: 'internazionale', koln: 'cologne', ict: 'inverness', qots: 'queen south', lyonnais: 'lyon', olympique: '' };
+const teamWords = name => (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').flatMap(w => (teamAliases[w] || w).split(' '))
+  .filter(w => w && !/^(fc|afc|cf|the|of|club|sc|ac)$/.test(w));
+function teamLike(mine, team) {
+  const a = teamWords(mine);
+  if (!a.length) return 0;
+  return Math.max(0, ...team.names.map(n => {
+    const b = teamWords(n);
+    const same = a.filter(w => b.includes(w)).length;
+    if (!b.length || !same) return 0;
+    // one name wholly inside the other ("Deportivo" / "Deportivo La Coruna") is a good match too
+    return Math.max(same / Math.max(a.length, b.length), same === Math.min(a.length, b.length) ? 0.75 : 0);
+  }));
+}
+// the game in a list that is home v away (either way round), and which side is which
+function espnFindGame(events, home, away, start) {
+  let best = null;
+  events.forEach(ev => {
+    if (ev.teams.length !== 2) return;
+    if (start && Math.abs(ev.start - start) > 3 * 36e5) return;
+    [[0, 1], [1, 0]].forEach(([h, a]) => {
+      const score = Math.min(teamLike(home, ev.teams[h]), teamLike(away, ev.teams[a]));
+      if (score >= 0.5 && (!best || score > best.score)) best = { ev, h, a, score };
+    });
+  });
+  return best;
+}
+// what to show for a found game: [words, 'live' / 'done' / ''], or null before kick-off
+function espnWords(found) {
+  const { ev, h, a } = found;
+  const score = ev.teams[h].score + '-' + ev.teams[a].score;
+  if (/postpon|cancel|abandon|suspend/i.test(ev.detail)) return [ev.detail, 'done'];
+  if (ev.state === 'in') return [score + ' · ' + (/^HT$/i.test(ev.detail) ? 'HT' : ev.clock), 'live'];
+  if (ev.state === 'post') return [score + ' ' + ev.detail, 'done'];
+  return null;
+}
+
+// the match thread's scoreboard from ESPN: score, minute and both teams' scorers with minutes
+let espnLastScore = '';
+function espnBoard(found, home, away) {
+  const { ev, h, a } = found;
+  const hs = ev.teams[h].score, as = ev.teams[a].score;
+  const ht = ev.state === 'in' && /^HT$/i.test(ev.detail);
+  const tag = ev.state === 'post' ? (/AET|pen/i.test(ev.detail) ? 'AET: ' : 'FT: ') : ht ? 'HT: ' : '';
+  scoreboard(home + ' v ' + away + ' - Live Match Thread || ' + tag + hs + '-' + as);
+  const host = document.querySelector('kds-score');
+  if (!host) return;
+  const root = host.shadowRoot;
+  if (ev.state === 'in' && !ht) root.querySelector('.status').textContent = 'LIVE · ' + ev.clock;
+  [['#homeNames', ev.teams[h].id], ['#awayNames', ev.teams[a].id]].forEach(([spot, id]) => {
+    const box = root.querySelector(spot);
+    box.textContent = '';
+    ev.goals.filter(g => g.team === id).forEach(g => {
+      const line = document.createElement('div');
+      line.textContent = '⚽ ' + swapText(g.who) + ' ' + g.min + (g.pen ? ' (pen)' : '') + (g.og ? ' (og)' : '');
+      box.appendChild(line);
+    });
+  });
+  const now = hs + '-' + as;
+  if (espnLastScore && espnLastScore !== now) root.querySelector('.board').classList.add('flash');
+  espnLastScore = now;
+}
+
 // ---------- Live scores ----------
 // while a live match thread is open (title not yet FT), its own address is read in the background
 // once a minute (not while the tab is hidden); a new title redraws the scoreboard, which flashes
@@ -2468,10 +2613,33 @@ function liveScore() {
   };
   if (over(last)) return;
   let busy = false, timer;
+  // ESPN first: the game is looked for in Celtic's competitions today (and yesterday, for late kick-offs)
+  const [, home, away] = last.match(matchTitle);
+  let espn = null, searched = 0;
+  const fromEspn = async () => {
+    if (!espn && Date.now() - searched > 5 * 6e4) {
+      searched = Date.now();
+      const days = [ymdOf(new Date()), ymdOf(new Date(Date.now() - 864e5))];
+      for (const league of celticLeagues) {
+        for (const ymd of days) {
+          const found = espnFindGame(await espnDay(league, ymd), home, away);
+          if (found && found.ev.state !== 'pre') { espn = { league, ymd, id: found.ev.id }; break; }
+        }
+        if (espn) break;
+      }
+    }
+    if (!espn) return false;
+    const found = espnFindGame((await espnDay(espn.league, espn.ymd)).filter(e => e.id === espn.id), home, away);
+    if (!found) return false;
+    espnBoard(found, home, away);
+    if (found.ev.state === 'post') clearInterval(timer);
+    return true;
+  };
   const check = async () => {
     if (document.hidden || busy) return;
     busy = true;
     try {
+      if (await fromEspn()) return;
       const html = await (await fetch(location.href.split('#')[0],
         { credentials: 'include', cache: 'no-store' })).text();
       const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -2494,6 +2662,7 @@ function liveScore() {
   };
   timer = setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check();
 }
 
 // the date of post #1 in this thread, e.g. "6 December 2026" (fetches page 1 if needed)
@@ -3158,7 +3327,7 @@ function buildFixtures(box, items) {
   picksBox.hidden = true;
   list.append(picksBox);
   const matches = [];
-  let day = null, body = list, group = null;
+  let day = null, body = list, group = null, comp = '';
   const intro = make('div', 'intro');
   items.forEach(it => {
     if (it.kind === 'group') {
@@ -3174,7 +3343,10 @@ function buildFixtures(box, items) {
         head.querySelector('.ar').textContent = shut ? '▸' : '▾'; } };
       group.fold(true);   // folded, as the poster had it
       const g = group;
-      head.addEventListener('click', () => g.fold(!box.classList.contains('shut')));
+      head.addEventListener('click', () => {
+        g.fold(!box.classList.contains('shut'));
+        if (!box.classList.contains('shut')) setTimeout(() => espnScores(true), 0);
+      });
       body = inner;
       return;
     }
@@ -3196,7 +3368,10 @@ function buildFixtures(box, items) {
       day = { sec, head, cnt, body, date: it.date, games: 0 };
       const fold = shut => { sec.classList.toggle('shut', shut); head.querySelector('.ar').textContent = shut ? '▸' : '▾'; };
       fold(diff < 0);
-      head.addEventListener('click', () => fold(!sec.classList.contains('shut')));
+      head.addEventListener('click', () => {
+        fold(!sec.classList.contains('shut'));
+        if (!sec.classList.contains('shut')) setTimeout(() => espnScores(true), 0);
+      });
       day.fold = fold;
       return;
     }
@@ -3205,7 +3380,7 @@ function buildFixtures(box, items) {
       intro.append(fxCopy(it.line));
       return;
     }
-    if (it.kind === 'comp') { body.append(make('div', 'comp', swapText(it.line.text))); return; }
+    if (it.kind === 'comp') { comp = it.line.text; body.append(make('div', 'comp', swapText(it.line.text))); return; }
     if (it.kind === 'note') { const n = make('div', 'note'); n.append(fxCopy(it.line)); body.append(n); return; }
     day.games++;
     const row = make('div', 'm');
@@ -3231,7 +3406,8 @@ function buildFixtures(box, items) {
     body.append(row);
     const start = new Date(day.date); start.setHours(it.h, it.min, 0, 0);
     const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time,
-      teams: it.home + ' v ' + it.away };   // real names for the searches, not swapped
+      teams: it.home + ' v ' + it.away,   // real names for the searches, not swapped
+      home: it.home, away: it.away, league: espnLeague(comp) };
     matches.push(game);
     const show = () => { star.classList.toggle('on', picked.has(key)); };
     show();
@@ -3280,10 +3456,40 @@ function buildFixtures(box, items) {
       picksBox.append(b);
     });
   }
+  // real scores for games that have started (open days and picks only), every minute while any is on
+  let asking = false, asked = 0;
+  async function espnScores(force) {
+    if (asking || (!force && Date.now() - asked < 55e3) || document.hidden) return;
+    asking = true;
+    asked = Date.now();
+    try {
+      const now = Date.now();
+      const jobs = {};
+      matches.filter(g => g.start <= now + 5 * 6e4 && g.start > now - 3 * 864e5 &&
+          (picked.has(g.key) || !g.row.closest('.shut')) && !(g.live && g.live[1] === 'done'))
+        .forEach(g => espnDates(g.start).forEach(d => (jobs[g.league + '|' + d] = jobs[g.league + '|' + d] || []).push(g)));
+      await Promise.all(Object.entries(jobs).map(async ([job, games]) => {
+        const [league, ymd] = job.split('|');
+        const events = await espnDay(league, ymd);
+        games.forEach(g => {
+          const found = espnFindGame(events, g.home, g.away, +g.start);
+          const words = found && espnWords(found);
+          if (words) g.live = words;
+        });
+      }));
+    } finally {
+      asking = false;
+    }
+    showStatus();
+  }
   function tick() {
     if (timer && !host.isConnected) return clearInterval(timer);
+    showStatus();
+    espnScores();
+  }
+  function showStatus() {
     matches.forEach(g => {
-      const [words, kind] = status(g);
+      const [words, kind] = g.live || status(g);
       const st = g.row.querySelector('.st');
       st.textContent = words + ' ›';
       st.className = 'st' + (kind === 'live' ? ' live' : '');
@@ -4243,7 +4449,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.70</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.71</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
