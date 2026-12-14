@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.61
+// @version      1.62
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -993,6 +993,21 @@ function classicProfile() {
   });
   const actions = card.querySelector('.profile-action-panel');
   if (actions) set(actions, box);
+  // "Other actions" and "Recently uploaded" get the same green title bar as the other sections
+  const bar = { 'background-color': '#629d68', color: '#fff', '-webkit-text-fill-color': '#fff', 'font-weight': 'bold',
+                'letter-spacing': '1px', padding: '6px 8px', margin: '0', border: '0', 'border-bottom': '1px solid #1e3a1e',
+                'border-radius': '0', 'font-size': '16px', 'font-family': 'Verdana, Tahoma, sans-serif', 'text-align': 'left' };
+  document.querySelectorAll('.profile-action-panel-title, .profile-gallery-card .view_profile_title').forEach(t => {
+    set(t, bar);
+    t.querySelectorAll('*').forEach(el => set(el, { color: '#fff', '-webkit-text-fill-color': '#fff',
+      'background-color': 'transparent', padding: '0', margin: '0', 'font-weight': 'bold' }));
+  });
+  document.querySelectorAll('.profile-gallery-card').forEach(g => set(g, box));
+  if (actions) {
+    set(actions, { 'background-color': '#e7e7e7' });
+    actions.querySelectorAll('.profile-action-list').forEach(l => set(l, { padding: '6px', margin: '0',
+      'background-color': 'transparent', width: 'auto' }));
+  }
 }
 
 // writing a post, private messages and search pages, in the old grey boxes
@@ -1014,7 +1029,29 @@ function classicForms() {
     });
   document.querySelectorAll('input[type=submit], input.button1, input.button2, button.button1, ' +
       'button.button2, .submit-buttons button, fieldset.submit-buttons input')
-    .forEach(b => { if (!b.closest('#qr_postform')) set(b, bevel); });
+    .forEach(b => { if (!b.closest('#qr_postform')) bevelButton(b); });
+  // private messages / search: the heading ("Inbox 11", "Search results") as one green bar across the box,
+  // its button (New message) on the right; the list under it no wider than the box (the forum pulls it 8px out)
+  document.querySelectorAll('header.ttg-ui-head').forEach(h => {
+    set(h, { display: 'flex', 'flex-direction': 'row', 'flex-wrap': 'nowrap', 'align-items': 'center',
+             'justify-content': 'space-between', gap: '8px', 'text-align': 'left', 'min-height': '0', height: 'auto',
+             'background-color': '#629d68', 'background-image': 'none', border: '1px solid #1e3a1e',
+             padding: '0 6px 0 0', margin: '0', 'border-radius': '0' });
+    h.querySelectorAll('.ttg-ui-title').forEach(t => {
+      set(t, { 'background-color': 'transparent', border: '0', margin: '0', flex: '1 1 auto', width: 'auto',
+               'justify-content': 'flex-start', 'text-align': 'left' });
+      t.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent', color: '#fff',
+        '-webkit-text-fill-color': '#fff', 'margin-left': '8px' }));
+    });
+    h.querySelectorAll('.ttg-ui-head-action').forEach(b => set(b, { margin: '0', 'flex': 'none' }));
+  });
+  document.querySelectorAll('.ttg-ui-card').forEach(c => set(c, { 'margin-left': '0', 'margin-right': '0',
+    'border-radius': '0' }));
+}
+function bevelButton(b) {
+  set(b, bevel);
+  b.querySelectorAll('*').forEach(el => set(el, { color: '#fff', '-webkit-text-fill-color': '#fff',
+    'background-color': 'transparent' }));
 }
 
 // X (Twitter) links and share buttons get the old Twitter bird
@@ -1592,7 +1629,7 @@ function classicFastReply() {
     if (buttons) {
       set(buttons, { 'background-color': '#d5f1d5', padding: '6px', margin: '0', border: '0',
                      'border-top': '1px solid #fff', 'text-align': 'center' });
-      buttons.querySelectorAll('button, input[type=submit]').forEach(b => set(b, bevel));
+      buttons.querySelectorAll('button, input[type=submit]').forEach(bevelButton);
     }
   }
   // FAST REPLY picture beside each ADD REPLY
@@ -3655,7 +3692,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.61</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.62</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

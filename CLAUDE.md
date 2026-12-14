@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.61. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.62. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -102,7 +102,7 @@ Current version: 1.61. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60 and 1.61
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61 and 1.62
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -293,3 +293,8 @@ those pages is in Kds-Test-Pages; Classic's guessed styling for them looked righ
 each post was see-through (the grey post strip cleared every background inside it, the menu's too; the post number, bookmark
 and PM button showed through): the menu now has its own grey box (#f2f2f2, 1px #1e3a1e edge, shadow) and sits above the strip
 (z-index 30). Every other theme passed with the real buttons, menus and reactions.
+1.62: Classic: Fast Reply "Expand" (button2 #qr_full_editor with span.qr-full-editor-label-mobile / -desktop) had black writing:
+bevelled buttons now whiten everything inside them (bevelButton()). PM inbox / search results heading (header.ttg-ui-head:
+h2.ttg-ui-title + span.ttg-ui-title-count, button1.ttg-ui-head-action) is one green bar across the box, title left, New message
+right; the list card (.ttg-ui-card, the forum pulls it 8px out on phones) fits the box. Profile "Other actions"
+(.profile-action-panel-title) and "Recently uploaded" (.profile-gallery-card .view_profile_title) get the green title bar.
