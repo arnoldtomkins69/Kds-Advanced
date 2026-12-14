@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.67
+// @version      1.68
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3057,7 +3057,7 @@ function buildFixtures(box, items) {
     .gb { border-bottom:1px solid ${pal.rule}; }
     .grp:last-child .gb, .grp:last-child.shut .gh { border-bottom:0; }
     .comp { padding:6px 10px 3px; font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.6px;
-      color:${pal.accent}; border-bottom:1px solid ${pal.rule}; ${classic ? 'background:#e7e7e7; color:#003000;' : ''} }
+      color:${pal.accent}; border-bottom:1px solid ${pal.rule}; ${classic ? 'background:#aed9a7; color:#003000;' : ''} }
     .m { display:grid; grid-template-columns:26px 1fr auto; gap:0 6px; align-items:center; padding:6px 10px 6px 4px;
       border-bottom:1px solid ${pal.rule}; }
     .m:last-child, .note:last-child { border-bottom:0; }
@@ -4092,7 +4092,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.67</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.68</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
