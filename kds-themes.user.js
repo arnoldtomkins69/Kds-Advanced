@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.63
+// @version      1.64
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2877,14 +2877,22 @@ function collapseLong() {
 const fxDays = 'sun|mon|tue|wed|thu|fri|sat';
 const fxMonths = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const fxDayLine = new RegExp('^(' + fxDays + ')[a-z]*\\.?,?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s*' +
-  '(?:[/.\\-]\\s*(\\d{1,2})|(' + fxMonths + ')[a-z]*)', 'i');
+  '(?:[/.\\-]\\s*(\\d{1,2})(?:[/.\\-]\\d{2,4})?|(' + fxMonths + ')[a-z]*(?:\\s+\\d{4})?)?\\s*[:\\-–]?$', 'i');
 const fxMatchLine = /^[\s ]*(.+?)[\s ]+(?:v|vs\.?)[\s ]+(.+?)[\s ,\-–]+(\d{1,2})[:.](\d{2})(?!\d)/i;
 
 function fxDate(m) {
   const day = Number(m[2]);
+  const now = new Date();
+  if (!m[3] && !m[4]) {
+    // "Saturday 12th": the nearest 12th that is a Saturday (else just the nearest 12th)
+    const weekday = fxDays.split('|').indexOf(m[1].slice(0, 3).toLowerCase());
+    const near = [-2, -1, 0, 1, 2].map(k => new Date(now.getFullYear(), now.getMonth() + k, day))
+      .filter(d => d.getDate() === day)
+      .sort((a, b) => (a.getDay() !== weekday) - (b.getDay() !== weekday) || Math.abs(a - now) - Math.abs(b - now));
+    return near[0] || null;
+  }
   const month = m[3] ? Number(m[3]) - 1 : fxMonths.split('|').indexOf(m[4].slice(0, 3).toLowerCase());
   if (!(day >= 1 && day <= 31 && month >= 0 && month <= 11)) return null;
-  const now = new Date();
   // the year that puts the date nearest today (a list in late December can run into January)
   return [-1, 0, 1].map(y => new Date(now.getFullYear() + y, month, day))
     .sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
@@ -2900,6 +2908,18 @@ function fxLines(box) {
       if (n.nodeType !== 1 || /^(SCRIPT|STYLE|H1|NOSCRIPT)$/.test(n.tagName)) continue;
       if (n.tagName === 'BR') { lines.push([]); continue; }
       if (n.tagName === 'IMG') { lines.at(-1).push(n); continue; }
+      // the forum's [+] spoiler boxes (hidden until tapped) become a folded group of their own
+      const dd = n.tagName === 'DL' && n.matches('.codebox') && n.querySelector(':scope > dd');
+      if (dd) {
+        const open = [], shut = [];
+        const dt = n.querySelector(':scope > dt');
+        open.group = tidy(dt ? dt.textContent : '').replace(/^\[[+-]\]\s*/, '') || 'More';
+        shut.groupEnd = true;
+        lines.push(open, []);
+        walk(dd);
+        lines.push(shut, []);
+        continue;
+      }
       if (getComputedStyle(n).display === 'none') continue;
       const edge = block.test(n.tagName);
       if (edge) lines.push([]);
@@ -2909,9 +2929,10 @@ function fxLines(box) {
   };
   walk(box);
   return lines.map(leaves => {
+    if (leaves.group || leaves.groupEnd) return { leaves, group: leaves.group, groupEnd: leaves.groupEnd, raw: '', text: '' };
     const raw = leaves.map(l => l.nodeType === 3 ? l.nodeValue : '').join('');
     return { leaves, raw, text: tidy(raw) };
-  }).filter(l => l.text || l.leaves.some(x => x.tagName === 'IMG'));
+  }).filter(l => l.text || l.group || l.groupEnd || l.leaves.some(x => x.tagName === 'IMG'));
 }
 
 // a copy of part of a line, formatting and posters' colours kept, words swapped as on the page
@@ -2922,7 +2943,11 @@ function fxCopy(line, from) {
   const part = range.cloneContents();
   part.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
   const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
-  for (let n; (n = walker.nextNode());) n.nodeValue = swapText(n.nodeValue);
+  let lead = true;   // spaces typed before the channels would indent the line
+  for (let n; (n = walker.nextNode());) {
+    n.nodeValue = swapText(n.nodeValue);
+    if (lead) { n.nodeValue = n.nodeValue.replace(/^[\s\u00a0]+/, ''); lead = !n.nodeValue; }
+  }
   return part;
 }
 // where in the line's bits a character position falls
@@ -2947,6 +2972,8 @@ function fixtureLists() {
     const items = [];
     let days = 0, games = 0;
     lines.forEach(line => {
+      if (line.group) { items.push({ kind: 'group', title: line.group }); return; }
+      if (line.groupEnd) { items.push({ kind: 'groupEnd' }); return; }
       const d = line.text.length < 50 && line.text.match(fxDayLine);
       if (d && fxDate(d)) { days++; items.push({ kind: 'day', line, date: fxDate(d), label: line.text }); return; }
       const m = line.raw.match(fxMatchLine);
@@ -2963,7 +2990,7 @@ function fixtureLists() {
     // a heading is only a heading if games follow it ("Enjoy :lol:" at the end stays as written)
     items.forEach((it, i) => {
       if (it.kind !== 'comp') return;
-      const next = items.slice(i + 1).find(x => x.kind !== 'note');
+      const next = items.slice(i + 1).find(x => !/^(note|group|groupEnd)$/.test(x.kind));
       if (!next || next.kind !== 'match' || it.line.leaves.some(x => x.tagName === 'IMG')) it.kind = 'note';
     });
     box.dataset.kdsFixtures = 'yes';
@@ -3018,7 +3045,13 @@ function buildFixtures(box, items) {
       color:${pal.bar}; letter-spacing:.5px; text-transform:uppercase; }
     .dh .cnt { margin-left:auto; font-weight:normal; font-size:11px; opacity:.9; }
     .dh .ar { font-size:11px; width:12px; text-align:center; }
-    .shut .db { display:none; }
+    .shut > .db, .shut > .gb { display:none; }
+    .gh { display:flex; align-items:center; gap:4px; width:100%; padding:7px 10px; font-size:12px; font-weight:bold;
+      color:${pal.accent}; border-bottom:1px solid ${pal.rule}; background:${pal.celtic}; }
+    .gh .cnt { margin-left:auto; font-weight:normal; font-size:11px; color:${pal.text}; opacity:.8; }
+    .gh .ar { width:12px; }
+    .gb { border-bottom:1px solid ${pal.rule}; }
+    .grp:last-child .gb, .grp:last-child.shut .gh { border-bottom:0; }
     .comp { padding:6px 10px 3px; font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.6px;
       color:${pal.accent}; border-bottom:1px solid ${pal.rule}; ${classic ? 'background:#e7e7e7; color:#003000;' : ''} }
     .m { display:grid; grid-template-columns:26px 1fr auto; gap:0 6px; align-items:center; padding:6px 10px 6px 4px;
@@ -3067,10 +3100,29 @@ function buildFixtures(box, items) {
   picksBox.hidden = true;
   list.append(picksBox);
   const matches = [];
-  let day = null, body = list;
+  let day = null, body = list, group = null;
   const intro = make('div', 'intro');
   items.forEach(it => {
+    if (it.kind === 'group') {
+      if (!day) return;
+      const box = make('div', 'grp');
+      const head = make('button', 'gh');
+      head.type = 'button';
+      head.append(make('span', 'ar', '▸'), make('span', '', ' ' + swapText(it.title)), make('span', 'cnt'));
+      const inner = make('div', 'gb');
+      box.append(head, inner);
+      day.body.append(box);
+      group = { box, head, inner, fold: shut => { box.classList.toggle('shut', shut);
+        head.querySelector('.ar').textContent = shut ? '▸' : '▾'; } };
+      group.fold(true);   // folded, as the poster had it
+      const g = group;
+      head.addEventListener('click', () => g.fold(!box.classList.contains('shut')));
+      body = inner;
+      return;
+    }
+    if (it.kind === 'groupEnd') { if (day) body = day.body; group = null; return; }
     if (it.kind === 'day') {
+      group = null;
       const sec = make('section', 'box');
       const head = make('button', 'dh');
       head.type = 'button';
@@ -3083,7 +3135,7 @@ function buildFixtures(box, items) {
       body = make('div', 'db');
       sec.append(head, body);
       list.append(sec);
-      day = { sec, head, cnt, date: it.date, games: 0 };
+      day = { sec, head, cnt, body, date: it.date, games: 0 };
       const fold = shut => { sec.classList.toggle('shut', shut); head.querySelector('.ar').textContent = shut ? '▸' : '▾'; };
       fold(diff < 0);
       head.addEventListener('click', () => fold(!sec.classList.contains('shut')));
@@ -3116,7 +3168,7 @@ function buildFixtures(box, items) {
     row.append(star, mid, ko);
     body.append(row);
     const start = new Date(day.date); start.setHours(it.h, it.min, 0, 0);
-    const game = { row, star, key, start, day, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time };
+    const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time };
     matches.push(game);
     const show = () => { star.classList.toggle('on', picked.has(key)); };
     show();
@@ -3127,9 +3179,15 @@ function buildFixtures(box, items) {
     });
   });
   if (intro.childNodes.length) list.prepend(intro);
+  list.querySelectorAll('.grp').forEach(grp => {
+    const n = grp.querySelectorAll('.m').length;
+    grp.querySelector('.gh .cnt').textContent = n + (n === 1 ? ' game' : ' games');
+  });
+  // a group holding a game I've starred or a Celtic game starts open
+  matches.forEach(g => { if (g.group && (picked.has(g.key) || g.row.classList.contains('celtic'))) g.group.fold(false); });
   list.querySelectorAll('section.box').forEach(sec => {
     const n = sec.querySelectorAll('.m').length;
-    sec.querySelector('.cnt').textContent = n + (n === 1 ? ' game' : ' games');
+    sec.querySelector('.dh .cnt').textContent = n + (n === 1 ? ' game' : ' games');
   });
 
   const status = g => {
@@ -3144,6 +3202,7 @@ function buildFixtures(box, items) {
   };
   const jump = g => {
     g.day.fold(false);
+    if (g.group) g.group.fold(false);
     g.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     g.row.classList.remove('hit'); void g.row.offsetWidth; g.row.classList.add('hit');
   };
@@ -3432,7 +3491,7 @@ function spaceFirstPost() {
   if (all.length) set(postBox(all[0], all), { 'margin-top': '24px', clear: 'both' });
 }
 
-const media = 'img, video, input, textarea, svg, button, canvas, object, kds-pager, [class*="avatar"]';
+const media = 'img, video, input, textarea, svg, button, canvas, object, kds-pager, kds-fixtures, [class*="avatar"]';
 const hasPicture = el => [el, ...el.querySelectorAll('*')]
   .some(e => getComputedStyle(e).backgroundImage !== 'none');
 
@@ -4018,7 +4077,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.63</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.64</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4535,7 +4594,7 @@ function tidyButtons() {
 function closeGaps() {
   document.querySelectorAll('body div, body aside, body ins, body li').forEach(el => {
     if (el.offsetHeight < 120 || el.innerText.trim()) return;
-    if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager')) return;
+    if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager, kds-fixtures')) return;
     // narrow strips (the unread marker), things laid on top (the tap-anywhere link)
     // and anything holding a link are there for a reason
     if (el.offsetWidth < 40 || /^(fixed|absolute)$/.test(getComputedStyle(el).position)) return;
