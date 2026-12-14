@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.72. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.73. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -131,7 +131,7 @@ Current version: 1.72. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71 and 1.72
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72 and 1.73
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -342,3 +342,6 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.71: real live scores and results from ESPN on match thread scoreboards and fixture lists (see What it does).
 1.72: fixture scores in the match-up ("Lazio 2 v 1 AS Roma", also in My picks), status just the minute / HT / FT; finished winner
   darker (.85) than loser (.5), draws as before (.55). User confirmed 1.71 ESPN results show on the phone.
+1.73: scoreboard scorers with real minutes from ESPN on finished threads too (looked up once: Celtic's competitions on post #1's
+  day and the next). Celtic's scorers use the title's names in order ("Yang", not ESPN's "Y. Hyun-Jun") when the counts
+  agree, else ESPN surnames ("C. Durán" -> "Durán"); title names tidied by scorerName() ("Høgh! pen" -> "Høgh (pen)").

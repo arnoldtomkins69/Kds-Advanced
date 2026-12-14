@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.72
+// @version      1.73
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2430,7 +2430,8 @@ function scoreboard(fresh) {
 
   scorers.forEach(name => {
     const line = document.createElement('div');
-    line.textContent = '⚽ ' + swapText(name);
+    const one = scorerName(name);
+    line.textContent = '⚽ ' + swapText(one.name) + (one.pen ? ' (pen)' : '') + (one.og ? ' (og)' : '');
     q(celticAway ? '#awayNames' : '#homeNames').appendChild(line);
   });
 
@@ -2452,6 +2453,15 @@ function scoreboard(fresh) {
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+}
+
+// a scorer as written in a thread title ("Høgh! pen") -> { name: 'Høgh', pen: true }: stray marks go,
+// "pen" / "og" become notes, letters (accents too), numbers and minutes stay
+function scorerName(raw) {
+  const pen = /\bpen(alty)?\b/i.test(raw), og = /\bo\.?g\.?\b|own goal/i.test(raw);
+  const name = raw.replace(/\(?\b(pen(alty)?|o\.?g\.?|own goal)\b\)?/gi, ' ')
+    .replace(/[^\p{L}\p{N}\s'’.\-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return { name, pen, og };
 }
 
 // ---------- Real scores from ESPN ----------
@@ -2576,8 +2586,17 @@ function espnWords(found) {
 
 // the match thread's scoreboard from ESPN: score, minute and both teams' scorers with minutes
 let espnLastScore = '';
-function espnBoard(found, home, away) {
+function espnBoard(found, home, away, titleNames) {
   const { ev, h, a } = found;
+  // Celtic's scorers by the names the thread uses ("Yang", not ESPN's "Y. Hyun-Jun"), when the counts agree
+  const celtic = [h, a].find(i => teamLike('Celtic', ev.teams[i]) >= 0.5);
+  const ours = celtic == null ? [] : ev.goals.filter(g => g.team === ev.teams[celtic].id);
+  const named = (titleNames || []).filter(n => n.name);
+  const nameOf = g => {
+    const i = ours.indexOf(g);
+    if (i >= 0 && named.length === ours.length) return named[i].name;
+    return g.who.replace(/^\p{L}\.\s+/u, '');   // "C. Durán" -> "Durán"
+  };
   const hs = ev.teams[h].score, as = ev.teams[a].score;
   const ht = ev.state === 'in' && /^HT$/i.test(ev.detail);
   const tag = ev.state === 'post' ? (/AET|pen/i.test(ev.detail) ? 'AET: ' : 'FT: ') : ht ? 'HT: ' : '';
@@ -2591,7 +2610,7 @@ function espnBoard(found, home, away) {
     box.textContent = '';
     ev.goals.filter(g => g.team === id).forEach(g => {
       const line = document.createElement('div');
-      line.textContent = '⚽ ' + swapText(g.who) + ' ' + g.min + (g.pen ? ' (pen)' : '') + (g.og ? ' (og)' : '');
+      line.textContent = '⚽ ' + swapText(nameOf(g)) + ' ' + g.min + (g.pen ? ' (pen)' : '') + (g.og ? ' (og)' : '');
       box.appendChild(line);
     });
   });
@@ -2612,10 +2631,26 @@ function liveScore() {
     const m = text.match(matchTitle);
     return !m || /^post$/i.test(m[3]) || /\b(FT|AET)\b/i.test(m[4]);
   };
-  if (over(last)) return;
+  const [, home, away] = last.match(matchTitle);
+  const namesIn = text => ((text.match(matchTitle)[4].match(/\((.*)\)/) || [])[1] || '')
+    .split(',').map(n => scorerName(n.trim()));
+  if (over(last)) {
+    // finished: the game is looked up once, on the day post #1 was written or the day after
+    (async () => {
+      const day = new Date(await matchDay());
+      if (isNaN(day)) return;
+      const days = [ymdOf(day), ymdOf(new Date(+day + 864e5))];
+      for (const league of celticLeagues) {
+        for (const ymd of days) {
+          const found = espnFindGame(await espnDay(league, ymd), home, away);
+          if (found && found.ev.state === 'post') return espnBoard(found, home, away, namesIn(last));
+        }
+      }
+    })();
+    return;
+  }
   let busy = false, timer;
   // ESPN first: the game is looked for in Celtic's competitions today (and yesterday, for late kick-offs)
-  const [, home, away] = last.match(matchTitle);
   let espn = null, searched = 0;
   const fromEspn = async () => {
     if (!espn && Date.now() - searched > 5 * 6e4) {
@@ -2632,7 +2667,7 @@ function liveScore() {
     if (!espn) return false;
     const found = espnFindGame((await espnDay(espn.league, espn.ymd)).filter(e => e.id === espn.id), home, away);
     if (!found) return false;
-    espnBoard(found, home, away);
+    espnBoard(found, home, away, namesIn(last));
     if (found.ev.state === 'post') clearInterval(timer);
     return true;
   };
@@ -4464,7 +4499,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.72</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.73</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
