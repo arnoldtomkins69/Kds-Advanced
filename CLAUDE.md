@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.52. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.53. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.52. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51 and 1.52
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52 and 1.53
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -244,3 +244,8 @@ Picture buttons hide new insides at once by CSS ([data-kds-pic] > :not(img[data-
 no "›" before titles and no nav_m icon on any green title bar (navIcon() gives nothing, classicBarIcons removed).
 Side box headings (.alt-block-title) words left, a count ("25,532 Members", "1,386 Visitors") right (barLeftRight).
 Topic list line: Mark topics read left (if shown), topic count + pages always right.
+1.53: thread bottom confirmed working (1.52). Empty boxes left by the hidden bottom pagination / Read more are hidden
+(hideEmptyUp: biggest ancestor with nothing on show). Classic: the box under Fast Reply (Subscribe, Share, sort, Return to,
+Jump to, Next Unread Topic; found from the "Return to" link, biggest ancestor without posts / #qr_postform / h1-h2 /
+kds-pager, data-kds-tail) is one grey bordered box with 11px Verdana, no rule, rows as lines, Jump to on the right, its
+sort button hidden (the top has one). Real markup of that box not seen.

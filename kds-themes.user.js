@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.52
+// @version      1.53
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -794,6 +794,7 @@ function classicDress(all) {
   classicBottom();
   classicTopicOptions();
   classicThreadBottom();
+  classicThreadFoot();
   classicFastReply();
 }
 
@@ -1333,6 +1334,66 @@ function classicThreadBottom() {
   let child = lastPost;
   while (child.parentElement && child.parentElement !== common) child = child.parentElement;
   if (child.nextElementSibling !== wrap) child.after(wrap);
+  // the boxes the forum's own pages and Read more sat in are empty now: no space left behind
+  document.querySelectorAll('[data-kds-paged], [data-kds-more-src]').forEach(hideEmptyUp);
+}
+
+// something on show inside: writing, a picture, a box to type in, a button
+function showsSomething(el) {
+  return [...el.querySelectorAll('*')].some(c => c.offsetHeight && (
+    c.matches('img, svg, input, textarea, select, button, iframe, video, kds-pager, kds-score') ||
+    [...c.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim())));
+}
+// hides the biggest box round el that has nothing else on show
+function hideEmptyUp(el) {
+  let empty = null;
+  for (let e = el.parentElement; e && e !== document.body && !e.matches('div.post, #page-body, form') &&
+       !e.querySelector('div.post[id^="p_"], [data-kds-foot], form') && !showsSomething(e); e = e.parentElement)
+    empty = e;
+  if (empty) set(empty, { display: 'none' });
+}
+
+// the box under the reply box (Subscribe, Share, sort, Return to, Jump to, Next Unread Topic):
+// one small grey 2008-style box, small Verdana writing, no rule across it, no second sort button
+function classicThreadFoot() {
+  if (!threadId) return;
+  const back = [...document.querySelectorAll('a')].find(a => /^\s*Return to\b/i.test(a.textContent) &&
+    !a.closest('[data-kds-foot], div.post[id^="p_"]'));
+  if (!back) return;
+  // the biggest box round it holding no posts, reply box, page numbers or title
+  let box = back.parentElement;
+  const tooMuch = el => el === document.body || el.matches('#page-body, .wrap, main') ||
+    el.querySelector('div.post[id^="p_"], #qr_postform, [data-kds-foot], h1, h2, kds-pager');
+  while (box.parentElement && !tooMuch(box.parentElement)) box = box.parentElement;
+  if (box.dataset.kdsTail) return;
+  box.dataset.kdsTail = '1';
+  const inMenu = el => el.closest('.dropdown, .dropdown-contents, [class*="dropdown-menu"]') &&
+    !el.matches('.dropdown-container, .dropdown-trigger');
+  set(box, { border: '1px solid #1e3a1e', 'background-color': '#e7e7e7', padding: '4px 8px', margin: '8px 0',
+             'border-radius': '0', 'box-shadow': 'none', 'box-sizing': 'border-box' });
+  box.querySelectorAll('*').forEach(el => {
+    if (inMenu(el)) return;
+    set(el, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'line-height': '1.5',
+              'border-top-width': '0', 'border-bottom-width': '0', 'box-shadow': 'none',
+              'background-color': 'transparent', 'background-image': 'none', 'min-height': '0' });
+    if (el.matches('hr')) set(el, { display: 'none' });
+    if (el.matches('.button, a.button, button, .dropdown-trigger, .jumpbox-return, .action-bar, ' +
+                   '.action-bar > *, .dropdown-container'))
+      set(el, { padding: '2px 0', margin: '0 12px 0 0', height: 'auto', border: '0', width: 'auto' });
+    if (el.matches('i, .icon')) set(el, { 'font-size': '12px', 'margin-right': '4px' });
+  });
+  // the rows: one line each where they fit, Jump to on the right of Return to
+  box.querySelectorAll('.action-bar, .jumpbox, [class*="jump"]').forEach(row => {
+    if (inMenu(row) || row.closest('[class*="jump"]') !== row && row.parentElement.closest('[class*="jump"]')) return;
+    set(row, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 12px', margin: '2px 0',
+               padding: '0', float: 'none' });
+  });
+  const jump = [...box.querySelectorAll('*')].find(el => !inMenu(el) && /^\s*Jump to\s*$/i.test(el.textContent) &&
+    !el.children.length);
+  const jumpBox = jump && (jump.closest('.dropdown-container') || jump.closest('.dropdown-trigger') || jump);
+  if (jumpBox) set(jumpBox, { 'margin-left': 'auto', 'margin-right': '0' });
+  // the sort button is already at the top of the thread
+  box.querySelectorAll('form.topic-display-options-form').forEach(f => set(f, { display: 'none' }));
 }
 
 // OPTIONS button beside the page numbers in a thread, opening Track / Email / Print this topic
@@ -3476,7 +3537,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.52</div>
+      <div>Version 1.53</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
