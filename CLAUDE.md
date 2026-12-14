@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.68. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.69. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -57,11 +57,17 @@ Current version: 1.68. I use Violentmonkey on an Android phone, sometimes with t
   competition headings (short lines followed by games), rows with a star, teams, the poster's channel spans copied as
   they are (Range.cloneContents) and kick-off + "in 2h 9m" / "Live now" (until 115 min after) / "Finished", every 30s.
   Celtic games bold with a green edge. Starred games in kdsPicks {t123: {k: ['Mon 14/12|Hull v Tottenham'], time}}
-  (newest 5), listed in "My picks" at the top (tap jumps there). "Show as posted" toggles back. Posts with a quote skipped.
+  (newest 5; since 1.69 also g {key: [startMs, label]} and url), listed in "My picks" at the top (tap jumps there). "Show as posted" toggles back. Posts with a quote skipped.
   Real posts (Kds-Test-Pages midwk1, wkend1; authors differ): days "Mon 14/12" or "Saturday 12th" (no month: the nearest
   such date with that weekday), competitions as bold or underlined lines, "Team v Team 15:00<tab>" with channel spans
   (sky = blue/red spans with hidden "." spacers: posters' colours, kept), "Selected other televised" note lines, and
   lower leagues inside the forum's [+] spoilers (dl.codebox > dt + dd hidden): shown as a folded group (.grp) in the day.
+- Picks reminder (1.69, part of the fixtures setting): on any page but that list's own thread, kds-picknote (shadow DOM,
+  top of #page-body) lists starred games kicking off within 60 min or on now (until 115 min after), "in 20m" / "Live now",
+  tap -> thread url + #kdsPicks (scrolls to the list), × hides that game for the session (sessionStorage kdsPickGone).
+  Checked every 30s.
+- Letter avatars (1.69, every theme but Original): .ttg-default-avatar colours come from inline --ttg-default-avatar-start/-end;
+  blue or violet ones (hue 185-290) swapped for greens (noBlueAvatars, avatarGreens), data-kds-noblue.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -113,7 +119,7 @@ Current version: 1.68. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67 and 1.68
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68 and 1.69
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -319,3 +325,4 @@ inside kds-fixtures' shadow DOM; it is now in `media` and closeGaps' list), so a
 2026" before, "Home v Away score" while live, "Home v Away highlights <date>" after (real names, not swapped). Dots posters
 put round a name (".Celtic.", hidden on their own highlight colour) stripped from team names.
 1.68: Classic fixture lists: competition headings on the 2008 lime (#aed9a7, #003000 writing), apart from the green day bars and grey rows.
+1.69: picks reminder on other pages, no blue letter avatars (see What it does).

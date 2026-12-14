@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.68
+// @version      1.69
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3023,7 +3023,11 @@ function buildFixtures(box, items) {
   const picked = new Set((allPicks[picksKey] || {}).k || []);
   const savePicks = () => {
     const all = load('kdsPicks', {});
-    if (picked.size) all[picksKey] = { k: [...picked], time: Date.now() };
+    // the kick-off and names go with each pick, so the reminder on other pages can show them
+    const games = {};
+    matches.filter(g => picked.has(g.key)).forEach(g => games[g.key] = [+g.start, g.label]);
+    if (picked.size) all[picksKey] = { k: [...picked], time: Date.now(), g: games,
+      url: location.pathname + location.search };
     else delete all[picksKey];
     // only the newest 5 lists are kept
     Object.keys(all).sort((a, b) => all[b].time - all[a].time).slice(5).forEach(k => delete all[k]);
@@ -3201,16 +3205,7 @@ function buildFixtures(box, items) {
     sec.querySelector('.dh .cnt').textContent = n + (n === 1 ? ' game' : ' games');
   });
 
-  const status = g => {
-    const mins = Math.round((g.start - Date.now()) / 6e4);
-    if (mins > 0) {
-      if (mins < 60) return ['in ' + mins + 'm', ''];
-      if (mins < 24 * 60) return ['in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm', ''];
-      return ['in ' + Math.round(mins / 1440) + 'd', ''];
-    }
-    if (mins > -115) return ['Live now', 'live'];
-    return ['Finished', 'done'];
-  };
+  const status = g => fxStatus(g.start);
   const jump = g => {
     g.day.fold(false);
     if (g.group) g.group.fold(false);
@@ -3255,6 +3250,7 @@ function buildFixtures(box, items) {
   drawPicks();
   tick();
   timer = setInterval(tick, 30000);
+  if (picked.size) savePicks();   // picks starred before 1.69 get their kick-off times saved
 
   // "Show as posted" / "Show as fixture list"
   const flip = q('.flip');
@@ -3266,6 +3262,87 @@ function buildFixtures(box, items) {
   });
   set(box, { display: 'none' });
   box.before(host);
+  if (location.hash === '#kdsPicks') setTimeout(() => host.scrollIntoView({ block: 'start' }), 900);
+}
+
+// "in 2h 9m" / "Live now" / "Finished" for a kick-off time
+function fxStatus(start) {
+  const mins = Math.round((start - Date.now()) / 6e4);
+  if (mins > 0) {
+    if (mins < 60) return ['in ' + mins + 'm', ''];
+    if (mins < 24 * 60) return ['in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm', ''];
+    return ['in ' + Math.round(mins / 1440) + 'd', ''];
+  }
+  if (mins > -115) return ['Live now', 'live'];
+  return ['Finished', 'done'];
+}
+
+// ---------- Picks reminder ----------
+// on any page, a strip at the top for starred games starting within the hour or on now;
+// tap it to go to the fixture list, × to hide that game's note
+function picksReminder() {
+  if (!cfg.fixtures) return;
+  let host = document.querySelector('kds-picknote');
+  const gone = JSON.parse(sessionStorage.getItem('kdsPickGone') || '[]');
+  const soon = [];
+  Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
+    if (thread === threadId) return;   // the list itself is on this page
+    Object.entries(list.g || {}).forEach(([key, [start, label]]) => {
+      const mins = (start - Date.now()) / 6e4;
+      if (mins <= 60 && mins > -115 && !gone.includes(key) && list.url) soon.push({ key, start, label, url: list.url });
+    });
+  });
+  soon.sort((a, b) => a.start - b.start);
+  if (!soon.length) { if (host) host.remove(); return; }
+  if (!host) {
+    host = document.createElement('kds-picknote');
+    host.style.display = 'block';
+    host.attachShadow({ mode: 'open' });
+    const spot = document.querySelector('#page-body') || document.body;
+    spot.prepend(host);
+  }
+  const t = themes[current];
+  const classic = current === 'Classic';
+  const dark = current === 'Midnight' || current === 'Black';
+  const bg = t ? t[1] : '#fff', text = t ? t[2] : '#1d2a22';
+  const accent = !t || oldLook() || current === 'Green & White' ? '#018749' : t[3];
+  const root = host.shadowRoot;
+  root.innerHTML = `<style>${scaleFonts(`
+    * { box-sizing:border-box; -webkit-text-fill-color:currentColor; }
+    .note { margin:8px 0; border:1px solid ${classic ? '#1e3a1e' : accent}; border-left:4px solid ${accent};
+      border-radius:${classic ? '0' : '10px'}; background:${bg}; color:${text}; font-size:13px; overflow:hidden;
+      ${classic ? 'font-family:Verdana, sans-serif;' : ''} }
+    .row { display:flex; align-items:center; gap:8px; padding:7px 4px 7px 10px; }
+    .row + .row { border-top:1px solid ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)'}; }
+    a { flex:1; display:flex; align-items:center; gap:8px; color:inherit; text-decoration:none; min-width:0; }
+    .who { font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .st { margin-left:auto; white-space:nowrap; font-size:11px; }
+    .st.live { background:#1f8f4e; color:#fff; font-weight:bold; padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
+    button { font:inherit; font-size:15px; line-height:1; color:inherit; background:none; border:0; padding:4px 8px; opacity:.6; cursor:pointer; }
+  `)}</style><div class="note"></div>`;
+  const box = root.querySelector('.note');
+  soon.forEach(p => {
+    const [words, kind] = fxStatus(p.start);
+    const row = document.createElement('div');
+    row.className = 'row';
+    const go = document.createElement('a');
+    go.href = p.url + '#kdsPicks';
+    go.innerHTML = '<span>⭐</span><span class="who"></span><span class="st"></span>';
+    go.querySelector('.who').textContent = p.label;
+    const st = go.querySelector('.st');
+    st.textContent = words;
+    if (kind === 'live') st.classList.add('live');
+    const shut = document.createElement('button');
+    shut.type = 'button';
+    shut.textContent = '×';
+    shut.setAttribute('aria-label', 'Hide');
+    shut.addEventListener('click', () => {
+      sessionStorage.setItem('kdsPickGone', JSON.stringify([...gone, p.key]));
+      picksReminder();
+    });
+    row.append(go, shut);
+    box.append(row);
+  });
 }
 
 // ---------- Where I got to in each thread ----------
@@ -3592,7 +3669,33 @@ function hideBottom() {
 }
 
 // ---------- Green trim on avatars ----------
+// the forum's letter avatars (members without a photo) are drawn in two colours, some of them blue or
+// violet: those are swapped for greens (every theme but Original)
+const avatarGreens = ['#2f9e44', '#37b24d', '#099268', '#5c940d', '#2b8a3e', '#66a80f'];
+function noBlueAvatars() {
+  if (current === 'Original') return;
+  const hue = hex => {
+    const m = (hex || '').trim().match(/^#([0-9a-f]{6})$/i);
+    if (!m) return null;
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d < 0.12) return null;   // greys
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  document.querySelectorAll('.ttg-default-avatar:not([data-kds-noblue])').forEach(el => {
+    el.dataset.kdsNoblue = '1';
+    ['--ttg-default-avatar-start', '--ttg-default-avatar-end'].forEach((v, i) => {
+      const c = el.style.getPropertyValue(v).trim();
+      const h = hue(c);
+      if (h !== null && h >= 185 && h <= 290)
+        el.style.setProperty(v, avatarGreens[(parseInt(c.slice(1), 16) + i) % avatarGreens.length]);
+    });
+  });
+}
+
 function trimAvatars() {
+  noBlueAvatars();
   if (current === 'Original') return;
   document.querySelectorAll('img, a, span, div, i, figure').forEach(el => {
     if (bar.contains(el) || el === toggle || el.dataset.old || el.dataset.kdsRetro) return;
@@ -4092,7 +4195,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.68</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.69</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4626,6 +4729,8 @@ function closeGaps() {
 tidyButtons();
 scoreboard();   // runs before the word filter so it reads real team names
 fixtureLists(); // likewise: fixture lists read the post as written
+picksReminder();
+setInterval(picksReminder, 30000);
 removeTapatalk();
 filterWords();
 highlightWords();
@@ -4643,7 +4748,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
