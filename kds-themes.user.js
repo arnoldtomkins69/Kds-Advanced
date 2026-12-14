@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.71
+// @version      1.72
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2566,10 +2566,11 @@ function espnFindGame(events, home, away, start) {
 // what to show for a found game: [words, 'live' / 'done' / ''], or null before kick-off
 function espnWords(found) {
   const { ev, h, a } = found;
-  const score = ev.teams[h].score + '-' + ev.teams[a].score;
+  // the score goes in the match-up ("Lazio 2 v 1 AS Roma"); the status is just the minute or FT
+  const goals = [ev.teams[h].score, ev.teams[a].score];
   if (/postpon|cancel|abandon|suspend/i.test(ev.detail)) return [ev.detail, 'done'];
-  if (ev.state === 'in') return [score + ' · ' + (/^HT$/i.test(ev.detail) ? 'HT' : ev.clock), 'live'];
-  if (ev.state === 'post') return [score + ' ' + ev.detail, 'done'];
+  if (ev.state === 'in') return [/^HT$/i.test(ev.detail) ? 'HT' : ev.clock, 'live', ...goals];
+  if (ev.state === 'post') return [ev.detail, 'done', ...goals];
   return null;
 }
 
@@ -3285,6 +3286,10 @@ function buildFixtures(box, items) {
     .m.celtic { background:${pal.celtic}; box-shadow:inset 3px 0 0 ${pal.edge}; }
     .m.celtic .teams { font-weight:bold; }
     .m.done .teams, .m.done .ko b { opacity:.55; }
+    /* a finished game's winner a little darker than the loser (draws as they are) */
+    .m.done .teams:has(.win) { opacity:1; }
+    .m.done .teams .win { opacity:.85; }
+    .m.done .teams .lose, .m.done .teams .vs { opacity:.5; }
     .teams { font-size:13px; }
     .tv { margin-top:3px; font-size:11px; line-height:1.7; }
     .tv:empty { display:none; }
@@ -3447,7 +3452,8 @@ function buildFixtures(box, items) {
     mine.forEach(g => {
       const b = make('button', 'pk');
       b.type = 'button';
-      b.append(make('span', 'teams', g.label));
+      g.pickTeams = make('span', 'teams', g.label);
+      b.append(g.pickTeams);
       const when = make('span', 'when', g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ' + g.time);
       when.append(make('span', 'st'));
       b.append(when);
@@ -3489,7 +3495,16 @@ function buildFixtures(box, items) {
   }
   function showStatus() {
     matches.forEach(g => {
-      const [words, kind] = g.live || status(g);
+      const [words, kind, hs, as] = g.live || status(g);
+      if (hs != null && hs !== '') {
+        const side = (name, mine, theirs) =>
+          make('span', kind === 'done' && mine !== theirs ? (+mine > +theirs ? 'win' : 'lose') : '', name);
+        const line = g.row.querySelector('.teams');
+        const home = swapText(g.home), away = swapText(g.away);
+        line.textContent = '';
+        line.append(side(home + ' ' + hs, hs, as), make('span', 'vs', ' v '), side(as + ' ' + away, as, hs));
+        if (g.pickTeams) g.pickTeams.textContent = home + ' ' + hs + ' v ' + as + ' ' + away;
+      }
       const st = g.row.querySelector('.st');
       st.textContent = words + ' ›';
       st.className = 'st' + (kind === 'live' ? ' live' : '');
@@ -4449,7 +4464,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.71</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.72</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
