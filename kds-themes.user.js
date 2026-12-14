@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.57
+// @version      1.58
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1411,9 +1411,12 @@ function classicThreadFoot() {
              'border-radius': '0', 'box-shadow': 'none', 'box-sizing': 'border-box' });
   box.querySelectorAll('*').forEach(el => {
     if (inMenu(el)) return;
-    set(el, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'line-height': '1.5',
+    // icons keep their own icon font (Verdana on them drew grey squares)
+    const icon = el.matches('i, .icon, .fa, [class*="fa-"], .caret');
+    set(el, { 'font-size': '11px', 'line-height': '1.5',
               'border-top-width': '0', 'border-bottom-width': '0', 'box-shadow': 'none',
               'background-color': 'transparent', 'background-image': 'none', 'min-height': '0' });
+    if (!icon) set(el, { 'font-family': 'Verdana, sans-serif' });
     if (el.matches('hr')) set(el, { display: 'none' });
     if (el.matches('.button, a.button, button, .dropdown-trigger, .jumpbox-return, .action-bar, ' +
                    '.action-bar > *, .dropdown-container'))
@@ -1430,8 +1433,9 @@ function classicThreadFoot() {
     !el.children.length);
   const jumpBox = jump && (jump.closest('.dropdown-container') || jump.closest('.dropdown-trigger') || jump);
   if (jumpBox) set(jumpBox, { 'margin-left': 'auto', 'margin-right': '0' });
-  // the sort button is already at the top of the thread
-  box.querySelectorAll('form.topic-display-options-form').forEach(f => set(f, { display: 'none' }));
+  // the sort button is already at the top of the thread (its form has no class of its own on the real site)
+  box.querySelectorAll('form.topic-display-options-form, .sort-tools').forEach(f =>
+    set(f.closest('form') || f, { display: 'none' }));
 }
 
 // OPTIONS button beside the page numbers in a thread, opening Track / Email / Print this topic
@@ -3643,7 +3647,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.57</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.58</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
