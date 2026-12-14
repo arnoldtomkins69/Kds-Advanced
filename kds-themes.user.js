@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.69
+// @version      1.70
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2352,11 +2352,15 @@ function addEmote(box) {
     .catch(() => {});
 }
 
-function scoreboard() {
+function scoreboard(fresh) {
   if (cfg.board === 'off' || !/-t\d+|viewtopic/.test(location.href)) return;
   const heading = findMatchTitle();
   if (!heading) return;
-  const [, home, away, kind, rest] = tidy(heading.textContent).match(matchTitle);
+  // fresh: a newer title read in the background (live scores), which replaces the board
+  const parts = (fresh || tidy(heading.textContent)).match(matchTitle);
+  if (!parts) return;
+  document.querySelectorAll('kds-score').forEach(old => old.remove());
+  const [, home, away, kind, rest] = parts;
 
   const score = rest.replace(/\(.*\)/, '').match(/(\d+)\s*-\s*(\d+)/);
   const status = ((rest.match(/\b(FT|HT|AET)\b/i) || [])[1] ||
@@ -2397,6 +2401,8 @@ function scoreboard() {
       .clips { padding:0 0 8px; font-size:13px; }
       .clips:empty { display:none; }
       .clips a { color:#ffd966; -webkit-text-fill-color:#ffd966; font-weight:bold; }
+      .board.flash { animation:flash 1s 3; }
+      @keyframes flash { 50% { box-shadow:0 0 0 4px #ffd966, 0 0 18px #ffd966; } }
     </style>
     <div class="board">
       <div class="hoops"></div>
@@ -2446,6 +2452,48 @@ function scoreboard() {
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+}
+
+// ---------- Live scores ----------
+// while a live match thread is open (title not yet FT), its own address is read in the background
+// once a minute (not while the tab is hidden); a new title redraws the scoreboard, which flashes
+function liveScore() {
+  if (cfg.board === 'off' || !threadId) return;
+  const heading = findMatchTitle();
+  if (!heading) return;
+  let last = tidy(heading.textContent);
+  const over = text => {
+    const m = text.match(matchTitle);
+    return !m || /^post$/i.test(m[3]) || /\b(FT|AET)\b/i.test(m[4]);
+  };
+  if (over(last)) return;
+  let busy = false, timer;
+  const check = async () => {
+    if (document.hidden || busy) return;
+    busy = true;
+    try {
+      const html = await (await fetch(location.href.split('#')[0],
+        { credentials: 'include', cache: 'no-store' })).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const bar = doc.querySelector('h2.topic-title');
+      const text = tidy(bar ? bar.textContent : '');
+      if (!matchTitle.test(text) || text === last) return;
+      last = text;
+      // the page's own title follows too
+      const link = document.querySelector('h2.topic-title a');
+      if (link) link.textContent = swapText(text);
+      scoreboard(text);
+      const board = document.querySelector('kds-score');
+      if (board) board.shadowRoot.querySelector('.board').classList.add('flash');
+      if (over(text)) clearInterval(timer);
+    } catch (e) {
+      // no connection: try again next minute
+    } finally {
+      busy = false;
+    }
+  };
+  timer = setInterval(check, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 
 // the date of post #1 in this thread, e.g. "6 December 2026" (fetches page 1 if needed)
@@ -4195,7 +4243,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.69</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.70</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4728,6 +4776,7 @@ function closeGaps() {
 // ---------- Start ----------
 tidyButtons();
 scoreboard();   // runs before the word filter so it reads real team names
+liveScore();
 fixtureLists(); // likewise: fixture lists read the post as written
 picksReminder();
 setInterval(picksReminder, 30000);
