@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.58. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.59. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -89,6 +89,8 @@ Current version: 1.58. I use Violentmonkey on an Android phone, sometimes with t
 - Match titles look like "Omonia Nicosia v Celtic - Live Match Thread || FT: 2-3 (Duran, Yang, Høgh)".
   MIDWEEK / WEEKEND match threads list all the week's games and must not get a scoreboard.
 - Posters colour text with inline background/colour spans (TV channel logos); keep those.
+- tools/sweep.js opens every dropdown and the script's panels in every theme on a saved page and reports problems
+  (page errors, low contrast, blue, off screen). Menus going off the screen edge are not real: phpBB's own JS moves them.
 - Before Dec 2026 the real forum's HTML had never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
@@ -98,7 +100,7 @@ Current version: 1.58. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57 and 1.58
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58 and 1.59
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -276,3 +278,7 @@ are written as rem / 12 (scaleFonts, remSize), so at 12px they look exactly as b
 1.58: Classic thread tail box (under Fast Reply): grey squares were the forum's icons (i.icon.fa-*) drawn in Verdana
 (the box set Verdana on every element); icons keep their own font now. Its sort button (form > .sort-tools, the real
 form has no class) hidden: it left an icon and a ▾ after Share.
+1.59 (test sweep of every theme, dropdowns opened): Classic topic lists' "Jump to page" box (the ↪ by the page numbers) was cut
+in half (the forum's .pagination is overflow auto/hidden; Classic's strip is short): overflow visible there. Current page number
+(.pagination li.active) was dark writing on the green box on Sepia and Black (text fill inherited from the painted list): it keeps
+the forum's white (fill currentColor).

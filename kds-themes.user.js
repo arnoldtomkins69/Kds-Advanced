@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.58
+// @version      1.59
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1207,7 +1207,8 @@ function classicActionBar() {
     // "Mark topics read • 46974 topics" and the page numbers on one line underneath
     barTop.querySelectorAll('.pagination').forEach(p => {
       if (getComputedStyle(p).display === 'none') return;
-      set(p, { 'flex-basis': '100%', 'font-size': '11px', margin: '0', padding: '0', 'min-height': '0',
+      // overflow shown: the forum's strip hides what sticks out, which cut the Jump to page box in half
+      set(p, { 'flex-basis': '100%', 'font-size': '11px', margin: '0', padding: '0', 'min-height': '0', overflow: 'visible',
                display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', 'justify-content': 'flex-end',
                gap: '2px 6px', 'text-align': 'right' });
       // "Mark topics read • 46974 topics" on one line
@@ -3647,7 +3648,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.58</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.59</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4087,6 +4088,8 @@ function apply() {
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
     body .pagination a:not(#x), body .button:not(#x)
       { background:${t[1]} !important; }
+    /* the current page number keeps the forum's white on green (it took the dark writing of the box round it) */
+    body .pagination li.active, body .pagination li.active * { -webkit-text-fill-color:currentColor !important; }
   ` + (current !== 'Classic' ? `
     /* the selected tab (Forums etc) kept the forum's white icon on the theme's pale tab */
     body .nav-item.active, body .nav-item.active * { color:${t[3]} !important;
