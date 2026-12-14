@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.50
+// @version      1.51
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -600,17 +600,10 @@ const oldButtons = {
 // not removed, so the forum's Like and Dislike still find what they need.
 function oldPicture(button, src, alt) {
   const had = button.querySelector(':scope > img[data-kds-old]');
-  if (had) return had;
+  // the forum refills Like after a Dislike (and the other way round): hide what it puts back
+  if (had) { hideInsides(button); return had; }
   button.dataset.kdsPic = '1';
-  [...button.childNodes].forEach(n => {
-    if (n.nodeType === 1) set(n, { display: 'none' });
-    else if (n.nodeType === 3 && n.nodeValue.trim()) {
-      const wrap = document.createElement('span');
-      n.replaceWith(wrap);
-      wrap.appendChild(n);
-      set(wrap, { display: 'none' });
-    }
-  });
+  hideInsides(button);
   const img = document.createElement('img');
   img.src = src;
   img.alt = alt;
@@ -623,6 +616,19 @@ function oldPicture(button, src, alt) {
                 width: 'auto', 'min-width': '0', display: 'inline-block', 'line-height': '0',
                 'box-shadow': 'none' });
   return img;
+}
+
+function hideInsides(el, keep) {
+  [...el.childNodes].forEach(n => {
+    if (n === keep || (n.nodeType === 1 && (n.matches('img[data-kds-old]') || (keep && n.contains(keep))))) return;
+    if (n.nodeType === 1) { if (n.style.getPropertyValue('display') !== 'none') set(n, { display: 'none' }); }
+    else if (n.nodeType === 3 && n.nodeValue.trim()) {
+      const wrap = document.createElement('span');
+      n.replaceWith(wrap);
+      wrap.appendChild(n);
+      set(wrap, { display: 'none' });
+    }
+  });
 }
 
 // Like / Dislike already pressed: a gold edge round the picture
@@ -643,7 +649,12 @@ document.addEventListener('click', e => {
   if (!box) return;
   const a = box.querySelector(':scope > a, :scope > span > a');
   const word = box.matches('.postcontent_button_like') ? 'like' : 'dislike';
-  if (a) [600, 1500, 3000].forEach(ms => setTimeout(() => markPressed(a, word), ms));
+  if (a) [300, 600, 1500, 3000].forEach(ms => setTimeout(() => {
+    // the forum puts its own icon and word back in the other button too
+    (box.closest('.postcontent_footer, [data-kds-actions]') || box.parentElement).querySelectorAll('[data-kds-pic]')
+      .forEach(b => hideInsides(b));
+    markPressed(a, word);
+  }, ms));
   }, true);
 
 function classicDress(all) {
@@ -708,6 +719,22 @@ function classicDress(all) {
                   'text-transform': 'uppercase', 'letter-spacing': '1px',
                   'text-decoration': 'none', 'background-color': 'transparent' }));
     });
+  });
+  // the strips inside each post's dark green edge, above and below the grey box: lime green
+  document.querySelectorAll('div.post[id^="p_"]').forEach(post => {
+    const kids = [...post.children].filter(k => k.offsetHeight && !/absolute|fixed/.test(getComputedStyle(k).position) &&
+      getComputedStyle(k).float === 'none');
+    if (!kids.length) return;
+    const box = post.getBoundingClientRect(), css = getComputedStyle(post);
+    const inTop = box.top + parseFloat(css.borderTopWidth);
+    const inBottom = box.bottom - parseFloat(css.borderBottomWidth);
+    const top = Math.round(Math.min(...kids.map(k => k.getBoundingClientRect().top)) - inTop);
+    const bottom = Math.round(inBottom - Math.max(...kids.map(k => k.getBoundingClientRect().bottom)));
+    const lime = '#aed9a7', grey = '#efefef';
+    const t = Math.max(0, Math.min(top, 40)), b = Math.max(0, Math.min(bottom, 40));
+    if (post.dataset.kdsLime === t + '/' + b) return;
+    post.dataset.kdsLime = t + '/' + b;
+    set(post, { 'background-image': `linear-gradient(${lime} 0 ${t}px, ${grey} ${t}px calc(100% - ${b}px), ${lime} calc(100% - ${b}px))` });
   });
   // poster names bold, as they were
   all.forEach(label => {
@@ -1140,13 +1167,20 @@ function classicActionBar() {
       search.querySelectorAll('form, fieldset').forEach(f => set(f, { display: 'flex', margin: '0', padding: '0',
         border: '0', 'background-color': 'transparent', height: 'auto', 'align-items': 'stretch' }));
       const input = search.querySelector('input.search, input[type=search]');
-      if (input) set(input, { 'font-family': 'Verdana, sans-serif', 'font-size': '11px', height: '22px',
+      if (input) set(input, { 'font-family': 'Verdana, sans-serif', 'font-size': '11px', height: '24px',
+        'min-height': '0', 'max-height': '24px', 'box-sizing': 'border-box', 'line-height': '18px',
         padding: '2px 4px', border: '1px solid #999', 'border-right': '0', 'border-radius': '0',
         'background-color': '#fff', color: '#000', '-webkit-text-fill-color': '#000', 'box-shadow': 'none',
         flex: '1 1 auto', 'min-width': '0', width: 'auto', margin: '0' });
       const go = search.querySelector('button');
       if (go) {
-        set(go, { ...bevel, margin: '0', padding: '0 7px', height: '22px', 'min-width': '0', width: 'auto' });
+        set(go, { ...bevel, margin: '0', padding: '0 7px', height: '24px', 'min-height': '0', 'max-height': '24px',
+                  'box-sizing': 'border-box', 'line-height': '1', 'min-width': '0', width: 'auto',
+                  display: 'inline-flex', 'align-items': 'center', 'align-self': 'center' });
+        // anything round the button sized to it, not taller or shorter
+        for (let el = go.parentElement; el && el !== search && !el.matches('fieldset, form'); el = el.parentElement)
+          set(el, { height: '24px', 'min-height': '0', margin: '0', padding: '0', display: 'flex', 'align-items': 'center' });
+        if (input) set(input, { 'align-self': 'center' });
         go.querySelectorAll('i').forEach(i => set(i, { color: '#fff', '-webkit-text-fill-color': '#fff',
           'font-size': '11px', 'background-color': 'transparent' }));
       }
@@ -1402,6 +1436,7 @@ function classicTopicOptions() {
   document.querySelectorAll('.topic-overview-meta').forEach(meta => {
     set(meta, { display: 'block', margin: '4px 0', padding: '0', gap: '0', 'line-height': '1.6' });
     meta.querySelectorAll('.topic-overview-chip').forEach(chip => {
+      if (/subscri/i.test(chip.textContent)) return set(chip, { display: 'none' });
       set(chip, { display: 'inline', 'background-color': 'transparent', 'background-image': 'none',
         border: '0', 'box-shadow': 'none', padding: '0', margin: '0 12px 0 0', 'min-height': '0',
         height: 'auto', 'font-size': '11px', 'font-family': 'Verdana, sans-serif',
@@ -3419,7 +3454,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.50</div>
+      <div>Version 1.51</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.50. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.51. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.50. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49 and 1.50
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50 and 1.51
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -232,3 +232,9 @@ lead, no info line), then "More (619 remaining)" left (clicks the forum's hidden
 found by its words; its empty box hidden too, [data-kds-more-src]) and the post count right. Device icon
 (.post-client-type) now hidden on follow-on posts too. Tested on a mock page only: the real "Read more posts" markup
 hasn't been seen.
+1.51: Classic: "Subscribed" shown once in threads (the .topic-overview-chip one hidden: it stayed "Subscribed" after
+unsubscribing; the action bar's own button is kept). The forum refills the Like / Dislike buttons after a tap (its icon and
+"Like" word reappeared above the LIKE picture): oldPicture() now hides whatever is inside a picture button each time it
+runs (hideInsides), also 300ms-3s after tapping. Lime green (#aed9a7) fills the strips inside each post's dark green
+edge above and below the grey box (div.post background gradient, sizes measured from its children, data-kds-lime).
+Topic list search box and its button both 24px, border-box, level.
