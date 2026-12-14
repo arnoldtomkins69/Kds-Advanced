@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.53. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.54. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.53. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52 and 1.53
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53 and 1.54
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -249,3 +249,9 @@ Topic list line: Mark topics read left (if shown), topic count + pages always ri
 Jump to, Next Unread Topic; found from the "Return to" link, biggest ancestor without posts / #qr_postform / h1-h2 /
 kds-pager, data-kds-tail) is one grey bordered box with 11px Verdana, no rule, rows as lines, Jump to on the right, its
 sort button hidden (the top has one). Real markup of that box not seen.
+1.54: Classic phone post strip: "#n" and the bookmark wrapped in span[data-kds-num] (inline-flex, baseline, 4px gap),
+placed in the strip's bottom right corner (absolute right 8px bottom 4px, under 700px); letter avatars (no photo) in the
+avatar copy centred and not underlined (inline styles, the forum's underline rule outranks a stylesheet); the avatar's
+left moved so it is as far from the post's left edge as from the writing (classicStripFit, measured). Topic lists:
+the bottom .action-bar.bar-bottom gets the same treatment as the top (pages line first: Mark topics read left, count +
+pages right; then NEW TOPIC, Subscribe, small sort button), Jump to small on the right.

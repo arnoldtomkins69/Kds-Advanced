@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.53
+// @version      1.54
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -778,6 +778,7 @@ function classicDress(all) {
   classicPostHeaders();
   classicPosterDetails();
   classicCompactPosts();
+  classicStripFit();
   classicHeadings();
   classicLastPosts();
   classicSidebar();
@@ -1133,9 +1134,11 @@ function classicBottom() {
 
 // the strip above the topic list (New Topic, Subscribe, search, topic count) tidied onto one neat line
 function classicActionBar() {
-  // only the topic lists' strip (threads have their own, left as it was)
-  document.querySelectorAll('.action-bar.bar-top').forEach(barTop => {
+  // only the topic lists' strips (threads have their own); the bottom one is laid out like the top,
+  // its page numbers first, straight under the list
+  document.querySelectorAll('.action-bar.bar-top, .action-bar.bar-bottom').forEach(barTop => {
     if (!barTop.querySelector('#forum-search, .newtopic-button-container')) return;
+    if (barTop.matches('.bar-bottom') && threadId) return;
     set(barTop, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px 14px',
                   padding: '4px 0', margin: '6px 0', 'min-height': '0', height: 'auto' });
     [...barTop.children].forEach(el => set(el, { margin: '0', float: 'none', 'min-height': '0' }));
@@ -1174,6 +1177,17 @@ function classicActionBar() {
           'font-size': '11px', 'background-color': 'transparent' }));
       }
     }
+    // the topic list's Jump to: small writing at the right, as in threads
+    if (!threadId) [...document.querySelectorAll('span, a, div, button')].filter(el => !el.children.length &&
+      /^\s*Jump to\s*$/i.test(el.textContent)).forEach(el => {
+      const jump = el.closest('.dropdown-container') || el;
+      set(jump, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'margin-left': 'auto' });
+      jump.querySelectorAll('*').forEach(c => { if (!c.closest('.dropdown')) set(c, { 'font-size': '11px',
+        'font-family': 'Verdana, sans-serif', padding: '2px 0', 'min-height': '0', height: 'auto' }); });
+      const row = jump.parentElement;
+      if (row && row !== document.body) set(row, { display: 'flex', 'justify-content': 'flex-end',
+        'align-items': 'center', margin: '4px 0', padding: '0', 'min-height': '0' });
+    });
     // "Mark topics read • 46974 topics" and the page numbers on one line underneath
     barTop.querySelectorAll('.pagination').forEach(p => {
       if (getComputedStyle(p).display === 'none') return;
@@ -1188,6 +1202,14 @@ function classicActionBar() {
         set(el, { display: 'inline', 'font-size': '11px', margin: '0', padding: '0', float: 'none',
                   position: 'static', flex: '0 1 auto', width: 'auto', height: 'auto', 'min-height': '0',
                   'line-height': '1.4' });
+      });
+      if (barTop.matches('.bar-bottom')) set(p, { order: '-1', 'margin-bottom': '4px' });
+      // the sort button small, as in threads
+      barTop.querySelectorAll('form.topic-display-options-form').forEach(f => {
+        set(f, { margin: '0', padding: '0', flex: 'none' });
+        f.querySelectorAll('.sort-tools, .sort-tools > .button, .button').forEach(el => set(el, { margin: '0',
+          'min-height': '0', height: 'auto', padding: '2px 4px', 'background-color': 'transparent', border: '0',
+          'box-shadow': 'none' }));
       });
       const sep = p.querySelector('.viewforum-count-sep');
       const mark = p.querySelector('.viewforum-mark-actions a.mark, .viewforum-mark-actions a');
@@ -1804,7 +1826,17 @@ function classicCompactPosts() {
           min-height:0 !important; }
         a[data-kds-up="strip"] { position:absolute !important; right:6px !important; top:5px !important;
           float:none !important; margin:0 !important; }
-      }`;
+        /* the post number and bookmark in the strip's bottom right corner */
+        div.post .pb1[data-kds-compact] { position:relative !important; }
+        [data-kds-num] { position:absolute !important; right:8px !important; bottom:4px !important; }
+      }
+      /* the bookmark close beside the number, its bottom on the number's line */
+      [data-kds-num] { display:inline-flex !important; align-items:baseline !important; gap:4px !important;
+        white-space:nowrap !important; }
+      [data-kds-num] [data-kds-mark] { margin:0 !important; padding:0 !important; line-height:0 !important;
+        vertical-align:baseline !important; }
+      [data-kds-num] [data-kds-mark] svg { display:block !important; }
+`;
     document.head.appendChild(css);
   }
   document.querySelectorAll('div.post').forEach(post => {
@@ -1861,6 +1893,44 @@ function classicCompactPosts() {
     if (name) name.after(br2, mini, br);
     else posted.prepend(mini, br);
     author.querySelectorAll('.post-client-type').forEach(i => set(i, { display: 'none' }));
+  });
+}
+
+// the phone post strip: number and bookmark together (bottom right), the picture as far from
+// the post's left edge as from the writing beside it
+function classicStripFit() {
+  document.querySelectorAll('div.post[id^="p_"] p.author[data-kds-compact]').forEach(author => {
+    let num = author.querySelector('[data-kds-num]');
+    if (!num) {
+      const label = author.querySelector('a.unread');
+      if (!label) return;
+      num = document.createElement('span');
+      num.dataset.kdsNum = '1';
+      label.before(num);
+      num.appendChild(label);
+    }
+    const mark = author.querySelector('[data-kds-mark]');
+    if (mark && !num.contains(mark)) num.appendChild(mark);
+    const av = author.querySelector('[data-kds-av]');
+    if (!av) return;
+    // a letter picture: the letter in the middle, not underlined
+    if (!av.dataset.kdsCentred) {
+      av.dataset.kdsCentred = '1';
+      [av, ...av.querySelectorAll('*')].forEach(el => {
+        set(el, { 'text-decoration': 'none' });
+        if (el !== av && !el.matches('img')) set(el, { display: 'flex', 'align-items': 'center',
+          'justify-content': 'center', 'line-height': '1', 'text-align': 'center' });
+      });
+    }
+    if (!av.offsetWidth || window.innerWidth >= 700) return;
+    const strip = author.closest('.pb1') || author.parentElement;
+    const edge = strip.getBoundingClientRect().left + parseFloat(getComputedStyle(strip).borderLeftWidth);
+    const text = author.getBoundingClientRect().left + parseFloat(getComputedStyle(author).paddingLeft);
+    const box = av.getBoundingClientRect();
+    const left = box.left - edge, right = text - box.right;
+    if (Math.abs(left - right) < 1.5 || left + right < 0) return;
+    const now = parseFloat(getComputedStyle(av).left) || 0;
+    av.style.setProperty('left', (now + (left + right) / 2 - left) + 'px', 'important');
   });
 }
 
@@ -3537,7 +3607,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.53</div>
+      <div>Version 1.54</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
