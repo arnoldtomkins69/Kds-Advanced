@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.75. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.76. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -86,6 +86,13 @@ Current version: 1.75. I use Violentmonkey on an Android phone, sometimes with t
   top of #page-body) lists starred games kicking off within 60 min or on now (until 115 min after), "in 20m" / "Live now",
   tap -> thread url + #kdsPicks (scrolls to the list), × hides that game for the session (sessionStorage kdsPickGone).
   Checked every 30s.
+- Coupon (1.76, part of the fixtures setting): each game in "My picks" has a "Bet:" select (No bet, Home to win, Draw,
+  Away to win, Over 2.5, Under 2.5, Both teams score, Not both: codes H D A O U B N in kdsPicks[t].b {key: code}; g entries
+  are now [startMs, label, league, home, away]). betState() -> won / lost (settled, goals can settle O U B N early) /
+  winning / losing / void (postponed) / '' from the BBC/ESPN score; ✓ green, ✗ red. A "Coupon: 1 won · 2 winning · 3 to
+  play" line with "Acca alive / losing / lost / won!" (2+ bets) tops My picks and, per list, the picks reminder, which now
+  fetches scores itself (noteFetch, findScore, every 50s+) and keeps games with a bet until 150 min after kick-off.
+  Each fixture list is its own coupon. No odds or stakes.
 - Letter avatars (1.69, every theme but Original): .ttg-default-avatar colours come from inline --ttg-default-avatar-start/-end;
   blue or violet ones (hue 185-290) swapped for greens (noBlueAvatars, avatarGreens), data-kds-noblue.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
@@ -139,7 +146,7 @@ Current version: 1.75. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74 and 1.75
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75 and 1.76
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -357,3 +364,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   one Live now) for 15s; picksReminder(test), the 30s check leaves it alone meanwhile, × just removes the row (nothing saved).
 1.75: BBC scores first, ESPN as backup (see What it does): weekend list 96 of 97 scored (ESPN alone 87; the other
   was postponed), Scottish League One/Two included. Live BBC format guessed (no game was on), checked with a faked reply only.
+1.76: coupon tracker (see What it does). Settings test shows a pretend coupon (won / losing / to play).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.75
+// @version      1.76
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3314,12 +3314,14 @@ function buildFixtures(box, items) {
   const picksKey = threadId || 'p' + (box.closest('div.post').id || '');
   const allPicks = load('kdsPicks', {});
   const picked = new Set((allPicks[picksKey] || {}).k || []);
+  const bets = Object.assign({}, (allPicks[picksKey] || {}).b);   // pick key -> bet code (coupon)
   const savePicks = () => {
     const all = load('kdsPicks', {});
     // the kick-off and names go with each pick, so the reminder on other pages can show them
     const games = {};
-    matches.filter(g => picked.has(g.key)).forEach(g => games[g.key] = [+g.start, g.label]);
-    if (picked.size) all[picksKey] = { k: [...picked], time: Date.now(), g: games,
+    matches.filter(g => picked.has(g.key)).forEach(g => games[g.key] = [+g.start, g.label, g.league, g.home, g.away]);
+    Object.keys(bets).forEach(k => { if (!picked.has(k)) delete bets[k]; });
+    if (picked.size) all[picksKey] = { k: [...picked], time: Date.now(), g: games, b: bets,
       url: location.pathname + location.search };
     else delete all[picksKey];
     // only the newest 5 lists are kept
@@ -3382,9 +3384,17 @@ function buildFixtures(box, items) {
     .note { padding:5px 10px; font-size:12px; border-bottom:1px solid ${pal.rule}; }
     .intro { padding:0 2px 6px; font-size:12px; }
     .picks .dh { cursor:default; }
-    .pk { display:grid; grid-template-columns:1fr auto; gap:6px; width:100%; padding:6px 10px;
-      border-bottom:1px solid ${pal.rule}; }
+    .pk { padding:6px 10px; border-bottom:1px solid ${pal.rule}; }
     .pk:last-child { border-bottom:0; }
+    .pkgo { display:grid; grid-template-columns:1fr auto; gap:6px; width:100%; }
+    .bt { display:flex; align-items:center; gap:6px; margin-top:4px; font-size:11px; }
+    .bt select { font:inherit; font-size:11px; color:${pal.text}; background:${pal.bg}; border:1px solid ${pal.rule};
+      border-radius:${classic ? '0' : '6px'}; padding:2px 4px; max-width:65%; }
+    .bt .bm { font-weight:bold; }
+    .cp { display:flex; gap:8px; align-items:center; padding:7px 10px; font-size:12px; background:${pal.celtic};
+      border-bottom:1px solid ${pal.rule}; }
+    .cp .acca { margin-left:auto; font-weight:bold; white-space:nowrap; }
+    .cp[hidden] { display:none; }
     .pk .when { text-align:right; font-size:11px; white-space:nowrap; }
     .pk .when .st { display:inline-block; margin-left:4px; }
     .hit { animation:hit 1.6s; }
@@ -3493,7 +3503,7 @@ function buildFixtures(box, items) {
     show();
     star.addEventListener('click', e => {
       e.preventDefault();
-      picked.has(key) ? picked.delete(key) : picked.add(key);
+      if (picked.has(key)) { picked.delete(key); delete bets[key]; } else picked.add(key);
       show(); savePicks(); drawPicks(); tick();
     });
   });
@@ -3524,8 +3534,13 @@ function buildFixtures(box, items) {
     const head = make('div', 'dh', 'My picks');
     head.append(make('span', 'cnt', mine.length + (mine.length === 1 ? ' game' : ' games')));
     picksBox.append(head);
+    // the coupon: how the bets stand (filled in by showStatus)
+    coupon = make('div', 'cp');
+    coupon.append(make('span', 'ln'), make('span', 'acca'));
+    picksBox.append(coupon);
     mine.forEach(g => {
-      const b = make('button', 'pk');
+      const pk = make('div', 'pk');
+      const b = make('button', 'pkgo');
       b.type = 'button';
       g.pickTeams = make('span', 'teams', g.label);
       b.append(g.pickTeams);
@@ -3534,9 +3549,29 @@ function buildFixtures(box, items) {
       b.append(when);
       b.addEventListener('click', () => jump(g));
       g.pick = when.querySelector('.st');
-      picksBox.append(b);
+      // my bet on this game
+      const bt = make('div', 'bt');
+      const pickBet = make('select');
+      pickBet.setAttribute('aria-label', 'My bet');
+      const home = swapText(g.home), away = swapText(g.away);
+      [['', 'No bet'], ...betCodes.map(c => [c, betLong(c, home, away)])].forEach(([v, w]) => {
+        const o = make('option', '', w);
+        o.value = v;
+        pickBet.append(o);
+      });
+      pickBet.value = bets[g.key] || '';
+      pickBet.addEventListener('change', () => {
+        if (pickBet.value) bets[g.key] = pickBet.value; else delete bets[g.key];
+        savePicks();
+        showStatus();
+      });
+      g.betMark = make('span', 'bm');
+      bt.append(make('span', '', 'Bet:'), pickBet, g.betMark);
+      pk.append(b, bt);
+      picksBox.append(pk);
     });
   }
+  let coupon = null;
   // real scores for games that have started (open days and picks only), every minute while any is on
   let asking = false, asked = 0;
   async function espnScores(force) {
@@ -3598,6 +3633,25 @@ function buildFixtures(box, items) {
       g.row.classList.toggle('done', kind === 'done');
       if (g.pick && g.pick.isConnected) { g.pick.textContent = words; g.pick.className = 'st' + (kind === 'live' ? ' live' : ''); }
     });
+    // how each bet stands, and the coupon line
+    const states = [];
+    matches.filter(g => picked.has(g.key)).forEach(g => {
+      const state = betState(bets[g.key], g.live);
+      if (bets[g.key]) states.push(state);
+      if (!g.betMark) return;
+      g.betMark.textContent = bets[g.key] ? betMark(state) + (state ? ' ' + state[0].toUpperCase() + state.slice(1) : '') : '';
+      g.betMark.style.color = betColour(state, dark);
+    });
+    if (coupon) {
+      const [line, acca] = couponLine(states);
+      coupon.hidden = !states.length;
+      const ln = coupon.querySelector('.ln');
+      ln.textContent = '';
+      ln.append(make('b', '', 'Coupon: '), line);
+      const a = coupon.querySelector('.acca');
+      a.textContent = acca;
+      a.style.color = betColour(/won/.test(acca) ? 'won' : /lost|losing/.test(acca) ? 'lost' : '', dark);
+    }
   }
   drawPicks();
   tick();
@@ -3629,32 +3683,108 @@ function fxStatus(start) {
   return ['Finished', 'done'];
 }
 
+// ---------- Coupon: a bet on each starred game ----------
+// H home win, D draw, A away win, O over 2.5 goals, U under 2.5, B both teams score, N not both
+const betCodes = ['H', 'D', 'A', 'O', 'U', 'B', 'N'];
+const betLong = (code, home, away) => ({ H: home + ' to win', D: 'Draw', A: away + ' to win', O: 'Over 2.5 goals',
+  U: 'Under 2.5 goals', B: 'Both teams score', N: 'Not both to score' })[code] || '';
+const betShort = (code, home, away) => ({ H: home, D: 'Draw', A: away, O: 'Over 2.5', U: 'Under 2.5',
+  B: 'Both score', N: 'Not both' })[code] || '';
+// how a bet stands from [words, kind, homeGoals, awayGoals]: 'won' / 'lost' (settled), 'winning' /
+// 'losing' (still being played), 'void' (postponed), '' (not started or no score yet)
+function betState(code, words) {
+  if (!code || !words) return '';
+  const [, kind, hs, as] = words;
+  if (hs == null || hs === '') return kind === 'done' && /postpon|cancel|abandon|void/i.test(words[0]) ? 'void' : '';
+  const h = +hs, a = +as, done = kind === 'done', both = h > 0 && a > 0, total = h + a;
+  const now = ok => done ? (ok ? 'won' : 'lost') : (ok ? 'winning' : 'losing');
+  if (code === 'H') return now(h > a);
+  if (code === 'D') return now(h === a);
+  if (code === 'A') return now(a > h);
+  // goals can settle these before the end
+  if (code === 'O') return total > 2 ? 'won' : now(false);
+  if (code === 'U') return total > 2 ? 'lost' : now(true);
+  if (code === 'B') return both ? 'won' : now(false);
+  if (code === 'N') return both ? 'lost' : now(true);
+  return '';
+}
+const betMark = s => ({ won: '✓', winning: '✓', lost: '✗', losing: '✗', void: '–' })[s] || '';
+// "2 won · 1 winning · 3 to play" and, with 2 or more bets, how the accumulator stands
+function couponLine(states) {
+  if (!states.length) return ['', ''];
+  const n = k => states.filter(s => s === k).length;
+  const parts = [['won', 'won'], ['winning', 'winning'], ['losing', 'losing'], ['lost', 'lost'], ['void', 'void'], ['', 'to play']]
+    .filter(([k]) => n(k)).map(([k, w]) => n(k) + ' ' + w);
+  if (states.length < 2) return [parts.join(' · '), ''];
+  const acca = n('lost') ? 'Acca lost' : states.every(s => s === 'won' || s === 'void') ? 'Acca won!'
+    : n('losing') ? 'Acca losing' : n('') === states.length ? 'Acca to play' : 'Acca alive';
+  return [parts.join(' · '), acca];
+}
+const betColour = (s, dark) => /won|winning/.test(s) ? (dark ? '#4ade80' : '#1f8f4e')
+  : /lost|losing/.test(s) ? (dark ? '#f87171' : '#c0392b') : 'inherit';
+
 // ---------- Picks reminder ----------
-// on any page, a strip at the top for starred games starting within the hour or on now;
-// tap it to go to the fixture list, × to hide that game's note
+// on any page, a strip at the top for starred games starting within the hour or on now (games with a
+// bet stay until 150 min after kick-off, so the result is seen), with the live score and how each bet
+// stands; a coupon line per list with bets. Tap it to go to the fixture list, × to hide that game's note
 let pickTest = 0;   // time a Settings test note ends
+const noteScores = {};   // pick key -> [words, kind, hs, as] from the BBC / ESPN
+let noteAsked = 0, noteBusy = false;
+async function noteFetch(games) {
+  if (noteBusy || Date.now() - noteAsked < 50e3 || document.hidden) return;
+  const now = Date.now();
+  const want = games.filter(p => p.home && p.start <= now && p.start > now - 3 * 864e5 &&
+    !(noteScores[p.key] && noteScores[p.key][1] === 'done'));
+  if (!want.length) return;
+  noteBusy = true;
+  noteAsked = now;
+  try {
+    await Promise.all(want.map(async p => {
+      const found = await findScore(p.home, p.away, p.start, espnDates(p.start),
+        p.league && p.league !== 'all' ? [p.league] : []);
+      const words = found && espnWords(found);
+      if (words) noteScores[p.key] = words;
+    }));
+  } catch (e) { /* no connection: next time */ }
+  noteBusy = false;
+  picksReminder();
+}
 function picksReminder(test) {
   if (!cfg.fixtures && !test) return;
   let host = document.querySelector('kds-picknote');
   if (!test && Date.now() < pickTest) return;   // leave the test note up
   const gone = JSON.parse(sessionStorage.getItem('kdsPickGone') || '[]');
-  const soon = [];
+  const lists = [];   // [{ url, games: [all with bets or in view], shown: [in view] }]
+  const everyGame = [];
   if (test) {
-    // pretend games: one kicking off in 20 minutes, one on now
+    // pretend games: one kicking off in 20 minutes, one on now with a bet that is winning, one won
     pickTest = Date.now() + 15000;
     setTimeout(() => { pickTest = 0; picksReminder(); }, 15100);
-    const here = location.pathname + location.search;
-    soon.push({ key: 'test1', start: Date.now() + 20 * 6e4 - 2e4, label: 'Celtic v Hearts (test)', url: here },
-      { key: 'test2', start: Date.now() - 67 * 6e4, label: 'Hull v Tottenham (test)', url: here });
+    const url = location.pathname + location.search;
+    const games = [
+      { key: 'test1', start: Date.now() + 20 * 6e4 - 2e4, label: 'Celtic v Hearts', home: 'Celtic', away: 'Hearts', bet: 'H' },
+      { key: 'test2', start: Date.now() - 67 * 6e4, label: 'Hull v Tottenham', home: 'Hull', away: 'Tottenham', bet: 'B',
+        words: ["67'", 'live', '1', '0'] },
+      { key: 'test3', start: Date.now() - 100 * 6e4, label: 'Alloa v Ross County', home: 'Alloa', away: 'Ross County', bet: 'O',
+        words: ['FT', 'done', '2', '4'] }];
+    lists.push({ url, games, shown: games });
   } else Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
-    if (thread === threadId) return;   // the list itself is on this page
-    Object.entries(list.g || {}).forEach(([key, [start, label]]) => {
-      const mins = (start - Date.now()) / 6e4;
-      if (mins <= 60 && mins > -115 && !gone.includes(key) && list.url) soon.push({ key, start, label, url: list.url });
+    if (thread === threadId || !list.url) return;   // the list itself is on this page
+    const bets = list.b || {};
+    const games = Object.entries(list.g || {}).map(([key, [start, label, league, home, away]]) => {
+      const [h, a] = home ? [home, away] : (label || '').split(' v ');
+      return { key, start, label, league, home: h, away: a, bet: bets[key] };
     });
+    games.forEach(p => { p.words = noteScores[p.key]; });
+    const shown = games.filter(p => {
+      const mins = (p.start - Date.now()) / 6e4;
+      return mins <= 60 && mins > -(p.bet ? 150 : 115) && !gone.includes(p.key);
+    }).sort((a, b) => a.start - b.start);
+    everyGame.push(...games.filter(p => p.bet || shown.includes(p)));
+    if (shown.length) lists.push({ url: list.url, games: games.filter(p => p.bet), shown });
   });
-  soon.sort((a, b) => a.start - b.start);
-  if (!soon.length) { if (host) host.remove(); return; }
+  if (!test) noteFetch(everyGame);
+  if (!lists.length) { if (host) host.remove(); return; }
   if (test && host) host.remove(), host = null;
   if (!host) {
     host = document.createElement('kds-picknote');
@@ -3668,6 +3798,7 @@ function picksReminder(test) {
   const dark = current === 'Midnight' || current === 'Black';
   const bg = t ? t[1] : '#fff', text = t ? t[2] : '#1d2a22';
   const accent = !t || oldLook() || current === 'Green & White' ? '#018749' : t[3];
+  const rule = dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)';
   const root = host.shadowRoot;
   root.innerHTML = `<style>${scaleFonts(`
     * { box-sizing:border-box; -webkit-text-fill-color:currentColor; }
@@ -3675,36 +3806,70 @@ function picksReminder(test) {
       border-radius:${classic ? '0' : '10px'}; background:${bg}; color:${text}; font-size:13px; overflow:hidden;
       ${classic ? 'font-family:Verdana, sans-serif;' : ''} }
     .row { display:flex; align-items:center; gap:8px; padding:7px 4px 7px 10px; }
-    .row + .row { border-top:1px solid ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)'}; }
+    .row + .row, .cp + .row, .row + .cp { border-top:1px solid ${rule}; }
     a { flex:1; display:flex; align-items:center; gap:8px; color:inherit; text-decoration:none; min-width:0; }
-    .who { font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mid { flex:1; min-width:0; }
+    .who { display:block; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .bet { display:block; font-size:11px; margin-top:1px; }
     .st { margin-left:auto; white-space:nowrap; font-size:11px; }
     .st.live { background:#1f8f4e; color:#fff; font-weight:bold; padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
+    .cp { display:flex; gap:8px; align-items:center; padding:6px 10px; font-size:12px;
+      background:${dark ? 'rgba(74,222,128,.10)' : 'rgba(1,135,73,.08)'}; }
+    .cp .acca { margin-left:auto; font-weight:bold; white-space:nowrap; }
     button { font:inherit; font-size:15px; line-height:1; color:inherit; background:none; border:0; padding:4px 8px; opacity:.6; cursor:pointer; }
   `)}</style><div class="note"></div>`;
   const box = root.querySelector('.note');
-  soon.forEach(p => {
-    const [words, kind] = fxStatus(p.start);
-    const row = document.createElement('div');
-    row.className = 'row';
-    const go = document.createElement('a');
-    go.href = p.url + '#kdsPicks';
-    go.innerHTML = '<span>⭐</span><span class="who"></span><span class="st"></span>';
-    go.querySelector('.who').textContent = p.label;
-    const st = go.querySelector('.st');
-    st.textContent = words;
-    if (kind === 'live') st.classList.add('live');
-    const shut = document.createElement('button');
-    shut.type = 'button';
-    shut.textContent = '×';
-    shut.setAttribute('aria-label', 'Hide');
-    shut.addEventListener('click', () => {
-      if (test) { row.remove(); if (!box.children.length) host.remove(); return; }
-      sessionStorage.setItem('kdsPickGone', JSON.stringify([...gone, p.key]));
-      picksReminder();
+  const make = (tag, cls, words) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (words != null) e.textContent = words;
+    return e;
+  };
+  lists.forEach(list => {
+    // the coupon: every game in this list with a bet, not only the ones on now
+    if (list.games.some(p => p.bet)) {
+      const [line, acca] = couponLine(list.games.filter(p => p.bet).map(p => betState(p.bet, p.words)));
+      const cp = make('a', 'cp');
+      cp.href = list.url + '#kdsPicks';
+      const head = make('span', '');
+      head.append(make('b', '', 'Coupon: '), line);
+      cp.append(head);
+      if (acca) {
+        const s = make('span', 'acca', acca);
+        s.style.color = betColour(/won/.test(acca) ? 'won' : /lost|losing/.test(acca) ? 'lost' : '', dark);
+        cp.append(s);
+      }
+      box.append(cp);
+    }
+    list.shown.forEach(p => {
+      const has = p.words && p.words[2] != null && p.words[2] !== '';
+      const [words, kind] = p.words || fxStatus(p.start);
+      const row = make('div', 'row');
+      const go = make('a');
+      go.href = list.url + '#kdsPicks';
+      const mid = make('span', 'mid');
+      const home = swapText(p.home || ''), away = swapText(p.away || '');
+      mid.append(make('span', 'who', has ? home + ' ' + p.words[2] + ' v ' + p.words[3] + ' ' + away : swapText(p.label || '')));
+      if (p.bet) {
+        const state = betState(p.bet, p.words);
+        const b = make('span', 'bet', 'Bet: ' + betShort(p.bet, home, away) +
+          (state ? ' · ' + (betMark(state) + ' ' + state[0].toUpperCase() + state.slice(1)).trim() : ''));
+        b.style.color = betColour(state, dark);
+        mid.append(b);
+      }
+      const st = make('span', 'st' + (kind === 'live' ? ' live' : ''), words);
+      go.append(make('span', '', '⭐'), mid, st);
+      const shut = make('button', '', '×');
+      shut.type = 'button';
+      shut.setAttribute('aria-label', 'Hide');
+      shut.addEventListener('click', () => {
+        if (test) { row.remove(); if (!box.querySelector('.row')) host.remove(); return; }
+        sessionStorage.setItem('kdsPickGone', JSON.stringify([...gone, p.key]));
+        picksReminder();
+      });
+      row.append(go, shut);
+      box.append(row);
     });
-    row.append(go, shut);
-    box.append(row);
   });
 }
 
@@ -4558,7 +4723,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.75</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.76</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
