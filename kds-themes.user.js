@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.56
+// @version      1.57
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -215,12 +215,18 @@ const names = Object.keys(themes);
 let current = nightTheme() || localStorage.getItem('kdsTheme');
 if (!names.includes(current)) current = 'Original';
 
-const sizes = [1, 1.15, 1.3, 0.9];
-let size = Number(localStorage.getItem('kdsSize')) || 0;
-if (!sizes[size]) size = 0;
+// Retro and Classic give text fixed sizes; written as rem instead, they follow the forum's own
+// text size setting (it sets the page's base size: 12px, the smallest, 14, 16 or 18), so at 12px they
+// look exactly as before and grow in step with the forum's choice
+const oldSizes = () => current === 'Retro' || current === 'Classic';
+const remSize = px => +(parseFloat(px) / 12).toFixed(4) + 'rem';
+const scaleFonts = css => !oldSizes() ? css : css
+  .replace(/(font-size:\s*)(\d+(?:\.\d+)?)px/g, (m, a, n) => a + remSize(n))
+  .replace(/(\bfont:[^;{}]*?)(\d+(?:\.\d+)?)px/g, (m, a, n) => a + remSize(n));
 
 const set = (el, rules) => Object.entries(rules)
-  .forEach(([k, v]) => el.style.setProperty(k, v, 'important'));
+  .forEach(([k, v]) => el.style.setProperty(k,
+    k === 'font-size' && oldSizes() && /^\d+(\.\d+)?px$/.test(v) ? remSize(v) : v, 'important'));
 
 const logos = [...document.querySelectorAll('img[src*="tapatalk-logos"][src*="2078080"]')];
 logos.forEach(img => img.dataset.old = img.src);
@@ -3364,7 +3370,7 @@ function tidyPager() {
     const host = document.createElement('kds-pager');
     host.style.cssText = 'display:block;clear:both;width:100%;flex:1 1 100%;margin:12px 0;';
     const root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `
+    root.innerHTML = scaleFonts(`
       <style>
         .info { display:flex; justify-content:space-between; margin-bottom:6px;
           font:14px sans-serif; }
@@ -3413,7 +3419,7 @@ function tidyPager() {
         @media (min-width: 900px) { .row, .row a, .row span { font-size:11px; } }` : ''}
       </style>
       ${current === 'Classic' ? '<div class="line"><div class="row"></div><div class="info"><a></a><span class="total"></span></div></div>'
-        : '<div class="info"><a></a><span class="total"></span></div><div class="row"></div>'}`;
+        : '<div class="info"><a></a><span class="total"></span></div><div class="row"></div>'}`);
 
     const link = root.querySelector('.info a');
     if (unread) {
@@ -3637,7 +3643,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.56</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.57</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -3951,18 +3957,11 @@ const themeBtn = makeButton('', () => {
   if (['Retro', 'Classic'].includes(before) || oldLook()) location.reload();
   else { apply(); trimAvatars(); }
 });
-const sizeBtn = makeButton('', () => {
-  size = (size + 1) % sizes.length;
-  localStorage.setItem('kdsSize', size);
-  resize();
-});
-sizeBtn.textContent = '🔠 ' + Math.round(sizes[size] * 100) + '%';
 
 // every button that can be switched on or off: [name, button]
 const goTo = url => () => location.href = url;
 const barButtons = [
   ['🎨 Theme', themeBtn],
-  ['🔠 Text size', sizeBtn],
   ['◀️ Prev', makeButton('◀️ Prev', prevPage)],
   ['Next ▶️', makeButton('Next ▶️', nextPage)],
   ['⏬ Latest post', makeButton('⏬ Latest post', latestPost)],
@@ -4029,18 +4028,9 @@ if (window.visualViewport) {
 window.addEventListener('scroll', queueKeepOnScreen, { passive: true });
 window.addEventListener('resize', queueKeepOnScreen);
 
-// ---------- Text size and themes ----------
+// ---------- Themes ----------
 const pageElements = () => [...document.querySelectorAll('body *')]
   .filter(el => el !== toggle && el !== bar && !bar.contains(el));
-
-function resize() {
-  const els = pageElements();
-  els.forEach(el => {
-    if (!el.dataset.base) el.dataset.base = parseFloat(getComputedStyle(el).fontSize);
-  });
-  els.forEach(el => set(el, { 'font-size': (el.dataset.base * sizes[size]) + 'px' }));
-  sizeBtn.textContent = '🔠 ' + Math.round(sizes[size] * 100) + '%';
-}
 
 function paint(t) {
   pageElements().forEach(el => {
@@ -4107,7 +4097,7 @@ function apply() {
       { background-color:transparent !important; }
     /* the light grey edge on Share and ... (glaring on the dark themes) */
     body span.button:not(#x) { border-color:${t[3]}55 !important; }
-  ` : '') + (current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
+  ` : '') + scaleFonts(current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
   paint(t);
   paintBanner();
   // the forum's own KDS logo stays on every theme (unless you put your own in myLogo)
@@ -4232,7 +4222,6 @@ document.head.appendChild(fixes);
 document.body.append(bar, toggle);
 keepOnScreen();
 apply();
-if (size) resize();
 trimAvatars();
 tightenPosts();
 const settle = () => { fitBanner(); retroDress(); tightenPosts(); trimAvatars(); };

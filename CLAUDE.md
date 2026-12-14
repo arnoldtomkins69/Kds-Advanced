@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.56. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.57. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -20,7 +20,7 @@ Current version: 1.56. I use Violentmonkey on an Android phone, sometimes with t
   grey/pale green topic rows, pale green bar with small green buttons under each post,
   grey quote boxes, square page buttons with [current] page). Keep Retro as it is. Retro banner:
   https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/main/kerrydale-retro-banner-cropped.png
-- Floating ☰ button opening a taskbar: theme, text size, prev/next page, latest post, page
+- Floating ☰ button opening a taskbar: theme, prev/next page, latest post, page
   shortcuts, my own shortcuts, bookmarks, settings. Buttons can be hidden.
 - Word swaps (capital letter kept only if the original had one) and word highlighting.
   No muting, the forum has that already.
@@ -98,7 +98,7 @@ Current version: 1.56. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55 and 1.56
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56 and 1.57
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -269,3 +269,7 @@ li.ellipsis; the forum hides one number itself on phones), div.responsive_foruml
 Views] > i.fa + b). The forum styles every span inside .posteravatar as a 50px circle. Classic (classicTopicRows): the stats
 moved into the shown avatar box, which becomes a 52px centred column (picture, then replies and views at 10px); paper clips
 hidden; the first number on show after "…" hidden; the pin keeps only the title clear (max-width calc(100% - 30px)).
+1.57: 🔠 Text size button removed (the forum has its own text size: display settings 12/14/16/18 px, set as the
+page's base size, html font-size, default 12px; the old kdsSize key is just ignored). Retro and Classic now follow
+it: their px font sizes (retroCss/classicCss, the kds-pager shadow CSS, and set() font-size values on those themes)
+are written as rem / 12 (scaleFonts, remSize), so at 12px they look exactly as before.
