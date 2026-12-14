@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.51
+// @version      1.52
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -535,8 +535,9 @@ const classicCss = `
     -webkit-text-fill-color:#444 !important; }
   body a:not(.button):not([data-kds-btn]):hover { color:#003000 !important;
     -webkit-text-fill-color:#003000 !important; }
-  body h2::before, body h3::before { content:"› "; }
-  body h2.topic-title::before { content:none; }
+  body h2::before, body h3::before { content:none !important; }
+  /* the picture buttons: whatever the forum puts back in them stays hidden, at once */
+  body [data-kds-pic] > :not(img[data-kds-old]) { display:none !important; }
   body h2 > a, body h3 > a { display:inline !important; }
   body .forum_description a:not(#x), body .forum-description a:not(#x)
     { text-decoration:none !important; }
@@ -791,7 +792,6 @@ function classicDress(all) {
   classicActionBar();
   classicTwitter();
   classicBottom();
-  classicBarIcons();
   classicTopicOptions();
   classicThreadBottom();
   classicFastReply();
@@ -921,21 +921,9 @@ function classicToolbar() {
   else iconRow.after(strip);
 }
 
-// the small square of green lines at the start of each green title bar
-function classicBarIcons() {
-  document.querySelectorAll('h2, h3, .alt-block-title').forEach(bar => {
-    if (!bar.offsetHeight || bar.matches('h2.topic-title') || bar.querySelector(':scope > [data-kds-nav]')) return;
-    bar.prepend(navIcon());
-  });
-}
+// the green title bars have no icon at their start any more (the user found it looked bad)
 function navIcon() {
-  const img = document.createElement('img');
-  img.dataset.kdsNav = '1';
-  img.src = oldButtons.navM;
-  img.alt = '';
-  set(img, { width: '8px', height: '8px', border: '0', 'border-radius': '0', 'max-width': 'none',
-             display: 'inline', 'vertical-align': 'middle', margin: '0 6px 2px 0', float: 'none' });
-  return img;
+  return document.createTextNode('');
 }
 
 // profile pages: boxes with green title bars, grey labels beside pale green values
@@ -1234,8 +1222,11 @@ function classicActionBar() {
         group.append(count, pages);
         set(pages, { margin: '0' });
         if (sep) set(sep, { display: 'none' });
+        // Mark topics read on the left (when shown), the count and pages always on the right
         const actions = p.querySelector(':scope > .viewforum-mark-actions');
-        if (actions) set(actions, { 'margin-left': 'auto' });
+        if (actions) { p.prepend(actions); set(actions, { 'margin-left': '0', 'margin-right': 'auto' }); }
+        set(group, { 'margin-left': 'auto' });
+        set(p, { 'justify-content': 'space-between' });
       }
     });
   });
@@ -1259,7 +1250,7 @@ function classicFooter() {
 // the forum's "Read more posts (619 remaining)" button (the innermost element saying so)
 function readMoreButton() {
   const found = [...document.querySelectorAll('a, button, [role="button"], div, span, p, h3, h4')]
-    .filter(el => !el.closest('[data-kds-foot], div.post') && el.textContent.length < 80 &&
+    .filter(el => !el.closest('[data-kds-foot], div.post[id^="p_"]') && el.textContent.length < 80 &&
       /^read more posts\b/i.test(el.textContent.trim()));
   const inner = found.find(el => !found.some(o => o !== el && el.contains(o)));
   return inner ? inner.closest('a, button, [role="button"]') || inner : null;
@@ -1269,7 +1260,7 @@ function readMoreButton() {
 // right straight under the last post; under that "More (619 remaining)" left and the post count right
 function classicThreadBottom() {
   if (!threadId) return;
-  const posts = [...document.querySelectorAll('div.post')];
+  const posts = [...document.querySelectorAll('div.post[id^="p_"]')];
   const lastPost = posts[posts.length - 1];
   if (!lastPost) return;
   const forumMore = readMoreButton();
@@ -1907,6 +1898,36 @@ function sideIcon(src, w, h) {
   return cell;
 }
 
+// a green title bar: the words on the left, a number ("25,532 Members", "1,386 Visitors") on the right
+function barLeftRight(title) {
+  const isCount = e => /^\s*[\d,.]+\s*[kKmM]?\s*[A-Za-z]*\s*$/.test(e.textContent) && /\d/.test(e.textContent);
+  const found = [...title.querySelectorAll('*')].filter(isCount);
+  const count = found.find(e => !found.some(o => o !== e && e.contains(o))) || null;
+  const flex = el => set(el, { display: 'flex', 'align-items': 'center', 'justify-content': 'flex-start',
+    'text-align': 'left', gap: '6px', 'flex-wrap': 'nowrap' });
+  flex(title);
+  const tidy = parent => [...parent.children].forEach(c => {
+    if (!c.textContent.trim() && !c.querySelector('img, svg, i')) return set(c, { display: 'none' });
+    set(c, { flex: '0 1 auto', 'text-align': 'left', margin: '0', width: 'auto', position: 'static' });
+  });
+  tidy(title);
+  if (!count) return;
+  // every box from the bar down to the number lines up, and the number goes to the far right
+  let child = count;
+  while (child.parentElement && child.parentElement !== title) {
+    const up = child.parentElement;
+    flex(up);
+    set(up, { flex: '1 1 auto', width: 'auto' });
+    tidy(up);
+    child = up;
+  }
+  set(count, { 'margin-left': 'auto', 'white-space': 'nowrap', 'text-align': 'right' });
+  if (child !== count) set(child, { 'margin-left': '0' });
+  // the box holding the number stretches, so the number lands at the right edge
+  for (let e = count.parentElement; e && e !== title.parentElement; e = e.parentElement)
+    if (e !== title) set(e, { flex: '1 1 auto' });
+}
+
 function classicSidebar() {
   document.querySelectorAll('.alt_block').forEach(block => {
     const title = block.querySelector('.alt-block-title');
@@ -1937,6 +1958,7 @@ function classicSidebar() {
                  padding: '8px 5px', margin: '0', 'text-transform': 'capitalize' });
     title.querySelectorAll('*').forEach(el => set(el, { color: '#fff',
       '-webkit-text-fill-color': '#fff', 'background-color': 'transparent' }));
+    barLeftRight(title);
     const stats = block.querySelector('.stat-block.statistics');
     if (!stats) return;
     const label = title.querySelector('.alt-block-title-font-bold') || title;
@@ -3454,7 +3476,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.51</div>
+      <div>Version 1.52</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

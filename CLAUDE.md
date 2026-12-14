@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.51. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.52. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.51. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50 and 1.51
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51 and 1.52
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -238,3 +238,9 @@ unsubscribing; the action bar's own button is kept). The forum refills the Like 
 runs (hideInsides), also 300ms-3s after tapping. Lime green (#aed9a7) fills the strips inside each post's dark green
 edge above and below the grey box (div.post background gradient, sizes measured from its children, data-kds-lime).
 Topic list search box and its button both 24px, border-box, level.
+1.52: user: Clyde 1, lime strips, search button, Like fix all good. Thread bottom (1.50) did nothing on the real site: the
+Fast Reply box holds a div.post too, so the "last post" was below the pages; posts are now div.post[id^="p_"] only.
+Picture buttons hide new insides at once by CSS ([data-kds-pic] > :not(img[data-kds-old])), no Like flash. Classic:
+no "›" before titles and no nav_m icon on any green title bar (navIcon() gives nothing, classicBarIcons removed).
+Side box headings (.alt-block-title) words left, a count ("25,532 Members", "1,386 Visitors") right (barLeftRight).
+Topic list line: Mark topics read left (if shown), topic count + pages always right.
