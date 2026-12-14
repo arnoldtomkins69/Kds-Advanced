@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.73
+// @version      1.74
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3584,12 +3584,21 @@ function fxStatus(start) {
 // ---------- Picks reminder ----------
 // on any page, a strip at the top for starred games starting within the hour or on now;
 // tap it to go to the fixture list, × to hide that game's note
-function picksReminder() {
-  if (!cfg.fixtures) return;
+let pickTest = 0;   // time a Settings test note ends
+function picksReminder(test) {
+  if (!cfg.fixtures && !test) return;
   let host = document.querySelector('kds-picknote');
+  if (!test && Date.now() < pickTest) return;   // leave the test note up
   const gone = JSON.parse(sessionStorage.getItem('kdsPickGone') || '[]');
   const soon = [];
-  Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
+  if (test) {
+    // pretend games: one kicking off in 20 minutes, one on now
+    pickTest = Date.now() + 15000;
+    setTimeout(() => { pickTest = 0; picksReminder(); }, 15100);
+    const here = location.pathname + location.search;
+    soon.push({ key: 'test1', start: Date.now() + 20 * 6e4 - 2e4, label: 'Celtic v Hearts (test)', url: here },
+      { key: 'test2', start: Date.now() - 67 * 6e4, label: 'Hull v Tottenham (test)', url: here });
+  } else Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
     if (thread === threadId) return;   // the list itself is on this page
     Object.entries(list.g || {}).forEach(([key, [start, label]]) => {
       const mins = (start - Date.now()) / 6e4;
@@ -3598,6 +3607,7 @@ function picksReminder() {
   });
   soon.sort((a, b) => a.start - b.start);
   if (!soon.length) { if (host) host.remove(); return; }
+  if (test && host) host.remove(), host = null;
   if (!host) {
     host = document.createElement('kds-picknote');
     host.style.display = 'block';
@@ -3641,6 +3651,7 @@ function picksReminder() {
     shut.textContent = '×';
     shut.setAttribute('aria-label', 'Hide');
     shut.addEventListener('click', () => {
+      if (test) { row.remove(); if (!box.children.length) host.remove(); return; }
       sessionStorage.setItem('kdsPickGone', JSON.stringify([...gone, p.key]));
       picksReminder();
     });
@@ -4499,7 +4510,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.73</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.74</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4520,6 +4531,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
         <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
+        <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
         <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -4703,6 +4715,12 @@ function openSettings() {
   q('restoreFile').onchange = () => {
     const file = q('restoreFile').files[0];
     if (file) restoreSettings(file, q('backupNote'));
+  };
+  q('testPicks').onclick = () => {
+    host.remove();
+    picksReminder(true);
+    const note = document.querySelector('kds-picknote');
+    if (note) note.scrollIntoView({ block: 'center' });
   };
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
@@ -5035,7 +5053,7 @@ scoreboard();   // runs before the word filter so it reads real team names
 liveScore();
 fixtureLists(); // likewise: fixture lists read the post as written
 picksReminder();
-setInterval(picksReminder, 30000);
+setInterval(() => picksReminder(), 30000);
 removeTapatalk();
 filterWords();
 highlightWords();
