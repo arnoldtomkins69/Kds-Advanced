@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.60
+// @version      1.61
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1781,7 +1781,14 @@ function classicPostHeaders() {
       'margin-right': '-' + pad.paddingRight, 'margin-bottom': '8px',
       'padding-left': pad.paddingLeft, 'padding-right': pad.paddingRight,
       'padding-top': '4px', 'padding-bottom': '4px', 'border-bottom': '1px solid #fff' });
-    strip.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+    // (not the "..." menu: it needs its own solid box, or the post shows through it)
+    strip.querySelectorAll('*').forEach(el => { if (!el.closest('.dropdown')) set(el, { 'background-color': 'transparent' }); });
+    strip.querySelectorAll('ul.post-buttons').forEach(ul => set(ul, { 'z-index': '30' }));
+    strip.querySelectorAll('ul.post-buttons .dropdown').forEach(d => {
+      set(d, { 'background-color': '#f2f2f2', border: '1px solid #1e3a1e', 'border-radius': '0', 'z-index': '30',
+               'box-shadow': '0 2px 6px rgba(0,0,0,.3)' });
+      d.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+    });
     set(author, { margin: '0', 'font-size': '10px', color: '#000', '-webkit-text-fill-color': '#000' });
   });
 }
@@ -3648,7 +3655,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.60</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.61</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

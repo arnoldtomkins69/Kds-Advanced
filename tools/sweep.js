@@ -101,6 +101,11 @@ const helpers = () => {
         if (!d) return { skip: true };
         d.classList.remove('hidden'); d.style.display = 'block'; c.classList.add('dropdown-visible');
         c.scrollIntoView({ block: 'center' });
+        // the forum's JS (phpBB toggleDropdown) moves a menu back inside the screen; do the same
+        { const W = document.documentElement.clientWidth; d.style.marginLeft = '0';
+          const r = d.getBoundingClientRect();
+          if (r.right + 2 > W) d.style.marginLeft = Math.max(2 - r.left, W - r.right - 2) + 'px';
+          else if (r.left < 2) d.style.marginLeft = (2 - r.left) + 'px'; }
         const name = (c.className.split(/\s+/).find(k => /jump|sort|sr-b|newtopic|profile|nml|share/.test(k)) || 'dd') + i;
         d.setAttribute('data-sweep', name);
         const r = d.getBoundingClientRect();

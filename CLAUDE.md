@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.60. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.61. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -90,7 +90,9 @@ Current version: 1.60. I use Violentmonkey on an Android phone, sometimes with t
   MIDWEEK / WEEKEND match threads list all the week's games and must not get a scoreboard.
 - Posters colour text with inline background/colour spans (TV channel logos); keep those.
 - tools/sweep.js opens every dropdown and the script's panels in every theme on a saved page and reports problems
-  (page errors, low contrast, blue, off screen). Menus going off the screen edge are not real: phpBB's own JS moves them.
+  (page errors, low contrast, blue, off screen). Menus going off the screen edge are not real: phpBB's own JS moves them
+  (the sweep now nudges them back itself). Kds-Test-Pages thread2 is a thread with the forum's JS-built post buttons,
+  "..." menus and reactions (saved on Original, as-shown half cleaned): use it for anything under or inside posts.
 - Before Dec 2026 the real forum's HTML had never been inspected directly. Changes were tested with
   Playwright on mock-up pages, then checked from my screenshots.
 - Settings live in localStorage (keys starting `kds`), so keep the key names to avoid
@@ -100,7 +102,7 @@ Current version: 1.60. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59 and 1.60
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60 and 1.61
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -287,3 +289,7 @@ buttons on its own green (rgb 53,134,57: inbox "New message" button1, Share "Cop
 (data-kds-on-green, not Retro/Classic); green .specialbutton buttons (profile Follow, .zebra) no longer get the white-button
 or dark-theme background swap on the non-old themes (their white writing vanished on Green & White / Sepia). Real markup of
 those pages is in Kds-Test-Pages; Classic's guessed styling for them looked right in the renders.
+1.61 (sweep of thread2, a thread saved on Original with the forum's real post buttons and menus): Classic's "..." menu under
+each post was see-through (the grey post strip cleared every background inside it, the menu's too; the post number, bookmark
+and PM button showed through): the menu now has its own grey box (#f2f2f2, 1px #1e3a1e edge, shadow) and sits above the strip
+(z-index 30). Every other theme passed with the real buttons, menus and reactions.
