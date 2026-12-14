@@ -5,7 +5,8 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const [page, theme, device, extra] = process.argv.slice(2);
 const script = fs.readFileSync('/home/user/Kds-Advanced/kds-themes.user.js', 'utf8');
-const css = fs.readFileSync('real/forum3.css', 'utf8');
+// the page's own stylesheet file (real/<page>.css, from Kds-Test-Pages), else the old shared one
+const css = fs.readFileSync(fs.existsSync(`real/${page}.css`) ? `real/${page}.css` : 'real/forum3.css', 'utf8');
 const fa = 'fa/package/';
 let html = fs.readFileSync(`real/${page}-clean.html`, 'utf8')
   .replace(/(<span class="reaction-emoji[^"]*"[^>]*>)[^<]+(<\/span>)/g, '$1$2')
