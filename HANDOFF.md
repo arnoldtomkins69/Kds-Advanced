@@ -59,8 +59,9 @@ Playwright on saved copies of real pages:
   posts). They were made from the user's "Save this page's code for Claude" uploads. Next time, ask
   the user to upload fresh ones (home, a forum, a thread, a profile) and rebuild the `-clean.html`
   copies: the "as sent" half of the upload with scripts removed.
-- A real Celtic forum page (topic list) was uploaded on 14 Dec 2026 and used as `forum5` (its "as shown"
-  <style> blocks saved as forum3.css). Not kept: ask again next session.
+- Saved real pages now live in the **private** repository `arnoldtomkins69/Kds-Test-Pages` (raw uploads in
+  `raw/`, render-ready copies in `real/`, table of pages in its README). Add it to the session (add_repo) and
+  run render.js from a folder holding its `real/` plus `fa/`. Add new uploads there, never to this public repo.
 - Pages used so far: home3, forum3, live (a locked match thread), deep (live as page 2323 of 2332
   with a "First unread post" link, opened as `viewtopic.php`), midweek, longtest, profile, posting.
 - Before each commit: check every theme (Original, Green & White, Midnight, Black, Sepia, Retro,

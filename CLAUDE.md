@@ -62,6 +62,7 @@ Current version: 1.56. I use Violentmonkey on an Android phone, sometimes with t
   Settings has "Save this page's code for Claude": it downloads a .txt with the page as the
   forum sent it and as shown after the script (scripts and login tokens removed). Ask me to
   upload those files rather than guessing at the HTML.
+  Saved pages are kept in the private repo arnoldtomkins69/Kds-Test-Pages (see its README); use those first.
 - web.archive.org also drops this cloud session's connections. Since 1.24 the script runs on
   archived Kerrydale Street pages (http or https, web.archive.org/web/*kerrydalestreet.co.uk*) only to add a
   "Save page for Claude" button (bottom right); the "as sent" copy uses the archive's id_ address,
