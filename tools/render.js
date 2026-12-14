@@ -25,7 +25,7 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
   p.on('pageerror', e => errors.push(e.message.slice(0, 120)));
   await p.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (u.pathname.startsWith('/posting.php')) return r.fulfill({ contentType: 'text/html', body: '<html><body>' + [':thumbsup:',':lol:',':heart:',':cry:',':mad:',':shock:',':lolhuns:',':carrot:'].map((c,i)=>`<img src="./forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/s${i}.gif" alt="${c}">`).join('') + '</body></html>' });
+    if (u.pathname.startsWith('/posting.php') && u.searchParams.get('mode') === 'smilies' && r.request().resourceType() !== 'document') return r.fulfill({ contentType: 'text/html', body: '<html><body>' + [':thumbsup:',':lol:',':heart:',':cry:',':mad:',':shock:',':lolhuns:',':carrot:'].map((c,i)=>`<img src="./forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/s${i}.gif" alt="${c}">`).join('') + '</body></html>' });
     if (u.pathname.includes('/smilies/')) { const m=u.pathname.match(/\/s(\d)\.gif/); if(!m) return r.abort(); const i=+m[1]; const cols=['#c80','#080','#c00','#08c','#a00','#880','#606','#f80']; return r.fulfill({ contentType:'image/svg+xml', body:`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="9" fill="${cols[i]}"/></svg>`}); }
     if (r.request().resourceType() === 'document') return r.fulfill({ contentType: 'text/html', body: html });
     if (u.pathname.endsWith('font-awesome.min.css')) return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(fa + 'css/font-awesome.min.css') });

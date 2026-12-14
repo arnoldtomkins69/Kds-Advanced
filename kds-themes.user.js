@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.59
+// @version      1.60
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3648,7 +3648,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.59</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.60</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4051,12 +4051,13 @@ function paint(t) {
     }
     if (!t) return;
     // white buttons (Facebook, Google etc) take the theme's panel colour
-    if (el.matches('a, button') &&
+    // (not the forum's green buttons: their writing is white, so they keep their green)
+    if (el.matches('a, button') && !(!oldLook() && el.closest('.specialbutton')) &&
         getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)') {
       set(el, { 'background-color': t[1] });
       el.dataset.kdsBg = '1';
     }
-    if ((current === 'Midnight' || current === 'Black') &&
+    if ((current === 'Midnight' || current === 'Black') && !el.closest('.specialbutton') &&
         !el.matches('img, svg, input, textarea, select, [class*="avatar"]')) {
       const bg = getComputedStyle(el).backgroundColor;
       // newer colours come as color(srgb 0.9 0.9 0.9), from 0 to 1
@@ -4068,8 +4069,12 @@ function paint(t) {
       }
     }
     const link = el.closest('a');
+    // buttons on the forum's own green (New message, Copy link...) keep white writing
+    if (!oldLook() && el.matches('a, button, .button, [class*="theme-background"]') &&
+        getComputedStyle(el).backgroundColor === 'rgb(53, 134, 57)') el.dataset.kdsOnGreen = '1';
     // the forum's green New Topic button keeps white writing
-    const colour = !oldLook() && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
+    const colour = el.closest('[data-kds-on-green]') ||
+      !oldLook() && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
     set(el, { color: colour, '-webkit-text-fill-color': colour, 'text-shadow': 'none' });
     if (link) set(el, { opacity: '1' });
     el.dataset.kds = '1';

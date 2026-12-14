@@ -15,7 +15,9 @@ fs.mkdirSync('sweep', { recursive: true });
 
 // runs in the page: helpers for colour checks
 const helpers = () => {
-  window.__rgb = s => { const m = (s || '').match(/[\d.]+/g); return m ? m.slice(0, 4).map(Number) : null; };
+  window.__rgb = s => { const m = (s || '').match(/[\d.]+/g); if (!m) return null;
+    // newer colours come as color(srgb 0.9 0.9 0.9 / 0.5), from 0 to 1
+    return /^color\(srgb/.test(s) ? m.slice(0, 4).map((v, i) => i < 3 ? v * 255 : +v) : m.slice(0, 4).map(Number); };
   window.__bg = el => {
     for (let e = el; e && e.nodeType === 1; e = e.parentElement || (e.getRootNode().host)) {
       const c = __rgb(getComputedStyle(e).backgroundColor);

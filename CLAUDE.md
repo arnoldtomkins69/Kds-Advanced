@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.59. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.60. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -100,7 +100,7 @@ Current version: 1.59. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58 and 1.59
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59 and 1.60
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -282,3 +282,8 @@ form has no class) hidden: it left an icon and a ▾ after Share.
 in half (the forum's .pagination is overflow auto/hidden; Classic's strip is short): overflow visible there. Current page number
 (.pagination li.active) was dark writing on the green box on Sepia and Black (text fill inherited from the painted list): it keeps
 the forum's white (fill currentColor).
+1.60 (sweep of the uploaded profile, match thread phone/desktop, search, PM inbox/message and reply pages, all themes): forum
+buttons on its own green (rgb 53,134,57: inbox "New message" button1, Share "Copy link" .cp-btn) keep white writing
+(data-kds-on-green, not Retro/Classic); green .specialbutton buttons (profile Follow, .zebra) no longer get the white-button
+or dark-theme background swap on the non-old themes (their white writing vanished on Green & White / Sepia). Real markup of
+those pages is in Kds-Test-Pages; Classic's guessed styling for them looked right in the renders.
