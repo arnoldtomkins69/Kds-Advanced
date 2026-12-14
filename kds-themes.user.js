@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.66
+// @version      1.67
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2981,7 +2981,9 @@ function fixtureLists() {
       const m = line.raw.match(fxMatchLine);
       if (m && Number(m[3]) < 24 && Number(m[4]) < 60 && m[1].length < 40 && m[2].length < 40) {
         games++;
-        items.push({ kind: 'match', line, home: tidy(m[1]), away: tidy(m[2]),
+        // posters pad a highlighted name with hidden dots (".Celtic."): those go
+        const team = t => tidy(t).replace(/^[\s.·:\-]+|[\s.·:\-]+$/g, '');
+        items.push({ kind: 'match', line, home: team(m[1]), away: team(m[2]),
           time: m[3].padStart(2, '0') + ':' + m[4], h: Number(m[3]), min: Number(m[4]),
           rest: fxPoint(line, m.index + m[0].length) });
         return;
@@ -3069,6 +3071,8 @@ function buildFixtures(box, items) {
     .ko { text-align:right; white-space:nowrap; }
     .ko b { display:block; font-size:14px; }
     .st { display:block; font-size:10px; margin-top:2px; opacity:.8; }
+    a.st { color:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; padding:2px 0; }
+    a.st.live { text-decoration:none; }
     .st.live { opacity:1; display:inline-block; background:#1f8f4e; color:#fff; font-weight:bold;
       padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
     .star { width:26px; height:26px; display:flex; align-items:center; justify-content:center; }
@@ -3166,11 +3170,16 @@ function buildFixtures(box, items) {
     if (!tv.textContent.trim() && !tv.querySelector('img')) tv.textContent = '';
     mid.append(tv);
     const ko = make('div', 'ko');
-    ko.append(make('b', '', it.time), make('span', 'st'));
+    // the status is a Google search: the fixture before kick-off, the score while it's on, highlights after
+    const look = make('a', 'st');
+    look.target = '_blank';
+    look.rel = 'noopener';
+    ko.append(make('b', '', it.time), look);
     row.append(star, mid, ko);
     body.append(row);
     const start = new Date(day.date); start.setHours(it.h, it.min, 0, 0);
-    const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time };
+    const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time,
+      teams: it.home + ' v ' + it.away };   // real names for the searches, not swapped
     matches.push(game);
     const show = () => { star.classList.toggle('on', picked.has(key)); };
     show();
@@ -3233,8 +3242,12 @@ function buildFixtures(box, items) {
     matches.forEach(g => {
       const [words, kind] = status(g);
       const st = g.row.querySelector('.st');
-      st.textContent = words;
+      st.textContent = words + ' ›';
       st.className = 'st' + (kind === 'live' ? ' live' : '');
+      const date = g.start.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      const words2 = kind === 'live' ? g.teams + ' score' : kind === 'done' ? g.teams + ' highlights ' + date : g.teams + ' ' + date;
+      st.href = 'https://www.google.com/search?q=' + encodeURIComponent(words2);
+      st.title = kind === 'live' ? 'Check the score' : kind === 'done' ? 'Find highlights' : 'Fixture on Google';
       g.row.classList.toggle('done', kind === 'done');
       if (g.pick && g.pick.isConnected) { g.pick.textContent = words; g.pick.className = 'st' + (kind === 'live' ? ' live' : ''); }
     });
@@ -4079,7 +4092,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.66</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.67</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
