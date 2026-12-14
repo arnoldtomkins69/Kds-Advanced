@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.64. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.65. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -57,7 +57,7 @@ Current version: 1.64. I use Violentmonkey on an Android phone, sometimes with t
   competition headings (short lines followed by games), rows with a star, teams, the poster's channel spans copied as
   they are (Range.cloneContents) and kick-off + "in 2h 9m" / "Live now" (until 115 min after) / "Finished", every 30s.
   Celtic games bold with a green edge. Starred games in kdsPicks {t123: {k: ['Mon 14/12|Hull v Tottenham'], time}}
-  (newest 30), listed in "My picks" at the top (tap jumps there). "Show as posted" toggles back. Posts with a quote skipped.
+  (newest 5), listed in "My picks" at the top (tap jumps there). "Show as posted" toggles back. Posts with a quote skipped.
   Real posts (Kds-Test-Pages midwk1, wkend1; authors differ): days "Mon 14/12" or "Saturday 12th" (no month: the nearest
   such date with that weekday), competitions as bold or underlined lines, "Team v Team 15:00<tab>" with channel spans
   (sky = blue/red spans with hidden "." spacers: posters' colours, kept), "Selected other televised" note lines, and
@@ -113,7 +113,7 @@ Current version: 1.64. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63 and 1.64
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64 and 1.65
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -313,3 +313,4 @@ right; the list card (.ttg-ui-card, the forum pulls it 8px out on phones) fits t
 1.64: fixture lists checked on real midweek and weekend threads: "Saturday 12th" days, [+] spoiler groups folded,
 no indent before channels. Fixed a 1.63 bug: trimPosts / closeGaps hid the post holding the list (they can't see writing
 inside kds-fixtures' shadow DOM; it is now in `media` and closeGaps' list), so a list with no links or pictures vanished.
+1.65: picks kept for the newest 5 fixture lists (was 30).

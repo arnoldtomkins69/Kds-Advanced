@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.64
+// @version      1.65
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3021,8 +3021,8 @@ function buildFixtures(box, items) {
     const all = load('kdsPicks', {});
     if (picked.size) all[picksKey] = { k: [...picked], time: Date.now() };
     else delete all[picksKey];
-    // only the newest 30 lists are kept
-    Object.keys(all).sort((a, b) => all[b].time - all[a].time).slice(30).forEach(k => delete all[k]);
+    // only the newest 5 lists are kept
+    Object.keys(all).sort((a, b) => all[b].time - all[a].time).slice(5).forEach(k => delete all[k]);
     save('kdsPicks', all);
   };
 
@@ -4077,7 +4077,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.64</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.65</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
