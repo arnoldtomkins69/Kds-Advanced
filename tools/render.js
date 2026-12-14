@@ -34,6 +34,12 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
       return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
         body: fs.existsSync(f) ? fs.readFileSync(f) : '{"events":[]}' });
     }
+    // BBC scores data: saved real replies in Kds-Test-Pages/bbc/<yyyymmdd>.json (BBC_DIR), else no games
+    if (u.hostname === 'web-cdn.api.bbci.co.uk') {
+      const f = (process.env.BBC_DIR || '/home/user/kds-test-pages/bbc') + '/' + (u.searchParams.get('selectedStartDate') || '').replace(/-/g, '') + '.json';
+      return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+        body: fs.existsSync(f) ? fs.readFileSync(f) : '{"eventGroups":[]}' });
+    }
     if (r.request().resourceType() === 'document') return r.fulfill({ contentType: 'text/html', body: html });
     if (u.pathname.endsWith('font-awesome.min.css')) return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(fa + 'css/font-awesome.min.css') });
     const font = u.pathname.match(/fonts\/(fontawesome-webfont\.\w+)/);

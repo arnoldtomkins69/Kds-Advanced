@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.74
+// @version      1.75
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2508,27 +2508,14 @@ const espnDates = start => {
 };
 
 const espnMem = {};
-// one league's games on one day, trimmed to what's needed; finished days kept for the session
-function espnDay(league, ymd) {
-  const key = league + '|' + ymd;
+// one day's games from a feed, trimmed to what's needed (parse); finished days kept for the session
+function scoreDay(key, url, parse) {
   const hit = espnMem[key];
   if (hit && (hit.done || Date.now() - hit.at < 50e3)) return hit.wait || Promise.resolve(hit.events);
   const kept = JSON.parse(sessionStorage.getItem('kdsEspn') || '{}')[key];
   if (kept) { espnMem[key] = { events: kept, done: true }; return Promise.resolve(kept); }
-  const wait = fetch(espnBase + league + '/scoreboard?dates=' + ymd).then(r => r.ok ? r.json() : null).then(d => {
-    const events = ((d && d.events) || []).map(e => {
-      const c = (e.competitions || [])[0] || {};
-      const st = e.status || {};
-      return {
-        id: e.id, start: Date.parse(e.date), state: (st.type || {}).state, detail: (st.type || {}).shortDetail || '',
-        clock: st.displayClock || '',
-        teams: (c.competitors || []).map(x => ({ id: x.team.id, score: x.score,
-          names: [x.team.displayName, x.team.shortDisplayName, x.team.abbreviation, x.team.location, x.team.name] })),
-        goals: (c.details || []).filter(g => g.scoringPlay && !g.shootout).map(g => ({ team: (g.team || {}).id,
-          min: (g.clock || {}).displayValue || '', og: g.ownGoal, pen: g.penaltyKick,
-          who: ((g.athletesInvolved || [])[0] || {}).shortName || '' }))
-      };
-    });
+  const wait = fetch(url).then(r => r.ok ? r.json() : null).then(d => {
+    const events = d ? parse(d) : [];
     const done = events.length > 0 && events.every(e => e.state === 'post');
     espnMem[key] = { events, at: Date.now(), done };
     if (done) try {
@@ -2541,11 +2528,73 @@ function espnDay(league, ymd) {
   espnMem[key] = { events: hit ? hit.events : [], at: Date.now(), wait };
   return wait;
 }
+// one league's games on one day from ESPN
+function espnDay(league, ymd) {
+  return scoreDay(league + '|' + ymd, espnBase + league + '/scoreboard?dates=' + ymd, d => (d.events || []).map(e => {
+      const c = (e.competitions || [])[0] || {};
+      const st = e.status || {};
+      return {
+        id: e.id, start: Date.parse(e.date), state: (st.type || {}).state, detail: (st.type || {}).shortDetail || '',
+        clock: st.displayClock || '',
+        teams: (c.competitors || []).map(x => ({ id: x.team.id, score: x.score,
+          names: [x.team.displayName, x.team.shortDisplayName, x.team.abbreviation, x.team.location, x.team.name] })),
+        goals: (c.details || []).filter(g => g.scoringPlay && !g.shootout).map(g => ({ team: (g.team || {}).id,
+          min: (g.clock || {}).displayValue || '', og: g.ownGoal, pen: g.penaltyKick,
+          who: ((g.athletesInvolved || [])[0] || {}).shortName || '' }))
+      };
+  }));
+}
+// every game on one (UK) day from the BBC's scores page data: Scottish League One/Two and the
+// lower leagues too, so it is asked first and ESPN only for games it hasn't got
+const bbcBase = 'https://web-cdn.api.bbci.co.uk/wc-poll-data/container/sport-data-scores-fixtures';
+function bbcDay(ymd) {
+  const iso = ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6);
+  const t = ymdOf(new Date());
+  const url = bbcBase + '?selectedEndDate=' + iso + '&selectedStartDate=' + iso + '&todayDate=' +
+    t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6) +
+    '&urn=urn%3Abbc%3Asportsdata%3Afootball%3Atournament-collection%3Acollated';
+  return scoreDay('bbc|' + ymd, url, d => (d.eventGroups || []).flatMap(g => (g.secondaryGroups || [])
+    .flatMap(sg => sg.events || [])).map(e => {
+      const label = ((e.periodLabel || {}).value || (e.statusComment || {}).value || '').trim();
+      const off = /postpon|cancel|abandon|suspend/i.test(e.status + ' ' + label);
+      const state = off || e.status === 'PostEvent' ? 'post' : e.status === 'PreEvent' ? 'pre' : 'in';
+      const ht = state === 'in' && /^(HT|half.?time)$/i.test(label);
+      const side = which => {
+        const x = e[which] || {};
+        const p = (e.participants || []).find(q => q.alignment === which) || {};
+        return { id: x.id || p.id, score: x.score != null ? x.score : p.score,
+          names: [x.fullName, x.shortName, ((p.name || {}).fullName), ((p.name || {}).shortName)].filter(Boolean),
+          goals: (x.actions || []).filter(a => a.actionType === 'goal').flatMap(a => (a.actions || []).map(g => ({
+            team: x.id || p.id, min: ((g.timeLabel || {}).value || ''), og: /own/i.test(g.type), pen: /pen/i.test(g.type),
+            who: a.playerName || '' }))) };
+      };
+      const home = side('home'), away = side('away');
+      return { id: e.id, start: Date.parse(e.startDateTime || (e.date || {}).iso), state,
+        detail: ht ? 'HT' : off ? label.replace(/^match\s+/i, '') : label, clock: label,
+        teams: [home, away].map(({ id, score, names }) => ({ id, score: score == null ? '' : String(score), names })),
+        goals: [...home.goals, ...away.goals].sort((a, b) => parseInt(a.min) - parseInt(b.min)) };
+    }));
+}
+// a game from the BBC, else ESPN (league from the fixture heading, or Celtic's competitions)
+async function findScore(home, away, start, days, leagues) {
+  for (const ymd of days) {
+    const found = espnFindGame(await bbcDay(ymd), home, away, start);
+    if (found) return Object.assign(found, { from: 'bbc', ymd });
+  }
+  for (const league of leagues) {
+    for (const ymd of days) {
+      const found = espnFindGame(await espnDay(league, ymd), home, away, start);
+      if (found) return Object.assign(found, { from: league, ymd });
+    }
+  }
+  return null;
+}
+const dayOf = (from, ymd) => from === 'bbc' ? bbcDay(ymd) : espnDay(from, ymd);
 
 // how alike two team names are, 0 to 1 ("Man City" / "Manchester City" 1, "Hull" / "Hull City" .5)
 const teamAliases = { hibs: 'hibernian', sevco: 'rangers', huns: 'rangers', man: 'manchester', utd: 'united',
   spurs: 'tottenham', wolves: 'wolverhampton', sth: 'south', psg: 'paris saint germain', atletico: 'atletico',
-  inter: 'internazionale', koln: 'cologne', ict: 'inverness', qots: 'queen south', lyonnais: 'lyon', olympique: '' };
+  inter: 'internazionale', koln: 'cologne', ict: 'inverness', qots: 'queen south', lyonnais: 'lyon', olympique: '', monchengladbach: 'gladbach' };
 const teamWords = name => (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').flatMap(w => (teamAliases[w] || w).split(' '))
   .filter(w => w && !/^(fc|afc|cf|the|of|club|sc|ac)$/.test(w));
@@ -2640,12 +2689,8 @@ function liveScore() {
       const day = new Date(await matchDay());
       if (isNaN(day)) return;
       const days = [ymdOf(day), ymdOf(new Date(+day + 864e5))];
-      for (const league of celticLeagues) {
-        for (const ymd of days) {
-          const found = espnFindGame(await espnDay(league, ymd), home, away);
-          if (found && found.ev.state === 'post') return espnBoard(found, home, away, namesIn(last));
-        }
-      }
+      const found = await findScore(home, away, 0, days, celticLeagues);
+      if (found && found.ev.state === 'post') espnBoard(found, home, away, namesIn(last));
     })();
     return;
   }
@@ -2656,16 +2701,11 @@ function liveScore() {
     if (!espn && Date.now() - searched > 5 * 6e4) {
       searched = Date.now();
       const days = [ymdOf(new Date()), ymdOf(new Date(Date.now() - 864e5))];
-      for (const league of celticLeagues) {
-        for (const ymd of days) {
-          const found = espnFindGame(await espnDay(league, ymd), home, away);
-          if (found && found.ev.state !== 'pre') { espn = { league, ymd, id: found.ev.id }; break; }
-        }
-        if (espn) break;
-      }
+      const found = await findScore(home, away, 0, days, celticLeagues);
+      if (found && found.ev.state !== 'pre') espn = { from: found.from, ymd: found.ymd, id: found.ev.id };
     }
     if (!espn) return false;
-    const found = espnFindGame((await espnDay(espn.league, espn.ymd)).filter(e => e.id === espn.id), home, away);
+    const found = espnFindGame((await dayOf(espn.from, espn.ymd)).filter(e => e.id === espn.id), home, away);
     if (!found) return false;
     espnBoard(found, home, away, namesIn(last));
     if (found.ev.state === 'post') clearInterval(timer);
@@ -3505,19 +3545,27 @@ function buildFixtures(box, items) {
     asked = Date.now();
     try {
       const now = Date.now();
-      const jobs = {};
-      matches.filter(g => g.start <= now + 5 * 6e4 && g.start > now - 3 * 864e5 &&
-          (picked.has(g.key) || !g.row.closest('.shut')) && !(g.live && g.live[1] === 'done'))
-        .forEach(g => espnDates(g.start).forEach(d => (jobs[g.league + '|' + d] = jobs[g.league + '|' + d] || []).push(g)));
-      await Promise.all(Object.entries(jobs).map(async ([job, games]) => {
-        const [league, ymd] = job.split('|');
-        const events = await espnDay(league, ymd);
-        games.forEach(g => {
-          const found = espnFindGame(events, g.home, g.away, +g.start);
-          const words = found && espnWords(found);
-          if (words) g.live = words;
-        });
-      }));
+      const want = matches.filter(g => g.start <= now + 5 * 6e4 && g.start > now - 3 * 864e5 &&
+          (picked.has(g.key) || !g.row.closest('.shut')) && !(g.live && g.live[1] === 'done'));
+      // the BBC first (one list a day, every league); ESPN for whatever it hasn't got
+      const ask = async (games, dates, day) => {
+        const jobs = {};
+        games.forEach(g => dates(g).forEach(d => (jobs[d] = jobs[d] || []).push(g)));
+        const missing = new Set(games);
+        await Promise.all(Object.entries(jobs).map(async ([job, list]) => {
+          const events = await day(job);
+          list.forEach(g => {
+            const found = espnFindGame(events, g.home, g.away, +g.start);
+            if (!found) return;
+            missing.delete(g);
+            const words = espnWords(found);
+            if (words) g.live = words;
+          });
+        }));
+        return [...missing];
+      };
+      const left = await ask(want, g => [ymdOf(new Date(g.start))], ymd => bbcDay(ymd));
+      await ask(left, g => espnDates(g.start).map(d => g.league + '|' + d), job => espnDay(...job.split('|')));
     } finally {
       asking = false;
     }
@@ -4510,7 +4558,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.74</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.75</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

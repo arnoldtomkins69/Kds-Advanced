@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.74. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.75. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -38,6 +38,14 @@ Current version: 1.74. I use Violentmonkey on an Android phone, sometimes with t
   (espnLeagueList, else 'all'), started games on open days and picks get "1-0 · 67'" (live pill) / "2-1 FT" every minute.
   ESPN has no Scottish League One/Two. Saved real replies: Kds-Test-Pages espn/<league>_<date>.json (tools/render.js serves
   them, ESPN_DIR to override).
+- BBC scores first (1.75): https://web-cdn.api.bbci.co.uk/wc-poll-data/container/sport-data-scores-fixtures?selectedStartDate=
+  YYYY-MM-DD&selectedEndDate=same&todayDate=...&urn=urn:bbc:sportsdata:football:tournament-collection:collated (the BBC scores
+  page's own data; CORS *, unofficial). One reply per UK day holds every league, Scottish League One/Two, Highland/Lowland and
+  National League included: eventGroups[].secondaryGroups[].events[] with status PreEvent/PostEvent/Postponed (live assumed
+  MidEvent, label in periodLabel: not yet seen), home/away {id, fullName, shortName, score, actions[] goal / card with
+  timeLabel "90'+2" and type Goal / Penalty / Own Goal (listed under the team that benefits)}. bbcDay() gives the same
+  shape as espnDay() (shared scoreDay() cache, key bbc|ymd); findScore() tries the BBC then ESPN. Fixture lists ask the BBC
+  per day and ESPN only for games it hasn't got. Saved real replies: Kds-Test-Pages bbc/<yyyymmdd>.json (render.js, BBC_DIR).
 - Custom title banners (phone picture or links), banner visibility setting, and a special
   picture on 25 May with a test button.
 - Bookmarks showing poster, thread title and time. Outline icon, filled green when saved.
@@ -131,7 +139,7 @@ Current version: 1.74. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73 and 1.74
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74 and 1.75
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -347,3 +355,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   agree, else ESPN surnames ("C. Durán" -> "Durán"); title names tidied by scorerName() ("Høgh! pen" -> "Høgh (pen)").
 1.74: Settings → Posts and threads: "Test picks reminder" closes Settings and shows a pretend kds-picknote (one game in 20m,
   one Live now) for 15s; picksReminder(test), the 30s check leaves it alone meanwhile, × just removes the row (nothing saved).
+1.75: BBC scores first, ESPN as backup (see What it does): weekend list 96 of 97 scored (ESPN alone 87; the other
+  was postponed), Scottish League One/Two included. Live BBC format guessed (no game was on), checked with a faked reply only.
