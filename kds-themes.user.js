@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.54
+// @version      1.55
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -779,6 +779,7 @@ function classicDress(all) {
   classicPosterDetails();
   classicCompactPosts();
   classicStripFit();
+  classicPinCorner();
   classicHeadings();
   classicLastPosts();
   classicSidebar();
@@ -1139,6 +1140,7 @@ function classicActionBar() {
   document.querySelectorAll('.action-bar.bar-top, .action-bar.bar-bottom').forEach(barTop => {
     if (!barTop.querySelector('#forum-search, .newtopic-button-container')) return;
     if (barTop.matches('.bar-bottom') && threadId) return;
+    if (barTop.matches('.bar-bottom')) barTop.dataset.kdsBottomline = '1';
     set(barTop, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px 14px',
                   padding: '4px 0', margin: '6px 0', 'min-height': '0', height: 'auto' });
     [...barTop.children].forEach(el => set(el, { margin: '0', float: 'none', 'min-height': '0' }));
@@ -1184,8 +1186,15 @@ function classicActionBar() {
       set(jump, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'margin-left': 'auto' });
       jump.querySelectorAll('*').forEach(c => { if (!c.closest('.dropdown')) set(c, { 'font-size': '11px',
         'font-family': 'Verdana, sans-serif', padding: '2px 0', 'min-height': '0', height: 'auto' }); });
-      const row = jump.parentElement;
-      if (row && row !== document.body) set(row, { display: 'flex', 'justify-content': 'flex-end',
+      // on the bottom strip's NEW TOPIC line, at the right; its old row hidden once empty
+      const bottom = document.querySelector('.action-bar.bar-bottom[data-kds-bottomline]');
+      const old = jump.parentElement;
+      if (bottom && !bottom.contains(jump)) {
+        bottom.appendChild(jump);
+        if (old && old !== document.body && !showsSomething(old)) { set(old, { display: 'none' }); hideEmptyUp(old); }
+        return;
+      }
+      if (old && old !== document.body && !bottom) set(old, { display: 'flex', 'justify-content': 'flex-end',
         'align-items': 'center', margin: '4px 0', padding: '0', 'min-height': '0' });
     });
     // "Mark topics read • 46974 topics" and the page numbers on one line underneath
@@ -1931,6 +1940,20 @@ function classicStripFit() {
     if (Math.abs(left - right) < 1.5 || left + right < 0) return;
     const now = parseFloat(getComputedStyle(av).left) || 0;
     av.style.setProperty('left', (now + (left + right) / 2 - left) + 'px', 'important');
+  });
+}
+
+// my pin button in the top right corner of each topic's box, the title kept clear of it
+function classicPinCorner() {
+  document.querySelectorAll('ul.topiclist li.row [data-kds-pin]').forEach(pin => {
+    const li = pin.closest('li.row');
+    if (pin.dataset.kdsCorner) return;
+    pin.dataset.kdsCorner = '1';
+    li.appendChild(pin);
+    if (getComputedStyle(li).position === 'static') set(li, { position: 'relative' });
+    set(pin, { position: 'absolute', top: '6px', right: '6px', margin: '0', 'z-index': '3' });
+    const dt = li.querySelector('dt') || li;
+    set(dt, { 'padding-right': '30px', 'box-sizing': 'border-box' });
   });
 }
 
@@ -3542,72 +3565,103 @@ function openSettings() {
       .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
         background:#000c; padding:12px; }
       .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
-        border:3px solid #018749; border-radius:14px; padding:14px;
-        font:15px sans-serif; }
-      label { display:block; margin:12px 0 4px; font-weight:bold; }
-      .check { font-weight:normal; }
+        border:3px solid #018749; border-radius:14px; padding:0 0 12px;
+        font:15px sans-serif; accent-color:#018749; overflow:hidden; }
+      .head { display:flex; justify-content:space-between; align-items:baseline; padding:12px 14px 8px;
+        border-bottom:2px solid #018749; }
+      .head b { font-size:18px; } .head span { font-size:12px; color:#555; -webkit-text-fill-color:#555; }
+      details { border-bottom:1px solid #ddd; padding:0 14px; }
+      summary { list-style:none; cursor:pointer; padding:12px 0; font-weight:bold; font-size:16px;
+        display:flex; justify-content:space-between; align-items:center; }
+      summary::-webkit-details-marker { display:none; }
+      summary::after { content:"▸"; color:#018749; -webkit-text-fill-color:#018749; font-size:14px; }
+      details[open] summary::after { content:"▾"; }
+      details[open] { padding-bottom:10px; background:#f6faf6; }
+      label { display:block; margin:10px 0 4px; font-weight:bold; font-size:14px; }
+      .check { font-weight:normal; display:flex; gap:10px; align-items:flex-start; margin:8px 0; font-size:15px; }
+      .check input { width:20px; height:20px; margin:1px 0 0; flex:none; accent-color:#018749; }
+      .note { font-size:12px; color:#555; -webkit-text-fill-color:#555; }
       textarea, select, input[type=text], input[type=time] { width:100%; margin-bottom:6px; box-sizing:border-box; font-size:15px;
-        background:#fff; color:#000; }
-      button { margin:14px 8px 0 0; padding:10px 18px; border-radius:10px;
-        border:2px solid #018749; background:#fff; font-size:15px; }
+        background:#fff; color:#000; border:1px solid #999; border-radius:6px; padding:6px; }
+      button { margin:8px 8px 0 0; padding:8px 14px; border-radius:10px;
+        border:2px solid #018749; background:#fff; color:#000; -webkit-text-fill-color:#000; font-size:14px; }
+      .foot { display:flex; gap:8px; padding:12px 14px 0; }
+      .foot button { flex:1; margin:0; padding:10px; font-size:15px; }
+      #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <label>Word filter (one per line: word = new word)</label>
-      <textarea id="swaps" rows="5"></textarea>
-      <label>Highlight words (separate with commas)</label>
-      <textarea id="highlights" rows="2"></textarea>
-      <label>Scoreboard</label>
-      <select id="board">
-        <option value="on">On</option>
-        <option value="off">Off</option>
-        <option value="windraw">Wins and draws only</option>
-        <option value="wins">Just wins</option>
-      </select>
-      <label>Banner picture from your phone</label>
-      <input type="file" id="pic" accept="image/*">
-      <div id="picNote"></div>
-      <button id="removePic">Remove phone picture</button>
-      <label>Banner image links (one per line)</label>
-      <textarea id="banner" rows="3"></textarea>
-      <label>Show banner</label>
-      <select id="bannerShow">
-        <option value="all">On every page</option>
-        <option value="main">Hide everywhere but the main page</option>
-        <option value="never">Hide always</option>
-      </select>
-      <label class="check"><input type="checkbox" id="noSigs"> Hide signatures</label>
-      <label class="check"><input type="checkbox" id="noAvatars"> Hide avatars</label>
-      <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
-      <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
-      <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
-      <label class="check"><input type="checkbox" id="hideTopBar"> Hide the forum's top bar (logo, search, account) &ndash; not on Original; ☰ has a 👤 Account button</label>
-      <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
-      <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
-      <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
-      <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
-      <label>Night theme</label>
-      <select id="night"></select>
-      <div style="display:flex;gap:8px;align-items:center"><span>From</span>
-        <input type="time" id="nightFrom" style="width:auto;margin:0"><span>to</span>
-        <input type="time" id="nightTo" style="width:auto;margin:0"></div>
-      <label class="check"><input type="checkbox" id="oldReactions"> Show reactions with the forum's own smilies</label>
-      <div id="reactionPicks"></div>
-      <label>Add a shortcut to the taskbar</label>
-      <input type="text" id="linkName" placeholder="Name, e.g. General">
-      <input type="text" id="linkUrl" placeholder="Page address">
-      <button id="addLink">Add shortcut</button>
-      <div id="linkList"></div>
-      <label>Taskbar buttons to show</label>
-      <div id="shown"></div>
-      <button id="testDate">Test 25 May picture</button><br>
-      <label>Backup</label>
-      <button id="backup">Save a backup file</button><button id="restore">Restore from a backup</button>
-      <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
-      <div id="backupNote"></div>
-      <button id="pageCode">Save this page's code for Claude</button>
-      <div id="codeNote"></div>
-      <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.54</div>
+      <div class="head"><b>Settings</b><span>Version 1.55</span></div>
+      <details open><summary>Words</summary>
+        <label>Word filter (one per line: word = new word)</label>
+        <textarea id="swaps" rows="5"></textarea>
+        <label>Highlight words (separate with commas)</label>
+        <textarea id="highlights" rows="2"></textarea>
+      </details>
+      <details><summary>Posts and threads</summary>
+        <label>Scoreboard</label>
+        <select id="board">
+          <option value="on">On</option>
+          <option value="off">Off</option>
+          <option value="windraw">Wins and draws only</option>
+          <option value="wins">Just wins</option>
+        </select>
+        <label class="check"><input type="checkbox" id="noSigs"> Hide signatures</label>
+        <label class="check"><input type="checkbox" id="noAvatars"> Hide avatars</label>
+        <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
+        <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
+        <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
+        <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
+        <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
+        <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
+      </details>
+      <details><summary>Reactions</summary>
+        <label class="check"><input type="checkbox" id="oldReactions"> Show reactions with the forum's own smilies</label>
+        <div id="reactionPicks"></div>
+      </details>
+      <details><summary>Page</summary>
+        <label class="check"><input type="checkbox" id="hideTopBar"> <span>Hide the forum's top bar (logo, search, account)
+          <span class="note">&ndash; not on Original; ☰ has a 👤 Account button</span></span></label>
+        <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+      </details>
+      <details><summary>Night theme</summary>
+        <label>Theme at night</label>
+        <select id="night"></select>
+        <div style="display:flex;gap:8px;align-items:center"><span>From</span>
+          <input type="time" id="nightFrom" style="width:auto;margin:0"><span>to</span>
+          <input type="time" id="nightTo" style="width:auto;margin:0"></div>
+      </details>
+      <details><summary>Banner</summary>
+        <label>Show banner</label>
+        <select id="bannerShow">
+          <option value="all">On every page</option>
+          <option value="main">Hide everywhere but the main page</option>
+          <option value="never">Hide always</option>
+        </select>
+        <label>Banner picture from your phone</label>
+        <input type="file" id="pic" accept="image/*">
+        <div id="picNote" class="note"></div>
+        <button id="removePic">Remove phone picture</button>
+        <label>Banner image links (one per line)</label>
+        <textarea id="banner" rows="3"></textarea>
+        <button id="testDate">Test 25 May picture</button>
+      </details>
+      <details><summary>Taskbar</summary>
+        <label>Buttons to show</label>
+        <div id="shown"></div>
+        <label>Add a shortcut</label>
+        <input type="text" id="linkName" placeholder="Name, e.g. General">
+        <input type="text" id="linkUrl" placeholder="Page address">
+        <button id="addLink">Add shortcut</button>
+        <div id="linkList"></div>
+      </details>
+      <details><summary>Backup and help</summary>
+        <button id="backup">Save a backup file</button><button id="restore">Restore from a backup</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" style="display:none">
+        <div id="backupNote" class="note"></div>
+        <button id="pageCode">Save this page's code for Claude</button>
+        <div id="codeNote" class="note"></div>
+      </details>
+      <div class="foot"><button id="save">Save</button><button id="cancel">Cancel</button></div>
     </div></div>`;
 
   const q = id => root.getElementById(id);
@@ -4125,6 +4179,8 @@ fixes.textContent = `
 // the search is in each forum, and ☰ has an Account button for the forum's account panel
 if (cfg.hideTopBar && current !== 'Original')
   fixes.textContent += '#navbar_home, #page-header > .nv-ph { display:none !important; }';
+// ticks and radio buttons green, not the phone's blue (every theme but Original)
+if (current !== 'Original') fixes.textContent += ' :root { accent-color:#018749; }';
 document.head.appendChild(fixes);
 document.body.append(bar, toggle);
 keepOnScreen();
