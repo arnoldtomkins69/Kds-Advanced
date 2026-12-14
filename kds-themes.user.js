@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.65
+// @version      1.66
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -201,6 +201,7 @@ const cfg = Object.assign({
   nightTo: '07:00',
   lastRead: true,       // offer a way back to where I got to in a thread
   collapseLong: true,   // fold very long posts with a "Show more" button
+  fixtures: true,       // midweek / weekend fixture lists as tidy day-by-day boxes
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
@@ -2963,6 +2964,7 @@ function fxPoint(line, at) {
 }
 
 function fixtureLists() {
+  if (!cfg.fixtures) return;
   document.querySelectorAll('div.post[id^="p_"] .content').forEach(box => {
     if (box.dataset.kdsFixtures || box.closest('#qr_postform') || box.querySelector('blockquote')) return;
     box.dataset.kdsFixtures = 'no';
@@ -4077,7 +4079,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.65</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.66</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4097,6 +4099,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="tapMedia"> Tap to load images and videos</label>
         <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
         <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
+        <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
         <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -4154,7 +4157,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong'];
+    'noTapatalk', 'hideMarkRead', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;

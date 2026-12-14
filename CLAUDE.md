@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.65. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.66. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -51,7 +51,7 @@ Current version: 1.65. I use Violentmonkey on an Android phone, sometimes with t
   Taskbar "📍 Pinned" lists them from any page (with unpin).
 - Green left edge on my own posts and on topics I started (setting markMine, on by default; my name from
   .header-username .username).
-- Fixture lists (1.63): any post whose writing has day lines ("Mon 14/12", "Monday 14th December") and 3+ lines like
+- Fixture lists (1.63, setting fixtures, on by default): any post whose writing has day lines ("Mon 14/12", "Monday 14th December") and 3+ lines like
   "Hull v Tottenham 20:00 <channel spans>" (fixtureLists / buildFixtures, shadow DOM kds-fixtures before the hidden
   .content[data-kds-fixtures=yes]): a bar per day (tap folds; today open with TODAY, TOMORROW tag, past days folded),
   competition headings (short lines followed by games), rows with a star, teams, the poster's channel spans copied as
@@ -113,7 +113,7 @@ Current version: 1.65. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64 and 1.65
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65 and 1.66
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -314,3 +314,4 @@ right; the list card (.ttg-ui-card, the forum pulls it 8px out on phones) fits t
 no indent before channels. Fixed a 1.63 bug: trimPosts / closeGaps hid the post holding the list (they can't see writing
 inside kds-fixtures' shadow DOM; it is now in `media` and closeGaps' list), so a list with no links or pictures vanished.
 1.65: picks kept for the newest 5 fixture lists (was 30).
+1.66: Settings → Posts and threads: "Tidy fixture lists" on/off (cfg.fixtures; off leaves the posts as written).
