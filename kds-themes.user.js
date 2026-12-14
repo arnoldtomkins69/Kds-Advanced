@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.49
+// @version      1.50
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -766,6 +766,7 @@ function classicDress(all) {
   classicBottom();
   classicBarIcons();
   classicTopicOptions();
+  classicThreadBottom();
   classicFastReply();
 }
 
@@ -1102,7 +1103,7 @@ function classicBottom() {
     ['KDS', '/site-suggestions-announcements-help-and-feedback-f17/'],
     ['Repository', '/repository-for-exceptional-threads-f18/']]);
   const radio = bar([['Radio Scotland', 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_scotland_fm'],
-    ['Clyde 1', 'https://radioplayer.planetradio.co.uk/'],
+    ['Clyde 1', 'https://radioplayer.planetradio.co.uk/cl1'],
     ['talkSPORT', 'https://talksport.com/']], 'Radio:');
 
   box.append(chooser, trail, forums, radio);
@@ -1219,6 +1220,94 @@ function classicFooter() {
     'font-family': 'Verdana, sans-serif', color: '#000', '-webkit-text-fill-color': '#000',
     'max-width': '760px', 'box-sizing': 'border-box', display: 'block', width: 'auto' });
   footer.prepend(line);
+}
+
+// the forum's "Read more posts (619 remaining)" button (the innermost element saying so)
+function readMoreButton() {
+  const found = [...document.querySelectorAll('a, button, [role="button"], div, span, p, h3, h4')]
+    .filter(el => !el.closest('[data-kds-foot], div.post') && el.textContent.length < 80 &&
+      /^read more posts\b/i.test(el.textContent.trim()));
+  const inner = found.find(el => !found.some(o => o !== el && el.contains(o)));
+  return inner ? inner.closest('a, button, [role="button"]') || inner : null;
+}
+
+// the bottom of a thread tidied like the top: First unread post on the left and the pages on the
+// right straight under the last post; under that "More (619 remaining)" left and the post count right
+function classicThreadBottom() {
+  if (!threadId) return;
+  const posts = [...document.querySelectorAll('div.post')];
+  const lastPost = posts[posts.length - 1];
+  if (!lastPost) return;
+  const forumMore = readMoreButton();
+  let wrap = document.querySelector('[data-kds-foot]');
+  if (!wrap) {
+    const pager = [...document.querySelectorAll('kds-pager:not([data-kds-top])')].pop();
+    if (!pager || !(lastPost.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    const shadow = pager.shadowRoot;
+    wrap = document.createElement('div');
+    wrap.dataset.kdsFoot = '1';
+    const font = { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'white-space': 'nowrap' };
+    const upper = document.createElement('div');
+    set(upper, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 10px',
+                 width: '100%' });
+    const first = shadow && shadow.querySelector('.info a');
+    if (first && first.href) {
+      const unread = document.createElement('a');
+      unread.href = first.href;
+      unread.textContent = '( ' + first.textContent.trim() + ' )';
+      set(unread, font);
+      upper.appendChild(unread);
+    }
+    pager.dataset.kdsBottom = '1';
+    upper.appendChild(pager);
+    set(pager, { flex: '0 1 auto', margin: '0 0 0 auto', width: 'auto', 'min-width': '0' });
+    const lower = document.createElement('div');
+    set(lower, { display: 'flex', 'align-items': 'center', gap: '8px', width: '100%', 'margin-top': '6px' });
+    const more = document.createElement('a');
+    more.href = '#';
+    more.dataset.kdsMore = '1';
+    more.addEventListener('click', e => {
+      e.preventDefault();
+      const button = readMoreButton();
+      if (button) button.click();
+    });
+    set(more, { ...font, 'font-size': '12px', 'font-weight': 'bold' });
+    const total = document.createElement('span');
+    total.textContent = shadow ? shadow.querySelector('.total').textContent : '';
+    set(total, { ...font, 'margin-left': 'auto' });
+    lower.append(more, total);
+    wrap.append(upper, lower);
+    set(wrap, { display: 'block', width: '100%', margin: '6px 0 10px', padding: '0', 'box-sizing': 'border-box',
+                'list-style': 'none' });
+  }
+  // "More (619 remaining)" while the forum still has its button; the forum's own one hidden
+  const more = wrap.querySelector('[data-kds-more]');
+  const live = forumMore && !forumMore.hidden && !forumMore.disabled && forumMore.style.display !== 'none' &&
+    !/\b(hidden|d-none|disabled)\b/.test(forumMore.className);
+  if (live) {
+    const left = (forumMore.textContent.match(/\(([\d,]+)\s+remaining\)/i) || [])[1];
+    more.textContent = left ? 'More (' + left + ' remaining)' : 'More';
+    // hidden with the box round it, when that holds nothing else
+    let box = forumMore;
+    while (box.parentElement && box.parentElement !== document.body &&
+           !/\w/.test(box.parentElement.textContent.replace(forumMore.textContent, '')) &&
+           !box.parentElement.querySelector('div.post, [data-kds-foot], kds-pager, form')) box = box.parentElement;
+    box.dataset.kdsMoreSrc = '1';
+    if (!document.getElementById('kds-more-src')) {
+      const css = document.createElement('style');
+      css.id = 'kds-more-src';
+      css.textContent = '[data-kds-more-src] { display:none !important; }';
+      document.head.appendChild(css);
+    }
+  }
+  set(more, { display: live ? 'inline' : 'none' });
+  // straight under the last post, also after more posts have loaded below it
+  const common = posts[0] === lastPost ? lastPost.parentElement
+    : [...function* () { for (let e = posts[0].parentElement; e; e = e.parentElement) yield e; }()]
+      .find(e => e.contains(lastPost));
+  let child = lastPost;
+  while (child.parentElement && child.parentElement !== common) child = child.parentElement;
+  if (child.nextElementSibling !== wrap) child.after(wrap);
 }
 
 // OPTIONS button beside the page numbers in a thread, opening Track / Email / Print this topic
@@ -1642,6 +1731,7 @@ function classicCompactPosts() {
     const spacer = document.createElement('span');
     spacer.dataset.kdsSpacer = '1';
     author.prepend(spacer);
+    author.querySelectorAll('.post-client-type').forEach(i => set(i, { display: 'none' }));
     if (!profile) return;
     // a small copy of the picture on the left
     const pic = profile.querySelector('a.avatar');
@@ -3040,6 +3130,13 @@ function tidyPager() {
         :host([data-kds-top]) .info { display:none; }
         :host([data-kds-top]) .line { justify-content:flex-end; }
         :host([data-kds-top]) .row { text-align:right; white-space:nowrap; }
+        /* bottom of a thread: no "Pages: (n)" lead, First unread and the count sit outside */
+        :host([data-kds-bottom]) .info, :host([data-kds-bottom]) .lead { display:none; }
+        :host([data-kds-bottom]) .line { justify-content:flex-end; }
+        :host([data-kds-bottom]) .row { text-align:right; white-space:nowrap; }
+        @media (max-width: 499px) {
+          :host([data-kds-bottom]) .row a, :host([data-kds-bottom]) .row span { font-size:11px; padding:6px 2px; }
+        }
         @media (max-width: 499px) {
           :host([data-kds-top]) .lead { display:none; }
           :host([data-kds-top]) .row a, :host([data-kds-top]) .row span { font-size:11px; padding:6px 2px; }
@@ -3322,7 +3419,7 @@ function openSettings() {
       <button id="pageCode">Save this page's code for Claude</button>
       <div id="codeNote"></div>
       <button id="save">Save</button><button id="cancel">Cancel</button>
-      <div>Version 1.49</div>
+      <div>Version 1.50</div>
     </div></div>`;
 
   const q = id => root.getElementById(id);

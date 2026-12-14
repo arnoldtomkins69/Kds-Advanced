@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.49. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.50. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,7 @@ Current version: 1.49. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48 and 1.49
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49 and 1.50
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -224,3 +224,11 @@ the theme's writing colour (green on Original, black on Classic), green and fill
 either (no pager, Share back, no bookmarks). On viewtopic.php without t=, threadId comes from the page: .topic_data_for_js
 data-topic TOPIC_ID, else form#topic-search input[name=t], else the h2.topic-title link; page links are matched with
 hereKey() (threadId, else key(location)).
+1.50: user confirmed on the phone: links to posts/unread open as tidied threads, Classic thread top and post strip, bookmark
+icon, Account button, ☰ at any zoom. Clyde 1 -> https://radioplayer.planetradio.co.uk/cl1 (bare address was a 404).
+Classic thread bottom tidied like the top ([data-kds-foot], placed straight after the last post and moved there again when
+more posts load): "( First unread post )" left and the pages right (bottom kds-pager has data-kds-bottom: no "Pages: (n)"
+lead, no info line), then "More (619 remaining)" left (clicks the forum's hidden "Read more posts (n remaining)" button,
+found by its words; its empty box hidden too, [data-kds-more-src]) and the post count right. Device icon
+(.post-client-type) now hidden on follow-on posts too. Tested on a mock page only: the real "Read more posts" markup
+hasn't been seen.
