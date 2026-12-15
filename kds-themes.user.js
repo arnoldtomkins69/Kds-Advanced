@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.76
+// @version      1.77
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1883,7 +1883,8 @@ function classicCompactPosts() {
           min-height:50px !important; box-sizing:border-box !important; }
         /* top right: the "..." button, then TOP at the very edge, level with each other; a spacer keeps
            the name line clear of them, the lines under it use the full width */
-        p.author[data-kds-compact="follow"] { padding-left:0 !important; min-height:0 !important;
+        /* follow-on posts: no picture, but tall enough for the number and bookmark to sit under TOP */
+        p.author[data-kds-compact="follow"] { padding-left:0 !important; min-height:44px !important;
           padding-top:0 !important; padding-bottom:2px !important; }
         [data-kds-spacer] { display:block !important; float:right; width:92px; height:14px; }
         div.post .pb1[data-kds-compact] > ul.post-buttons { right:48px !important; top:0 !important;
@@ -4723,7 +4724,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.76</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.77</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

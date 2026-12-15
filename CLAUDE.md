@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.76. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.77. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -146,7 +146,7 @@ Current version: 1.76. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75 and 1.76
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76 and 1.77
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -365,3 +365,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.75: BBC scores first, ESPN as backup (see What it does): weekend list 96 of 97 scored (ESPN alone 87; the other
   was postponed), Scottish League One/Two included. Live BBC format guessed (no game was on), checked with a faked reply only.
 1.76: coupon tracker (see What it does). Settings test shows a pretend coupon (won / losing / to play).
+1.77: Classic phones: follow-on posts (same poster again) had "#n" and the bookmark drawn over TOP (their strip was one line, 17px,
+  the number sits in the bottom right corner since 1.54): that strip is now at least 44px tall, number under TOP as on other posts.
