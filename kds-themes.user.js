@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.79
+// @version      1.80
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -507,6 +507,28 @@ const classicCss = `
   /* the New Poll arrow beside NEW TOPIC: the forum draws it white, unseen on the grey */
   .newtopic-button-container .caret::after, .specialbutton .caret::after
     { border-top-color:#003000 !important; }
+  /* members list: lime avatar column, the lighter box full height, lime line between members,
+     rank on its own line, flag top right, PM picture bottom right */
+  ul.member-card-list li.member-row { display:flex !important; align-items:stretch !important; padding:0 !important;
+    margin:0 !important; gap:0 !important; position:relative !important; background:#aed9a7 !important;
+    border:0 !important; border-bottom:3px solid #aed9a7 !important; min-height:0 !important; }
+  ul.member-card-list li.member-row:last-child { border-bottom:0 !important; }
+  ul.member-card-list li.member-row > .avatar-box { flex:0 0 auto !important; align-self:center !important;
+    margin:0 12px !important; background:transparent !important; }
+  ul.member-card-list li.member-row > .username-box { flex:1 1 auto !important; align-self:stretch !important;
+    background:#efefef !important; margin:0 !important; padding:8px 64px 8px 10px !important; min-width:0 !important;
+    position:relative !important; min-height:62px !important; box-sizing:border-box !important; }
+  ul.member-card-list .username-row { display:block !important; margin:0 0 2px !important; }
+  ul.member-card-list .username-row .profile-rank-name { display:block !important; background:transparent !important;
+    padding:0 !important; margin:1px 0 0 !important; max-width:none !important; white-space:normal !important;
+    overflow:visible !important; font-weight:normal !important; border:0 !important; height:auto !important;
+    line-height:1.4 !important; }
+  ul.member-card-list .username-row .user-agent-icon { margin:0 0 0 5px !important; vertical-align:middle !important; }
+  ul.member-card-list img.national-flag { position:absolute !important; top:8px !important; right:8px !important;
+    height:14px !important; width:auto !important; margin:0 !important; }
+  ul.member-card-list .ttg-content-row-meta { background:transparent !important; }
+  ul.member-card-list .message-box { position:absolute !important; right:8px !important; bottom:8px !important; z-index:2 !important;
+    margin:0 !important; padding:0 !important; width:auto !important; background:transparent !important; }
   body li.row { border-color:#fff !important; }
   body li.header, body li.header * { font-weight:bold !important; }
   .kds-hdr::before, .kds-hdr::after
@@ -683,6 +705,13 @@ function classicDress(all) {
       b.dataset.kdsMsg = '1';
       oldPicture(b, oldButtons.pm, 'Message');
     }
+  });
+  // members list: the device icon straight after the name (the rank goes on its own line)
+  document.querySelectorAll('li.member-row .username-row').forEach(row => {
+    const icon = row.querySelector('.user-agent-icon'), name = row.querySelector('a.username');
+    if (!icon || !name) return;
+    const after = name.parentElement !== row && name.parentElement.parentElement === row ? name.parentElement : name;
+    if (after.nextElementSibling !== icon) after.after(icon);
   });
   document.querySelectorAll('a.specialbutton').forEach(b => {
     const words = b.textContent.trim();
@@ -4840,7 +4869,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.79</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.80</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
