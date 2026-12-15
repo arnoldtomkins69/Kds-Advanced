@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.78
+// @version      1.79
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4237,7 +4237,8 @@ function trimPosts() {
   all.forEach(label => {
     const post = postBox(label, all);
     post.querySelectorAll('div, p, ins, aside, iframe').forEach(el => {
-      if (parseFloat(getComputedStyle(el).minHeight) > 40)
+      // tall empty boxes (adverts) lose their height; not the script's own post strip
+      if (parseFloat(getComputedStyle(el).minHeight) > 40 && !el.closest('[data-kds-compact]'))
         set(el, { 'min-height': '0' });
       if (el.offsetHeight < 60 || el.innerText.trim()) return;
       if (hasPicture(el)) return;
@@ -4839,7 +4840,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.78</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.79</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
