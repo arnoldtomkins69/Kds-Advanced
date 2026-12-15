@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.77. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.78. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -92,7 +92,8 @@ Current version: 1.77. I use Violentmonkey on an Android phone, sometimes with t
   winning / losing / void (postponed) / '' from the BBC/ESPN score; ✓ green, ✗ red. A "Coupon: 1 won · 2 winning · 3 to
   play" line with "Acca alive / losing / lost / won!" (2+ bets) tops My picks and, per list, the picks reminder, which now
   fetches scores itself (noteFetch, findScore, every 50s+) and keeps games with a bet until 150 min after kick-off.
-  Each fixture list is its own coupon. No odds or stakes.
+  Each fixture list is its own coupon. No odds or stakes. Since 1.78 a game can have several bets (+ beside the chooser;
+  b[key] is a code or an array of codes, betList/betsState: all must come in, any lost = lost).
 - Letter avatars (1.69, every theme but Original): .ttg-default-avatar colours come from inline --ttg-default-avatar-start/-end;
   blue or violet ones (hue 185-290) swapped for greens (noBlueAvatars, avatarGreens), data-kds-noblue.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
@@ -146,7 +147,7 @@ Current version: 1.77. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76 and 1.77
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77 and 1.78
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -367,3 +368,11 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.76: coupon tracker (see What it does). Settings test shows a pretend coupon (won / losing / to play).
 1.77: Classic phones: follow-on posts (same poster again) had "#n" and the bookmark drawn over TOP (their strip was one line, 17px,
   the number sits in the bottom right corner since 1.54): that strip is now at least 44px tall, number under TOP as on other posts.
+1.78: line under "My pinned topics" where they end (li[data-kds-pinhead=end], not Classic: it has Forum Topics there). My picks
+  (fixture list) and the picks reminder fold from their header, remembered in localStorage kdsPickFold {list, note} until opened
+  again; folded My picks still shows the coupon line. Several bets per game (+). Fixture list / reminder tint, Celtic edge and live
+  pill follow the theme (fxTheme: amber Midnight, brown Sepia, green others). Settings: "Hide Mark forums read" (hideMarkForums;
+  hideMarkRead is now topics only; the home page's div.button box goes too). Classic: home page New topic (span.specialbutton
+  dropdown) gets the NEW TOPIC picture; members list (memberlist.php, not viewprofile) Message buttons get the PM picture
+  (members list markup not seen, matched on the word Message); New Poll arrow (.caret::after, white) dark green; topic rows'
+  avatar + replies/views column centred down the row (dt flex, align-items center).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.77
+// @version      1.78
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -192,6 +192,7 @@ const cfg = Object.assign({
   bannerShow: 'all',   // 'all', 'main' or 'never'
   noTapatalk: false,
   hideMarkRead: false,
+  hideMarkForums: false,
   hideTopBar: true,     // hide the forum's top bar (logo, search, account); ☰ has an Account button
   oldReactions: true,   // the forum's own smilies in place of the reaction emojis
   reactionPicks: {},    // reaction -> smiley code you chose, e.g. { sad: ':cry:' }
@@ -503,6 +504,9 @@ function retroDress() {
 
 // ---------- Classic theme: the 2008 board ----------
 const classicCss = `
+  /* the New Poll arrow beside NEW TOPIC: the forum draws it white, unseen on the grey */
+  .newtopic-button-container .caret::after, .specialbutton .caret::after
+    { border-top-color:#003000 !important; }
   body li.row { border-color:#fff !important; }
   body li.header, body li.header * { font-weight:bold !important; }
   .kds-hdr::before, .kds-hdr::after
@@ -668,6 +672,18 @@ document.addEventListener('click', e => {
 function classicDress(all) {
   // the old pictures for New Topic, Post Reply and each post's Quote
   // (only on the links themselves: New Topic sits in a wrapper that also reads "New Topic")
+  // the home page's New topic (a menu of forums, not a link): the same picture
+  document.querySelectorAll('span.specialbutton.member_post_new_topic').forEach(b => {
+    if (/^new topic$/i.test(b.textContent.trim()) || b.dataset.kdsPic) oldPicture(b, oldButtons.topic, 'New Topic');
+  });
+  // the members list's Message buttons: the PM picture from under the posts
+  if (/memberlist\.php/.test(location.pathname) && !/mode=viewprofile/.test(location.search)) document.querySelectorAll('a, button').forEach(b => {
+    if (b.closest('kds-settings, nav#menu')) return;
+    if (/^message$/i.test(b.textContent.trim()) || (b.dataset.kdsPic && b.dataset.kdsMsg)) {
+      b.dataset.kdsMsg = '1';
+      oldPicture(b, oldButtons.pm, 'Message');
+    }
+  });
   document.querySelectorAll('a.specialbutton').forEach(b => {
     const words = b.textContent.trim();
     if (/^new topic$/i.test(words)) oldPicture(b, oldButtons.topic, 'New Topic');
@@ -2043,9 +2059,13 @@ function classicTopicRows() {
     const col = [...dt.querySelectorAll(':scope > .posteravatar')].find(c => getComputedStyle(c).display !== 'none' || c.contains(stats));
     if (!col) return;
     if (stats && !col.contains(stats)) col.appendChild(stats);
-    set(col, { display: 'flex', 'flex-direction': 'column', 'align-items': 'center', float: 'left',
+    // the column sits in the middle of the row's height, however tall the title makes it
+    set(col, { display: 'flex', 'flex-direction': 'column', 'align-items': 'center', 'justify-content': 'center',
+               float: 'none', flex: '0 0 52px', 'align-self': 'center',
                width: '52px', margin: '0 10px 0 0', padding: '0', 'box-sizing': 'border-box' });
-    set(dt, { display: 'flow-root' });
+    set(dt, { display: 'flex', 'align-items': 'center' });
+    const inner = dt.querySelector(':scope > .list-inner');
+    if (inner) set(inner, { flex: '1 1 auto', 'min-width': '0' });
     // the picture (a photo, or the forum's letter square) centred at the top of the column
     [...col.children].forEach(c => { if (c !== stats) set(c, { float: 'none', margin: '0' }); });
     if (stats) {
@@ -2985,6 +3005,14 @@ function arrangePins() {
   else seq.push(...sticky);
   if (mine.length || extra.length)
     seq.push(pinHeading(old ? 'My Pinned Topics' : '📌 My pinned topics', 'mine'), ...mine, ...extra);
+  // a line where my pinned topics end (Classic has its "Forum Topics" heading there instead)
+  if ((mine.length || extra.length) && !old && others.length) {
+    const end = document.createElement('li');
+    end.dataset.kdsPinhead = 'end';
+    set(end, { 'list-style': 'none', display: 'block', height: '0', 'min-height': '0', padding: '0',
+      margin: '2px 0 12px', border: '0', 'border-top': '2px solid #018749', background: 'none' });
+    seq.push(end);
+  }
   if (old && (sticky.length || mine.length || extra.length)) seq.push(pinHeading('Forum Topics', 'rest'));
   seq.push(...others);
   let at = null;
@@ -3296,6 +3324,14 @@ function fixtureLists() {
   });
 }
 
+// the fixture list's and picks' own colours: tint, edge and live pill in each theme's colour
+// (amber on Midnight, brown on Sepia, green elsewhere)
+function fxTheme() {
+  if (current === 'Midnight') return { tint: 'rgba(255,179,71,.12)', edge: '#ffb347', live: '#ffb347', liveText: '#1c1c1c' };
+  if (current === 'Sepia') return { tint: 'rgba(138,75,8,.10)', edge: '#8a4b08', live: '#8a4b08', liveText: '#fff' };
+  if (current === 'Black') return { tint: 'rgba(74,222,128,.12)', edge: '#4ade80', live: '#1f8f4e', liveText: '#fff' };
+  return { tint: 'rgba(1,135,73,.09)', edge: '#018749', live: '#1f8f4e', liveText: '#fff' };
+}
 function buildFixtures(box, items) {
   const t = themes[current];
   const dark = current === 'Midnight' || current === 'Black';
@@ -3308,8 +3344,8 @@ function buildFixtures(box, items) {
       : current === 'Black' ? '#132a1c' : '#018749',
     barText: current === 'Midnight' ? '#ffb347' : current === 'Black' ? '#4ade80' : '#fff',
     rule: dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)',
-    celtic: dark ? 'rgba(74,222,128,.12)' : 'rgba(1,135,73,.09)',
-    edge: dark ? '#4ade80' : '#018749'
+    celtic: fxTheme().tint,
+    edge: fxTheme().edge
   };
   const round = classic ? '0' : '10px';
   const picksKey = threadId || 'p' + (box.closest('div.post').id || '');
@@ -3377,18 +3413,21 @@ function buildFixtures(box, items) {
     .st { display:block; font-size:10px; margin-top:2px; opacity:.8; }
     a.st { color:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; padding:2px 0; }
     a.st.live { text-decoration:none; }
-    .st.live { opacity:1; display:inline-block; background:#1f8f4e; color:#fff; font-weight:bold;
+    .st.live { opacity:1; display:inline-block; background:${fxTheme().live}; color:${fxTheme().liveText}; font-weight:bold;
       padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
     .star { width:26px; height:26px; display:flex; align-items:center; justify-content:center; }
     .star svg { width:16px; height:16px; fill:none; stroke:${pal.text}; stroke-width:1.6; opacity:.6; }
     .star.on svg { fill:${pal.accent}; stroke:${pal.accent}; opacity:1; }
     .note { padding:5px 10px; font-size:12px; border-bottom:1px solid ${pal.rule}; }
     .intro { padding:0 2px 6px; font-size:12px; }
-    .picks .dh { cursor:default; }
+    .picks.shut > :not(.dh):not(.cp) { display:none; }
     .pk { padding:6px 10px; border-bottom:1px solid ${pal.rule}; }
     .pk:last-child { border-bottom:0; }
     .pkgo { display:grid; grid-template-columns:1fr auto; gap:6px; width:100%; }
-    .bt { display:flex; align-items:center; gap:6px; margin-top:4px; font-size:11px; }
+    .bt { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:4px; font-size:11px; }
+    .bt .and { font-weight:bold; opacity:.7; }
+    .bt .more { width:22px; height:22px; text-align:center; font-weight:bold; font-size:14px; line-height:20px;
+      border:1px solid ${pal.rule}; border-radius:${classic ? '0' : '6px'}; color:${pal.accent}; }
     .bt select { font:inherit; font-size:11px; color:${pal.text}; background:${pal.bg}; border:1px solid ${pal.rule};
       border-radius:${classic ? '0' : '6px'}; padding:2px 4px; max-width:65%; }
     .bt .bm { font-weight:bold; }
@@ -3532,9 +3571,14 @@ function buildFixtures(box, items) {
     picksBox.hidden = !mine.length;
     picksBox.textContent = '';
     if (!mine.length) return;
-    const head = make('div', 'dh', 'My picks');
-    head.append(make('span', 'cnt', mine.length + (mine.length === 1 ? ' game' : ' games')));
+    const head = make('button', 'dh', 'My picks');
+    head.type = 'button';
+    head.append(make('span', 'cnt', mine.length + (mine.length === 1 ? ' game' : ' games')), make('span', 'ar'));
     picksBox.append(head);
+    // folds like the days, and stays as I left it
+    const fold = shut => { picksBox.classList.toggle('shut', shut); head.querySelector('.ar').textContent = shut ? '▸' : '▾'; };
+    fold(pickFold('list'));
+    head.addEventListener('click', () => fold(pickFold('list', !picksBox.classList.contains('shut'))));
     // the coupon: how the bets stand (filled in by showStatus)
     coupon = make('div', 'cp');
     coupon.append(make('span', 'ln'), make('span', 'acca'));
@@ -3550,24 +3594,52 @@ function buildFixtures(box, items) {
       b.append(when);
       b.addEventListener('click', () => jump(g));
       g.pick = when.querySelector('.st');
-      // my bet on this game
+      // my bets on this game: one chooser each, + adds another (all of them must come in)
       const bt = make('div', 'bt');
-      const pickBet = make('select');
-      pickBet.setAttribute('aria-label', 'My bet');
-      const home = swapText(g.home), away = swapText(g.away);
-      [['', 'No bet'], ...betCodes.map(c => [c, betLong(c, home, away)])].forEach(([v, w]) => {
-        const o = make('option', '', w);
-        o.value = v;
-        pickBet.append(o);
-      });
-      pickBet.value = bets[g.key] || '';
-      pickBet.addEventListener('change', () => {
-        if (pickBet.value) bets[g.key] = pickBet.value; else delete bets[g.key];
-        savePicks();
-        showStatus();
-      });
       g.betMark = make('span', 'bm');
-      bt.append(make('span', '', 'Bet:'), pickBet, g.betMark);
+      const home = swapText(g.home), away = swapText(g.away);
+      const drawBets = () => {
+        bt.textContent = '';
+        bt.append(make('span', '', 'Bet:'));
+        const mine = betList(bets[g.key]);
+        const keep = () => {
+          const codes = [...bt.querySelectorAll('select')].map(x => x.value).filter(Boolean);
+          const unique = [...new Set(codes)];
+          if (unique.length) bets[g.key] = unique.length === 1 ? unique[0] : unique; else delete bets[g.key];
+          savePicks();
+          drawBets();
+          showStatus();
+        };
+        (mine.length ? mine : ['']).forEach((code, i) => {
+          if (i) bt.append(make('span', 'and', '+'));
+          const pickBet = make('select');
+          pickBet.setAttribute('aria-label', i ? 'Another bet' : 'My bet');
+          [['', i ? 'Remove' : 'No bet'], ...betCodes.map(c => [c, betLong(c, home, away)])].forEach(([v, w]) => {
+            const o = make('option', '', w);
+            o.value = v;
+            pickBet.append(o);
+          });
+          pickBet.value = code;
+          pickBet.addEventListener('change', keep);
+          bt.append(pickBet);
+        });
+        if (mine.length && mine.length < betCodes.length) {
+          const more = make('button', 'more', '+');
+          more.type = 'button';
+          more.title = 'Add another bet on this game';
+          more.setAttribute('aria-label', 'Add another bet');
+          more.addEventListener('click', () => {
+            const free = betCodes.find(c => !mine.includes(c));
+            bets[g.key] = [...mine, free];
+            savePicks();
+            drawBets();
+            showStatus();
+          });
+          bt.append(more);
+        }
+        bt.append(g.betMark);
+      };
+      drawBets();
       pk.append(b, bt);
       picksBox.append(pk);
     });
@@ -3637,10 +3709,10 @@ function buildFixtures(box, items) {
     // how each bet stands, and the coupon line
     const states = [];
     matches.filter(g => picked.has(g.key)).forEach(g => {
-      const state = betState(bets[g.key], g.live);
-      if (bets[g.key]) states.push(state);
+      const state = betsState(bets[g.key], g.live);
+      if (betList(bets[g.key]).length) states.push(state);
       if (!g.betMark) return;
-      g.betMark.textContent = bets[g.key] ? betMark(state) + (state ? ' ' + state[0].toUpperCase() + state.slice(1) : '') : '';
+      g.betMark.textContent = betList(bets[g.key]).length ? betMark(state) + (state ? ' ' + state[0].toUpperCase() + state.slice(1) : '') : '';
       g.betMark.style.color = betColour(state, dark);
     });
     if (coupon) {
@@ -3709,6 +3781,26 @@ function betState(code, words) {
   if (code === 'N') return both ? 'lost' : now(true);
   return '';
 }
+// a game's bets: one code, or several (all must come in)
+const betList = v => Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];
+function betsState(v, words) {
+  const states = betList(v).map(c => betState(c, words));
+  if (!states.length) return '';
+  if (states.includes('lost')) return 'lost';
+  if (states.includes('void')) return 'void';
+  if (states.every(x => x === 'won')) return 'won';
+  if (states.includes('')) return '';
+  return states.includes('losing') ? 'losing' : 'winning';
+}
+const betsShort = (v, home, away) => betList(v).map(c => betShort(c, home, away)).join(' + ');
+// whether My picks (in the fixture list) and the reminder strip are folded: kept until opened again
+const pickFold = (which, shut) => {
+  const all = load('kdsPickFold', {});
+  if (shut === undefined) return !!all[which];
+  all[which] = shut;
+  save('kdsPickFold', all);
+  return shut;
+};
 const betMark = s => ({ won: '✓', winning: '✓', lost: '✗', losing: '✗', void: '–' })[s] || '';
 // "2 won · 1 winning · 3 to play" and, with 2 or more bets, how the accumulator stands
 function couponLine(states) {
@@ -3813,23 +3905,39 @@ function picksReminder(test) {
     .who { display:block; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .bet { display:block; font-size:11px; margin-top:1px; }
     .st { margin-left:auto; white-space:nowrap; font-size:11px; }
-    .st.live { background:#1f8f4e; color:#fff; font-weight:bold; padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
+    .st.live { background:${fxTheme().live}; color:${fxTheme().liveText}; font-weight:bold; padding:1px 6px; border-radius:${classic ? '0' : '8px'}; }
     .cp { display:flex; gap:8px; align-items:center; padding:6px 10px; font-size:12px;
-      background:${dark ? 'rgba(74,222,128,.10)' : 'rgba(1,135,73,.08)'}; }
+      background:${fxTheme().tint}; }
     .cp .acca { margin-left:auto; font-weight:bold; white-space:nowrap; }
+    .nh { display:flex !important; align-items:center; gap:8px; width:100%; padding:6px 10px !important; opacity:1 !important;
+      font-size:13px !important; font-weight:bold; text-align:left; }
+    .nh .cnt { margin-left:auto; font-weight:normal; font-size:11px; opacity:.8; }
+    .nh .ar { width:12px; font-size:11px; text-align:center; }
+    .nb { border-top:1px solid ${rule}; }
+    .shut .nb { display:none; }
     button { font:inherit; font-size:15px; line-height:1; color:inherit; background:none; border:0; padding:4px 8px; opacity:.6; cursor:pointer; }
   `)}</style><div class="note"></div>`;
-  const box = root.querySelector('.note');
+  const note = root.querySelector('.note');
   const make = (tag, cls, words) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
     if (words != null) e.textContent = words;
     return e;
   };
+  // a header that folds the strip; it stays folded on every page until opened again
+  const head = make('button', 'nh');
+  head.type = 'button';
+  const count = lists.reduce((n, l) => n + l.shown.length, 0);
+  head.append(make('span', '', '⭐ My picks'), make('span', 'cnt', count + (count === 1 ? ' game' : ' games')), make('span', 'ar'));
+  const box = make('div', 'nb');
+  note.append(head, box);
+  const fold = shut => { note.classList.toggle('shut', shut); head.querySelector('.ar').textContent = shut ? '▸' : '▾'; };
+  fold(pickFold('note'));
+  head.addEventListener('click', () => fold(pickFold('note', !note.classList.contains('shut'))));
   lists.forEach(list => {
     // the coupon: every game in this list with a bet, not only the ones on now
     if (list.games.some(p => p.bet)) {
-      const [line, acca] = couponLine(list.games.filter(p => p.bet).map(p => betState(p.bet, p.words)));
+      const [line, acca] = couponLine(list.games.filter(p => p.bet).map(p => betsState(p.bet, p.words)));
       const cp = make('a', 'cp');
       cp.href = list.url + '#kdsPicks';
       const head = make('span', '');
@@ -3852,8 +3960,8 @@ function picksReminder(test) {
       const home = swapText(p.home || ''), away = swapText(p.away || '');
       mid.append(make('span', 'who', has ? home + ' ' + p.words[2] + ' v ' + p.words[3] + ' ' + away : swapText(p.label || '')));
       if (p.bet) {
-        const state = betState(p.bet, p.words);
-        const b = make('span', 'bet', 'Bet: ' + betShort(p.bet, home, away) +
+        const state = betsState(p.bet, p.words);
+        const b = make('span', 'bet', 'Bet: ' + betsShort(p.bet, home, away) +
           (state ? ' · ' + (betMark(state) + ' ' + state[0].toUpperCase() + state.slice(1)).trim() : ''));
         b.style.color = betColour(state, dark);
         mid.append(b);
@@ -4078,12 +4186,19 @@ function removeTapatalk() {
 }
 
 function hideMarkRead() {
-  if (!cfg.hideMarkRead) return;
+  if (!cfg.hideMarkRead && !cfg.hideMarkForums) return;
   document.querySelectorAll('a, button').forEach(el => {
-    if (/mark\s+(all\s+)?(topics?|forums?)\s+(as\s+)?read/i.test(el.textContent + ' ' + el.title) ||
-        /[?&]mark=(topics|forums)/.test(el.getAttribute('href') || ''))
+    const words = el.textContent + ' ' + el.title, href = el.getAttribute('href') || '';
+    const topics = /mark\s+(all\s+)?topics?\s+(as\s+)?read/i.test(words) || /[?&]mark=topics/.test(href);
+    const forums = /mark\s+(all\s+)?forums?\s+(as\s+)?read/i.test(words) || /[?&]mark=forums/.test(href);
+    if ((topics && cfg.hideMarkRead) || (forums && cfg.hideMarkForums)) {
       set(el, { display: 'none' });
+      // the home page's button sits in its own box: that goes too
+      const box = el.parentElement;
+      if (box && box.matches('div.button') && box.children.length === 1) set(box, { display: 'none' });
+    }
   });
+  if (!cfg.hideMarkRead) return;
   // the " • " that sat between the button and the topic count goes with it
   document.querySelectorAll('.viewforum-count-sep').forEach(sep => set(sep, { display: 'none' }));
 }
@@ -4724,7 +4839,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.77</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.78</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4758,6 +4873,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="hideTopBar"> <span>Hide the forum's top bar (logo, search, account)
           <span class="note">&ndash; not on Original; ☰ has a 👤 Account button</span></span></label>
         <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
+        <label class="check"><input type="checkbox" id="hideMarkForums"> Hide "Mark forums read" button (home page)</label>
       </details>
       <details><summary>Night theme</summary>
         <label>Theme at night</label>
@@ -4803,7 +4919,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
