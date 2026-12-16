@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.92
+// @version      1.93
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.92</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.93</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5653,6 +5653,7 @@ function openGame() {
       .faces { display:flex; flex-wrap:wrap; gap:.5em; justify-content:center; margin:.6em 0; }
       .face { position:relative; width:3.6em; height:3.6em; }
       .face img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:2px solid #018749; box-sizing:border-box; }
+      .face img.cut { border-radius:.4em; object-fit:contain; border:0; background:#e7e7e7; }
       .card .face button { position:absolute; top:-.3em; right:-.3em; width:1.5em; height:1.5em; margin:0; padding:0;
         border-radius:50%; font-size:.8em; line-height:1; background:#c62828; border-color:#fff; }
       input[type=file] { display:none; }
@@ -5692,18 +5693,85 @@ function openGame() {
   let faceUrls = load('kdsGameFaces', []);
   let faceImgs = [];
   function loadFaces() {
-    faceImgs = faceUrls.map(u => { const i = new Image(); i.src = u; return i; });
+    faceImgs = faceUrls.map(u => { const i = new Image(); i.src = u; i.cut = !u.startsWith('data:image/jpeg'); return i; });
   }
   loadFaces();
   // each picture cut to a centred square, 128px, so a dozen fit easily in localStorage
+  // A cut-out head (a PNG with a see-through background, or one on plain white) keeps its own shape:
+  // the background is cleared, stray bits (an app's watermark) dropped, and it is cropped to the head and
+  // kept as a PNG. Any other picture is cut to its centred square and drawn in a circle (kept as a JPEG,
+  // which is how the game tells the two apart).
+  function cutout(img) {
+    const k = Math.min(1, 400 / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    const data = g.getImageData(0, 0, w, h), px = data.data;
+    const edge = [];
+    for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+    const clear = edge.filter(i => px[i * 4 + 3] < 40).length / edge.length;
+    if (clear < 0.6) {
+      // no see-through edge: is it on a plain light background?
+      const near = i => px[i * 4] > 225 && px[i * 4 + 1] > 225 && px[i * 4 + 2] > 225;
+      if (edge.filter(near).length / edge.length < 0.7) return null;
+      // clear the background from the edges inwards (white inside the head, eyes and teeth, stays)
+      const seen = new Uint8Array(w * h), todo = edge.filter(near);
+      todo.forEach(i => seen[i] = 1);
+      while (todo.length) {
+        const i = todo.pop();
+        px[i * 4 + 3] = 0;
+        const x = i % w;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+          if (j >= 0 && j < w * h && !seen[j] && near(j)) { seen[j] = 1; todo.push(j); }
+      }
+    }
+    // keep only the biggest solid piece (the head)
+    const label = new Int32Array(w * h);
+    let bestId = 0, bestSize = 0, id = 0;
+    for (let s0 = 0; s0 < w * h; s0++) {
+      if (label[s0] || px[s0 * 4 + 3] < 128) continue;
+      id++;
+      let size = 0;
+      const todo = [s0];
+      label[s0] = id;
+      while (todo.length) {
+        const i = todo.pop();
+        size++;
+        const x = i % w;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+          if (j >= 0 && j < w * h && !label[j] && px[j * 4 + 3] >= 128) { label[j] = id; todo.push(j); }
+      }
+      if (size > bestSize) { bestSize = size; bestId = id; }
+    }
+    if (bestSize < 200) return null;
+    let x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (label[i] === bestId) {
+        const x = i % w, y = (i - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      } else if (px[i * 4 + 3] < 128 || label[i]) px[i * 4 + 3] = 0;
+    }
+    g.putImageData(data, 0, 0);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, f = Math.min(1, 160 / Math.max(cw, ch));
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(cw * f)); out.height = Math.max(1, Math.round(ch * f));
+    out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, out.width, out.height);
+    return out.toDataURL('image/png');
+  }
   function shrink(file) {
     return new Promise(done => {
       const url = URL.createObjectURL(file), img = new Image();
       img.onload = () => {
+        URL.revokeObjectURL(url);
+        let cut = null;
+        try { cut = cutout(img); } catch (e) {}
+        if (cut) return done(cut);
         const side = Math.min(img.width, img.height), c = document.createElement('canvas');
         c.width = c.height = 128;
         c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
-        URL.revokeObjectURL(url);
         done(c.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = () => { URL.revokeObjectURL(url); done(null); };
@@ -5724,7 +5792,7 @@ function openGame() {
   };
   function showFaces() {
     card.innerHTML = `<h2>😀 Faces</h2>
-      <p>Pictures you add go on the away fans' faces. The middle square of each picture is used, so a face in the middle works best.</p>
+      <p>Pictures you add go on the away fans' faces. A cut-out head (on a see-through or plain white background) keeps its shape; any other picture is cut to its middle square and shown in a circle.</p>
       <div class="faces">${faceUrls.length ? '' : '<p>No pictures yet.</p>'}</div>
       <button class="add">Add pictures</button><button class="plain back">Back</button>`;
     const box = card.querySelector('.faces');
@@ -5733,6 +5801,7 @@ function openGame() {
       f.className = 'face';
       const img = document.createElement('img');
       img.src = u;
+      if (!u.startsWith('data:image/jpeg')) img.className = 'cut';
       const del = document.createElement('button');
       del.textContent = '✕';
       del.onclick = () => {
@@ -5857,7 +5926,7 @@ function openGame() {
     const b = best();
     if (!end) {
       card.innerHTML = `<h2>🍫 Stand Shy</h2>
-        <p>Tap the stand to throw. Hit the away fans before they duck behind the seats. The back rows are worth more.</p>
+        <p>Tap where to throw, or swipe up with your finger: it flies the way you swipe, further the longer the swipe. Hit the away fans before they duck behind the seats. The back rows are worth more.</p>
         <div class="key">
           <div><span class="dot" style="background:#e8731c"></span>Away fans: 10 to 30</div>
           <div><span class="dot" style="background:repeating-linear-gradient(#018749 0 3px,#fff 3px 6px)"></span>Celtic fans: −15</div>
@@ -5882,19 +5951,59 @@ function openGame() {
   }
 
   // ---- throwing ----
-  canvas.addEventListener('pointerdown', e => {
-    e.preventDefault();
+  // Tap where it should land, or swipe up from anywhere: it flies off in the swipe's direction from the
+  // hand, and a longer swipe throws it further (half the screen's height reaches the back row).
+  let swipe = null, trail = [];
+  const at = e => {
+    const box = canvas.getBoundingClientRect();
+    return { x: (e.clientX - box.left) * W / box.width, y: (e.clientY - box.top) * H / box.height };
+  };
+  function throwAt(tx, ty) {
     if (!playing || elapsed >= roundTime) return;
     const now = performance.now();
-    if (now - lastThrow < 220 || shots.length >= 4) return;
+    if (now - lastThrow < 200 || shots.length >= 4) return;
     lastThrow = now;
-    const box = canvas.getBoundingClientRect();
-    const tx = (e.clientX - box.left) * W / box.width, ty = (e.clientY - box.top) * H / box.height;
-    if (ty > standBottom + U) return;
     throws++;
     const ox = W / 2 + (tx - W / 2) * 0.2, oy = handY - U * 0.5;
     shots.push({ ox, oy, tx, ty: Math.max(standTop, ty), t: 0, kind: item, spin: Math.random() < 0.5 ? 1 : -1 });
+  }
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!playing) return;
+    const p = at(e);
+    swipe = { id: e.pointerId, x: p.x, y: p.y };
+    trail = [{ x: p.x, y: p.y, t: performance.now() / 1000 }];
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
+  canvas.addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const p = at(e);
+    trail.push({ x: p.x, y: p.y, t: performance.now() / 1000 });
+    if (trail.length > 40) trail.shift();
+  });
+  const finish = e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const p = at(e), dx = p.x - swipe.x, dy = p.y - swipe.y, len = Math.hypot(dx, dy);
+    swipe = null;
+    if (len < 15) {
+      // a tap: straight there
+      if (p.y <= standBottom + U) throwAt(p.x, p.y);
+      return;
+    }
+    if (dy > -len * 0.2) return;     // not upwards
+    const ox = W / 2, oy = handY - U * 0.5, dist = len * 2 * (standBottom - standTop + U * 4) / H;
+    let tx = ox + dx / len * dist, ty = oy + dy / len * dist;
+    // a throw past the back row hits the back row's wall top; a short one lands on the grass
+    if (ty < standTop) { tx = ox + (tx - ox) * (oy - standTop) / (oy - ty); ty = standTop; }
+    if (ty > standBottom) {
+      throws++; combo = 0;
+      wallSplats.push({ x: tx, y: Math.min(ty, H - U * 3), c: items[item].splat, t: performance.now() / 1000, r: U * 0.8, grass: true });
+      return;
+    }
+    throwAt(tx, ty);
+  };
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', () => { swipe = null; });
 
   function rowAt(y) { return rows.find(r => y >= r.y && y < r.y + r.h); }
   const wallTopOf = row => row.y + row.h * 0.74;
@@ -6004,7 +6113,11 @@ function openGame() {
     }
     // head: my picture, or a drawn face
     const photo = fan.face && fan.face.complete && fan.face.naturalWidth;
-    if (photo) {
+    if (photo && fan.face.cut) {
+      // a cut-out head, its chin where the drawn face's chin would be
+      const fh = r * 2.5, fw = fh * fan.face.naturalWidth / fan.face.naturalHeight;
+      ctx.drawImage(fan.face, x - fw / 2, y + r * 1.05 - fh, fw, fh);
+    } else if (photo) {
       ctx.save();
       ctx.beginPath(); ctx.arc(x, y, r * 1.1, 0, 7); ctx.clip();
       ctx.drawImage(fan.face, x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2);
@@ -6088,6 +6201,18 @@ function openGame() {
     for (let k = 0; k < 8; k++) {
       ctx.fillStyle = k % 2 ? '#2f7d32' : '#358a38';
       ctx.fillRect(0, grass + (H - grass) * k / 8, W, (H - grass) / 8 + 1);
+    }
+    for (const s of wallSplats) if (s.grass) splat(s, now);
+    // the finger's swipe
+    const fresh = trail.filter(p => now - p.t < 0.35);
+    if (fresh.length > 1) {
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let k = 1; k < fresh.length; k++) {
+        ctx.globalAlpha = Math.max(0, 1 - (now - fresh[k].t) / 0.35) * 0.7;
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = U * 0.35 * k / fresh.length + 1;
+        ctx.beginPath(); ctx.moveTo(fresh[k - 1].x, fresh[k - 1].y); ctx.lineTo(fresh[k].x, fresh[k].y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
     // the thrower's arm holding the next one
     const hx = W / 2, hy = handY, ready = playing && shots.length < 4;

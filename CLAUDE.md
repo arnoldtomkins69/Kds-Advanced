@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.92. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.93. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -119,7 +119,11 @@ Current version: 1.92. I use Violentmonkey on an Android phone, sometimes with t
   Tap to throw a Mars bar / pie (bigger reach, x0.75) / cup of Bovril (smaller, x1.5) on an arc. Away fans (orange, maroon, red)
   10-30 (back rows more), duck behind the seats more as the round goes on; Celtic fans -15, stewards (front row) -25, the ref
   +50; combo bonus from 3 hits in a row. 60s round, best score in localStorage kdsGameBest. "😀 Faces" on the start card: my
-  pictures (centre square, 128px JPEG, up to 20, localStorage kdsGameFaces) go on the away fans' faces. No blue (🎯 and 📷
+  pictures (up to 20, localStorage kdsGameFaces) go on the away fans' faces. Since 1.93 a cut-out head (see-through PNG edge,
+  or plain white background cleared from the edges in) is cropped to its biggest solid piece (drops watermarks), max 160px PNG,
+  drawn in its own shape, chin where the face's chin is; other pictures: centre square, 128px JPEG, circle (JPEG = circle).
+  Throwing (1.93): tap = land there; swipe up from anywhere = from the hand in the swipe's direction, further the longer
+  (half the screen's height reaches the back row), short ones splat on the grass; finger trail drawn. No blue (🎯 and 📷
   emojis avoided for that).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
@@ -172,7 +176,7 @@ Current version: 1.92. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91 and 1.92
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92 and 1.93
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -458,3 +462,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.91: Stand Shy mini game from the ☰ bar (see What it does). Checked on phone, desktop mode and desktop renders.
 1.92: Stand Shy redone after "glitchy": fewer rows and fans, faster, seats no longer slide, no rebuilding when the address
   bar changes the height, smooth arm waves, canvas at most 2x; Faces (my pictures on the away fans).
+1.93: Stand Shy: cut-out heads keep their shape (checked with the user's see-through PNG with a "fotor" watermark, and the same
+  head on white), swipe to throw.
