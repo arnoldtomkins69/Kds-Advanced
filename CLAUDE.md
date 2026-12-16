@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.82. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.83. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -98,6 +98,12 @@ Current version: 1.82. I use Violentmonkey on an Android phone, sometimes with t
   or an IANA zone from Intl.supportedValuesOf('timeZone')): posted times are always read as UK time (ukMs(), BST included;
   before 1.82 they were read as the phone's time), and fixture rows / My picks show koTimes(): the time there (weekday added
   when it's another day there) with "(15:00 UK)" under it. Day bars stay the posted UK days.
+- Game details (1.83): a ▾ at the end of every fixture row opens .more under it: competition, HT score, live minute,
+  scorers (⚽ surname minute, (pen)/(og)) and red cards (🟥, "(2 yellows)") in two columns (home left, away right),
+  and "Match page on BBC Sport ›" (onwardJourneyLink). bbcDay() events now also carry cards, half [h, a], comp, link
+  (sessionStorage key bbc2| so older cached days are fetched again); ESPN finds give scorers only. openMore() looks the
+  game up at once (findScore: BBC for its UK day, then ESPN for its league) if the minute check hasn't found it; the
+  minute check redraws open details. Tapping a pick in My picks jumps to the game with its details open.
 - Letter avatars (1.69, every theme but Original): .ttg-default-avatar colours come from inline --ttg-default-avatar-start/-end;
   blue or violet ones (hue 185-290) swapped for greens (noBlueAvatars, avatarGreens), data-kds-noblue.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
@@ -151,7 +157,7 @@ Current version: 1.82. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81 and 1.82
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82 and 1.83
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -400,3 +406,10 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   markup not seen (guessed from the forum CSS).
 1.82: kick-off times in another time zone (see What it does). Checked New York / Sydney on the weekend list, a phone set to
   New York (same scores found as from the UK), and BST/GMT dates.
+1.83: game details ▾ on every fixture row (see What it does). Classic: thread buttons (Subscribe, Share, "..." tools,
+  Search, Jump to; .action-bar.topic-action-bar and the box under Fast Reply) bevelled like Submit/Expand
+  (classicThreadButtons); quick links lines balanced by width (13 links: 7 and 6; balance(), re-run on resize, no
+  divider at a line's end); Twitter bird in its own pale green column (#cfefcf) in Outbound Links, the links wrapping
+  beside it; phones: #inner-wrap width auto (it kept a fixed width meant for the old 12px margins, so the right gap was
+  18px against 6px). All themes: "x likes / dislikes this post" lines keep their box again; only reaction count pills
+  lose theirs.

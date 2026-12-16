@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.82
+// @version      1.83
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -580,7 +580,8 @@ const classicCss = `
   /* phones: as wide as the banner, no white strips down the sides */
   @media (max-width: 899px) {
     body { padding-left:0 !important; padding-right:0 !important; }
-    #inner-wrap { margin-left:6px !important; margin-right:6px !important; }
+    #inner-wrap { margin-left:6px !important; margin-right:6px !important; width:auto !important;
+      box-sizing:border-box !important; }
   }
   @media (min-width: 900px) {
     body { max-width:1180px !important; margin:10px auto !important;
@@ -697,7 +698,30 @@ document.addEventListener('click', e => {
   }, ms));
   }, true);
 
+// the thread's own buttons (Subscribe, Share, the "..." tools, Search, Jump to) as small bevelled 2008 buttons,
+// at the top of threads and in the box under Fast Reply
+function classicThreadButtons() {
+  document.querySelectorAll('.action-bar.topic-action-bar, [data-kds-tail]').forEach(barEl => {
+    barEl.querySelectorAll('a.watch-topic-link, .dropdown-container > span.button, button.button-search, ' +
+        ':scope span.button.dropdown-trigger').forEach(b => {
+      if (b.dataset.kdsPic || b.closest('kds-pager, .pagination, .dropdown, .dropdown-contents')) return;
+      bevelButton(b);
+      set(b, { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', gap: '4px',
+               width: 'auto', 'min-width': '0', height: 'auto', padding: '3px 8px', 'line-height': '16px',
+               'text-decoration': 'none', 'vertical-align': 'middle' });
+      b.querySelectorAll('svg, svg *').forEach(el => set(el, { fill: '#fff', stroke: 'currentColor' }));
+      b.querySelectorAll('i, .icon, [class*="fa-"]').forEach(el => set(el, { color: '#fff',
+        '-webkit-text-fill-color': '#fff' }));
+      b.querySelectorAll('*').forEach(el => set(el, { 'text-decoration': 'none', margin: '0', padding: '0' }));
+      // a little room between the icon and its word, when there is a word
+      if (b.innerText.trim()) b.querySelectorAll('i, svg').forEach(el => set(el, { 'margin-right': '5px' }));
+      b.dataset.kdsBevel = '1';
+    });
+  });
+}
+
 function classicDress(all) {
+  classicThreadButtons();
   // the old pictures for New Topic, Post Reply and each post's Quote
   // (only on the links themselves: New Topic sits in a wrapper that also reads "New Topic")
   // the home page's New topic (a menu of forums, not a link): the same picture
@@ -1204,6 +1228,7 @@ function classicBottom() {
     set(strip, { 'background-color': '#629d68', border: '1px solid #000', padding: '3px 2px',
                  margin: '0 0 10px', 'line-height': '18px', display: 'flex', 'flex-wrap': 'wrap',
                  'align-items': 'center' });
+    strip.dataset.kdsLinkbar = '1';
     return strip;
   };
   const forums = bar([['All', '/'],
@@ -1224,6 +1249,47 @@ function classicBottom() {
     ['talkSPORT', 'https://talksport.com/']], 'Radio:');
 
   box.append(chooser, trail, forums, radio);
+  // when the links need more than one line, the lines get as near the same width as they can
+  // (13 links: 7 and 6, not 8 and 5); worked out again when the screen turns
+  const balance = () => box.querySelectorAll('[data-kds-linkbar]').forEach(strip => {
+    strip.querySelectorAll('[data-kds-break]').forEach(b => b.remove());
+    const links = [...strip.querySelectorAll(':scope > a')];
+    if (!links.length || !strip.offsetWidth) return;
+    links.forEach(a => set(a, { 'flex-grow': '0' }));
+    const lead = strip.querySelector(':scope > strong');
+    const cs = getComputedStyle(strip);
+    const room = strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) -
+      (lead ? lead.offsetWidth : 0) - 1;
+    const widths = links.map(a => a.getBoundingClientRect().width);
+    const total = widths.reduce((x, y) => x + y, 0);
+    let rows = [links.length];
+    for (let lines = Math.ceil(total / room); lines > 1 && lines <= links.length; lines++) {
+      // break where the running width comes closest to each equal share
+      const cum = widths.map((w, i) => widths.slice(0, i + 1).reduce((x, y) => x + y, 0));
+      const cuts = [];
+      for (let k = 1; k < lines; k++) {
+        let best = -1;
+        for (let j = (cuts[k - 2] || 0) + 1; j < links.length; j++)
+          if (best < 0 || Math.abs(cum[j - 1] - total * k / lines) < Math.abs(cum[best - 1] - total * k / lines)) best = j;
+        if (best > 0) cuts.push(best);
+      }
+      const edges = [0, ...cuts, links.length];
+      const fits = edges.slice(1).every((end, r) =>
+        widths.slice(edges[r], end).reduce((x, y) => x + y, 0) <= room);
+      if (fits && cuts.length === lines - 1) { rows = cuts; break; }
+    }
+    links.forEach((a, i) => set(a, { 'flex-grow': '1',
+      'border-right': i < links.length - 1 && !rows.includes(i + 1) ? '1px solid #fff' : '0' }));
+    if (rows.length && rows[0] !== links.length) rows.forEach(at => {
+      const br = document.createElement('div');
+      br.dataset.kdsBreak = '1';
+      br.style.cssText = 'flex-basis:100%;height:0;';
+      links[at].before(br);
+    });
+  });
+  requestAnimationFrame(balance);
+  setTimeout(balance, 800);
+  window.addEventListener('resize', () => { clearTimeout(balance.t); balance.t = setTimeout(balance, 200); });
   // after the page's own content (the wrapper round it lays its parts out in its own order)
   const body = document.querySelector('#page-body');
   const footer = document.querySelector('footer#footer, footer.site-footer');
@@ -2265,17 +2331,27 @@ function classicSidebar() {
         row.dataset.kdsEdge = '1';
       }
     }
-    // outbound links: the bird and the links on one wrapped line, not a line each
+    // outbound links: the bird in its own pale green column down the left (nothing under it),
+    // the links beside it on wrapped lines rather than a line each
     const icons = block.querySelector('.outbound-links-icons'), links = block.querySelector('.outbound-links-list');
-    if (icons && links) {
+    if (icons && links && !icons.dataset.kdsOut) {
+      icons.dataset.kdsOut = '1';
+      const birdCell = document.createElement('div');
+      [...icons.children].forEach(c => birdCell.appendChild(c));
+      set(birdCell, { 'background-color': '#cfefcf', padding: '6px', display: 'flex', 'align-items': 'center',
+                      'justify-content': 'center', 'align-self': 'stretch', flex: '0 0 auto' });
+      const right = document.createElement('div');
       links.querySelectorAll('p.other-outbound-links').forEach(p => {
-        icons.appendChild(p);
+        right.appendChild(p);
         set(p, { margin: '0', padding: '0', height: 'auto', 'min-height': '0', display: 'inline-flex',
                  'align-items': 'center', gap: '4px' });
       });
-      set(icons, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px 14px',
-                   margin: '0' });
+      set(right, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', 'align-content': 'center',
+                   gap: '6px 14px', padding: '6px', flex: '1 1 auto', 'min-width': '0' });
+      icons.append(birdCell, right);
+      set(icons, { display: 'flex', 'flex-wrap': 'nowrap', 'align-items': 'stretch', gap: '1px', margin: '0' });
       set(links, { display: 'none' });
+      icons.dataset.kdsEdge = '1';
     }
     set(block, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
                  padding: '0', 'background-color': '#fff' });
@@ -2290,11 +2366,10 @@ function classicSidebar() {
       for (let e = row; e && e !== block; e = e.parentElement)
         set(e, { padding: '0', margin: '0', 'align-items': 'stretch' });
     };
-    const online = block.querySelector('[data-kds-edge]');
-    if (online) {
-      edge(online);
-      [...online.children].slice(1).forEach(el => set(el, { padding: '6px' }));
-    }
+    block.querySelectorAll('[data-kds-edge]').forEach(row => {
+      edge(row);
+      [...row.children].slice(1).forEach(el => set(el, { padding: '6px' }));
+    });
     set(title, { 'background-color': '#629d68', 'background-image': 'none', color: '#fff',
                  '-webkit-text-fill-color': '#fff', 'font-weight': 'bold', 'letter-spacing': '1px',
                  padding: '8px 5px', margin: '0', 'text-transform': 'capitalize' });
@@ -2639,7 +2714,7 @@ function bbcDay(ymd) {
   const url = bbcBase + '?selectedEndDate=' + iso + '&selectedStartDate=' + iso + '&todayDate=' +
     t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6) +
     '&urn=urn%3Abbc%3Asportsdata%3Afootball%3Atournament-collection%3Acollated';
-  return scoreDay('bbc|' + ymd, url, d => (d.eventGroups || []).flatMap(g => (g.secondaryGroups || [])
+  return scoreDay('bbc2|' + ymd, url, d => (d.eventGroups || []).flatMap(g => (g.secondaryGroups || [])
     .flatMap(sg => sg.events || [])).map(e => {
       const label = ((e.periodLabel || {}).value || (e.statusComment || {}).value || '').trim();
       const off = /postpon|cancel|abandon|suspend/i.test(e.status + ' ' + label);
@@ -2652,13 +2727,24 @@ function bbcDay(ymd) {
           names: [x.fullName, x.shortName, ((p.name || {}).fullName), ((p.name || {}).shortName)].filter(Boolean),
           goals: (x.actions || []).filter(a => a.actionType === 'goal').flatMap(a => (a.actions || []).map(g => ({
             team: x.id || p.id, min: ((g.timeLabel || {}).value || ''), og: /own/i.test(g.type), pen: /pen/i.test(g.type),
-            who: a.playerName || '' }))) };
+            who: a.playerName || '' }))),
+          // red cards (and second yellows), for the game's ▾ details
+          cards: (x.actions || []).filter(a => a.actionType === 'card').flatMap(a => (a.actions || [])
+            .filter(c => /red|two yellow/i.test(c.type || '')).map(c => ({
+              team: x.id || p.id, min: ((c.timeLabel || {}).value || ''), who: a.playerName || '',
+              two: /two yellow/i.test(c.type || '') }))),
+          half: ((x.runningScores || {}).halftime != null ? x.runningScores.halftime : p.halftimeScore) };
       };
       const home = side('home'), away = side('away');
+      const mins = m => parseInt(m) + (parseInt((String(m).split('+')[1]) || 0) / 100);
       return { id: e.id, start: Date.parse(e.startDateTime || (e.date || {}).iso), state,
         detail: ht ? 'HT' : off ? label.replace(/^match\s+/i, '') : label, clock: label,
         teams: [home, away].map(({ id, score, names }) => ({ id, score: score == null ? '' : String(score), names })),
-        goals: [...home.goals, ...away.goals].sort((a, b) => parseInt(a.min) - parseInt(b.min)) };
+        goals: [...home.goals, ...away.goals].sort((a, b) => mins(a.min) - mins(b.min)),
+        cards: [...home.cards, ...away.cards].sort((a, b) => mins(a.min) - mins(b.min)),
+        half: home.half != null && away.half != null && state !== 'pre' ? [home.half, away.half] : null,
+        comp: ((e.tournament || {}).name || e.headToHeadDetailLabel || ''),
+        link: e.onwardJourneyLink ? 'https://www.bbc.co.uk' + e.onwardJourneyLink : '' };
     }));
 }
 // a game from the BBC, else ESPN (league from the fixture heading, or Celtic's competitions)
@@ -2918,9 +3004,10 @@ function reactionSmiley(kind, list) {
   return code ? list[code] : '';
 }
 
-// the boxes round the "x likes this post" lines and the reaction counts taken away (every theme)
+// the boxes round the reaction counts taken away (every theme); the "x likes / dislikes this post"
+// lines keep theirs
 function reactionBoxes() {
-  document.querySelectorAll('.like-count .box, .reaction-summary, .reaction-summary-list > *').forEach(b => {
+  document.querySelectorAll('.reaction-summary, .reaction-summary-list > *').forEach(b => {
     if (b.dataset.kdsNobox) return;
     b.dataset.kdsNobox = '1';
     set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
@@ -3488,8 +3575,19 @@ function buildFixtures(box, items) {
     .grp:last-child .gb, .grp:last-child.shut .gh { border-bottom:0; }
     .comp { padding:6px 10px 3px; font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:.6px;
       color:${pal.accent}; border-bottom:1px solid ${pal.rule}; ${classic ? 'background:#aed9a7; color:#003000;' : ''} }
-    .m { display:grid; grid-template-columns:26px 1fr auto; gap:0 6px; align-items:center; padding:6px 10px 6px 4px;
+    .m { display:grid; grid-template-columns:26px 1fr auto 18px; gap:0 6px; align-items:center; padding:6px 6px 6px 4px;
       border-bottom:1px solid ${pal.rule}; }
+    /* the ▾ on each game: scorers, red cards, half-time, competition and the BBC's match page */
+    .dd { width:18px; height:26px; display:flex; align-items:center; justify-content:center; font-size:11px; opacity:.7; }
+    .dd.on { opacity:1; transform:rotate(180deg); }
+    .more { grid-column:1 / -1; margin:6px 0 2px 30px; padding:6px 8px; font-size:12px; line-height:1.5;
+      border-left:2px solid ${pal.edge}; background:${pal.celtic}; border-radius:${classic ? '0' : '6px'}; }
+    .more[hidden] { display:none; }
+    .more .mh { font-size:11px; opacity:.8; margin-bottom:3px; }
+    .more .gl { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+    .more .gl .r { text-align:right; }
+    .more .none { opacity:.7; }
+    .more a { color:${pal.accent}; display:inline-block; margin-top:4px; font-size:11px; }
     .m:last-child, .note:last-child { border-bottom:0; }
     .m.celtic { background:${pal.celtic}; box-shadow:inset 3px 0 0 ${pal.edge}; }
     .m.celtic .teams { font-weight:bold; }
@@ -3632,12 +3730,27 @@ function buildFixtures(box, items) {
     ko.append(make('b', '', shown[0]));
     if (shown[1]) ko.append(make('span', 'uk', shown[1]));
     ko.append(look);
-    row.append(star, mid, ko);
+    const dd = make('button', 'dd', '▾');
+    dd.type = 'button';
+    dd.setAttribute('aria-label', 'Scorers and details');
+    const more = make('div', 'more');
+    more.hidden = true;
+    row.append(star, mid, ko, dd, more);
     body.append(row);
     const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time,
       teams: it.home + ' v ' + it.away,   // real names for the searches, not swapped
       home: it.home, away: it.away, league: espnLeague(comp) };
     matches.push(game);
+    game.more = more;
+    game.dd = dd;
+    dd.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      game.moreOpen = more.hidden;
+      more.hidden = !game.moreOpen;
+      dd.classList.toggle('on', game.moreOpen);
+      if (game.moreOpen) openMore(game);
+    });
     const show = () => { star.classList.toggle('on', picked.has(key)); };
     show();
     star.addEventListener('click', e => {
@@ -3664,6 +3777,8 @@ function buildFixtures(box, items) {
     if (g.group) g.group.fold(false);
     g.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     g.row.classList.remove('hit'); void g.row.offsetWidth; g.row.classList.add('hit');
+    // with its scorers and details open
+    if (g.more && g.more.hidden) g.dd.click();
   };
   function drawPicks() {
     const mine = matches.filter(g => picked.has(g.key));
@@ -3767,6 +3882,8 @@ function buildFixtures(box, items) {
             const found = espnFindGame(events, g.home, g.away, +g.start);
             if (!found) return;
             missing.delete(g);
+            g.found = found;
+            if (g.moreOpen) drawMore(g);
             const words = espnWords(found);
             if (words) g.live = words;
           });
@@ -3779,6 +3896,69 @@ function buildFixtures(box, items) {
       asking = false;
     }
     showStatus();
+  }
+  // the ▾ details: looked up straight away if the game hasn't been found yet (any day, before kick-off too)
+  async function openMore(g) {
+    drawMore(g);
+    if (g.found && (g.found.ev.state === 'post' || g.looked && Date.now() - g.looked < 55e3)) return;
+    g.looked = Date.now();
+    const found = await findScore(g.home, g.away, +g.start, [ymdOf(new Date(g.start))], []) ||
+      (g.league ? await findScore(g.home, g.away, +g.start, espnDates(+g.start), [g.league]) : null);
+    if (found) {
+      g.found = found;
+      const words = espnWords(found);
+      if (words) g.live = words;
+      showStatus();
+    }
+    g.lookedDone = true;
+    drawMore(g);
+  }
+  function drawMore(g) {
+    const box = g.more;
+    if (!box || box.hidden) return;
+    box.textContent = '';
+    const found = g.found;
+    if (!found) {
+      box.append(make('div', 'none', g.lookedDone ? 'No details found for this game.' : 'Looking it up…'));
+      return;
+    }
+    const { ev, h, a } = found;
+    const head = [];
+    if (ev.comp) head.push(ev.comp);
+    if (ev.half) head.push('HT ' + ev.half[h] + '-' + ev.half[a]);
+    if (ev.state === 'in' && ev.clock && !/^HT$/i.test(ev.clock)) head.push(ev.clock);
+    if (head.length) box.append(make('div', 'mh', head.join(' · ')));
+    // goals and red cards under the team they belong to (own goals are listed under the team they count for)
+    const lines = [[], []];
+    const sideOf = id => id === ev.teams[h].id ? 0 : id === ev.teams[a].id ? 1 : -1;
+    const surname = who => (who || '').replace(/^\p{L}\.\s+/u, '');
+    (ev.goals || []).forEach(x => {
+      const i = sideOf(x.team);
+      if (i >= 0) lines[i].push('⚽ ' + surname(x.who) + ' ' + x.min + (x.pen ? ' (pen)' : x.og ? ' (og)' : ''));
+    });
+    (ev.cards || []).forEach(x => {
+      const i = sideOf(x.team);
+      if (i >= 0) lines[i].push('🟥 ' + surname(x.who) + ' ' + x.min + (x.two ? ' (2 yellows)' : ''));
+    });
+    if (lines[0].length || lines[1].length) {
+      const gl = make('div', 'gl');
+      const col = (list, cls) => {
+        const c = make('div', cls);
+        list.forEach(t => c.append(make('div', '', t)));
+        return c;
+      };
+      gl.append(col(lines[0], 'l'), col(lines[1], 'r'));
+      box.append(gl);
+    } else {
+      box.append(make('div', 'none', ev.state === 'pre' ? 'Not kicked off yet.' : /postpon|cancel|abandon/i.test(ev.detail) ? ev.detail : 'No goals yet.'));
+    }
+    if (ev.link) {
+      const l = make('a', '', 'Match page on BBC Sport ›');
+      l.href = ev.link;
+      l.target = '_blank';
+      l.rel = 'noopener';
+      box.append(l);
+    }
   }
   function tick() {
     if (timer && !host.isConnected) return clearInterval(timer);
@@ -4974,7 +5154,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.82</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.83</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
