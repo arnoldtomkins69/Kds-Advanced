@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.88
+// @version      1.89
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2560,6 +2560,21 @@ const isRangers = team =>
   /\b(rangers|huns?|sevco|zombies?)\b/i.test(team) &&
   !/queen'?s park|qpr|cove|berwick/i.test(team);
 
+// the forum's :carrot: smiley, always after Rangers / huns / sevco / zombies (posters add one; lists built from
+// the post's writing lose it)
+const carrotUrl = 'https://groups.tapatalk-cdn.com/smilies/58782/1536808142.0932-smiley.gif';
+function teamNodes(raw) {
+  const name = swapText(raw || '');
+  if (!isRangers(raw || '')) return [name];
+  const img = document.createElement('img');
+  img.src = carrotUrl;
+  img.alt = ':carrot:';
+  img.dataset.kdsCarrot = '1';
+  img.style.cssText = 'height:1.25em !important;width:auto !important;vertical-align:-0.3em !important;' +
+    'margin:0 0 0 3px !important;border:0 !important;display:inline !important;max-width:none !important;';
+  return [name, img];
+}
+
 function addEmote(box) {
   const show = src => {
     const img = document.createElement('img');
@@ -2658,8 +2673,8 @@ function scoreboard(fresh) {
     </div>`;
 
   const q = s => root.querySelector(s);
-  q('#home').textContent = swapText(home);
-  q('#away').textContent = swapText(away);
+  q('#home').append(...teamNodes(home));
+  q('#away').append(...teamNodes(away));
   q('.score').textContent = score ? score[1] + ' - ' + score[2] : 'v';
   q('.status').textContent =
     { FT: 'FULL TIME', HT: 'HALF TIME', AET: 'AFTER EXTRA TIME' }[status]
@@ -3784,7 +3799,9 @@ function buildFixtures(box, items) {
     star.innerHTML = starSvg;
     star.setAttribute('aria-label', 'Add to my picks');
     const mid = make('div', 'mt');
-    mid.append(make('div', 'teams', swapText(it.home) + ' v ' + swapText(it.away)));
+    const teamsLine = make('div', 'teams');
+    teamsLine.append(...teamNodes(it.home), ' v ', ...teamNodes(it.away));
+    mid.append(teamsLine);
     const tv = make('div', 'tv');
     if (it.rest) tv.append(fxCopy(it.line, it.rest));
     if (!tv.textContent.trim() && !tv.querySelector('img')) tv.textContent = '';
@@ -3871,7 +3888,8 @@ function buildFixtures(box, items) {
       const pk = make('div', 'pk');
       const b = make('button', 'pkgo');
       b.type = 'button';
-      g.pickTeams = make('span', 'teams', g.label);
+      g.pickTeams = make('span', 'teams');
+      g.pickTeams.append(...teamNodes(g.home), ' v ', ...teamNodes(g.away));
       b.append(g.pickTeams);
       const shown = koTimes(+g.start, g.time);
       // the posted day, unless the time there already says its own (another day there)
@@ -3998,13 +4016,19 @@ function buildFixtures(box, items) {
     matches.forEach(g => {
       const [words, kind, hs, as] = g.live || status(g);
       if (hs != null && hs !== '') {
-        const side = (name, mine, theirs) =>
-          make('span', kind === 'done' && mine !== theirs ? (+mine > +theirs ? 'win' : 'lose') : '', name);
+        const side = (nodes, mine, theirs) => {
+          const e = make('span', kind === 'done' && mine !== theirs ? (+mine > +theirs ? 'win' : 'lose') : '');
+          e.append(...nodes);
+          return e;
+        };
         const line = g.row.querySelector('.teams');
-        const home = swapText(g.home), away = swapText(g.away);
         line.textContent = '';
-        line.append(side(home + ' ' + hs, hs, as), make('span', 'vs', ' v '), side(as + ' ' + away, as, hs));
-        if (g.pickTeams) g.pickTeams.textContent = home + ' ' + hs + ' v ' + as + ' ' + away;
+        line.append(side([...teamNodes(g.home), ' ' + hs], hs, as), make('span', 'vs', ' v '),
+          side([as + ' ', ...teamNodes(g.away)], as, hs));
+        if (g.pickTeams) {
+          g.pickTeams.textContent = '';
+          g.pickTeams.append(...teamNodes(g.home), ' ' + hs + ' v ' + as + ' ', ...teamNodes(g.away));
+        }
       }
       const st = g.row.querySelector('.st');
       st.textContent = words + ' ›';
@@ -4381,7 +4405,11 @@ function picksReminder(test) {
       go.href = list.url + '#kdsPicks';
       const mid = make('span', 'mid');
       const home = swapText(p.home || ''), away = swapText(p.away || '');
-      mid.append(make('span', 'who', has ? home + ' ' + p.words[2] + ' v ' + p.words[3] + ' ' + away : swapText(p.label || '')));
+      const who = make('span', 'who');
+      if (p.home && p.away) who.append(...teamNodes(p.home), has ? ' ' + p.words[2] + ' v ' + p.words[3] + ' ' : ' v ',
+        ...teamNodes(p.away));
+      else who.textContent = swapText(p.label || '');
+      mid.append(who);
       if (p.bet) {
         const state = betsState(p.bet, p.words);
         const b = make('span', 'bet', 'Bet: ' + betsShort(p.bet, home, away) +
@@ -5294,7 +5322,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.88</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.89</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

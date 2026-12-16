@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.88. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.89. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -26,6 +26,10 @@ Current version: 1.88. I use Violentmonkey on an Android phone, sometimes with t
   No muting, the forum has that already.
 - Match thread scoreboard (on / off / wins and draws / wins only). `:lolhuns:` emote centred
   underneath when a finished match is against Rangers, huns, sevco or zombies.
+- :carrot: (1.89, teamNodes(), carrotUrl = the forum's smiley 1536808142.0932): always after Rangers / huns / sevco / zombies
+  (isRangers(): not Queen's Park, QPR, Cove, Berwick; checked on the real name before word swaps) in fixture rows, My picks,
+  the picks reminder and the match thread scoreboard. Posters put one after the name but fixture lists are built from the
+  writing, so it used to be lost.
 - Live scores (1.70, liveScore): on a match thread whose title isn't FT/AET/Post, the page's own address is fetched every
   60s (not while hidden; again on returning to the tab), h2.topic-title read; a new title redraws the scoreboard
   (scoreboard(fresh) replaces kds-score), flashes it gold 3x and updates the page's title link. Stops at FT.
@@ -160,7 +164,7 @@ Current version: 1.88. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87 and 1.88
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88 and 1.89
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -437,3 +441,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   held Print view, which OPTIONS has); the button bar is one flex row (floats off, margins 0, all level, all starting at
   ADD REPLY's left edge); the open search box grows to fill the rest of its line. The drawn t_*.png pictures moved 1px down
   (the 2008 pictures' button runs from row 3 to 23, mine were 2 to 22, so they sat higher than ADD REPLY).
+1.89: :carrot: after Rangers / huns / sevco / zombies in fixture lists, My picks, the picks reminder and the scoreboard (see What it
+  does). Checked on wkend1: "Hibernian 1 v 3 sevco 🥕", Cove Rangers (shown "Cove Sevco" by the user's word swap) left alone.
