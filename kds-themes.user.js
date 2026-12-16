@@ -2576,7 +2576,7 @@ function findMatchTitle() {
 }
 const isRangers = team =>
   /\b(rangers|huns?|sevco|zombies?)\b/i.test(team) &&
-  !/queen'?s park|qpr|cove|berwick|brora/i.test(team);
+  !/queen'?s park|qpr|cove|berwick|brora|new york|\bny\b|texas/i.test(team);
 
 // the forum's :carrot: smiley, always after Rangers / huns / sevco / zombies (posters add one; lists built from
 // the post's writing lose it)

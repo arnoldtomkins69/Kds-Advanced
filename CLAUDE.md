@@ -27,7 +27,7 @@ Current version: 2.19. I use Violentmonkey on an Android phone, sometimes with t
 - Match thread scoreboard (on / off / wins and draws / wins only). `:lolhuns:` emote centred
   underneath when a finished match is against Rangers, huns, sevco or zombies.
 - :carrot: (1.89, teamNodes(), carrotUrl = the forum's smiley 1536808142.0932): always after Rangers / huns / sevco / zombies
-  (isRangers(): not Queen's Park, QPR, Cove, Berwick; checked on the real name before word swaps) in fixture rows, My picks,
+  (isRangers(): not Queen's Park, QPR, Cove, Berwick, Brora, New York / NY, Texas; checked on the real name before word swaps) in fixture rows, My picks,
   the picks reminder and the match thread scoreboard. Posters put one after the name but fixture lists are built from the
   writing, so it used to be lost.
 - Live scores (1.70, liveScore): on a match thread whose title isn't FT/AET/Post, the page's own address is fetched every
@@ -256,7 +256,7 @@ Current version: 2.19. I use Violentmonkey on an Android phone, sometimes with t
   every word must match (aliases listed per club: "Queen of Sth", "Inverness CT", "Hamilton Accies"...), except under a
   Scottish heading where a Scottish club may match loosely. ESPN: den.1 and rsa.1 added, crestExtra gives "F.C. København"
   the name FC Copenhagen, teamWords turns æ ø ß ł into ae o ss l (Nordsjælland), kdsCrests entries need v:2 (older
-  lists fetched again). isRangers also skips Brora (no :carrot:). Saved weekend + midweek lists: 284 of 284 crests.
+  lists fetched again). isRangers also skips Brora, New York / NY and Texas Rangers (no :carrot:). Saved weekend + midweek lists: 284 of 284 crests.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
