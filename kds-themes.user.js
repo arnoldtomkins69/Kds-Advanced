@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.05
+// @version      2.06
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4869,7 +4869,8 @@ function trimAvatars() {
 // ---------- Games panel for other sports' threads (ESPN) ----------
 // threads about a sport get the week's games at the top, from ESPN's public scoreboard (the same feed as
 // the football scores): kick-offs in the Settings time zone, live scores with the quarter and clock, results,
-// ▾ details per game (scores by quarter, leaders, where it's played). No team colours or logos (blue)
+// ▾ details per game (scores by quarter, leaders, where it's played). Real team logos (the user's choice, blue and all,
+// like the Twitter bird); no team colours
 const sportFeeds = [
   { id: 'nfl', name: 'NFL', icon: '🏈', path: 'football/nfl', title: /\bNFL\b/i, part: 'Q', round: 'Week' }
 ];
@@ -4895,6 +4896,7 @@ function sportGame(ev) {
   const side = w => (c.competitors || []).find(x => x.homeAway === w) || {};
   const team = x => ({
     id: (x.team || {}).id, name: (x.team || {}).shortDisplayName || (x.team || {}).name || '?',
+    logo: (x.team || {}).logo || '', logoDark: (x.team || {}).logoDark || '',
     full: (x.team || {}).displayName || '', abbr: (x.team || {}).abbreviation || '',
     score: x.score, rec: ((x.records || [])[0] || {}).summary || '',
     lines: (x.linescores || []).map(l => l.displayValue != null ? l.displayValue : l.value),
@@ -5030,11 +5032,19 @@ function sportDraw(feed) {
     dd.key = key;
     dd.shut = sportDays.has(key) ? sportDays.get(key) : toCome && dd.day !== today && dd.games.every(g => g.state === 'post');
   });
+  // the teams' real logos (blue allowed here, like the Twitter bird): the dark-background version on dark themes,
+  // asked for small from ESPN's resizer (else the full 500px picture)
+  const logo = tm => {
+    const full = dark && tm.logoDark || tm.logo;
+    const path = full && (full.match(/^https:\/\/a\.espncdn\.com(\/i\/[^?]+\.png)$/) || [])[1];
+    return path ? 'https://a.espncdn.com/combiner/i?img=' + path + '&w=48&h=48' : full;
+  };
   const teamLine = (g, tm, other) => {
     const showScore = g.state !== 'pre' && tm.score != null;
     const won = g.state === 'post' && (tm.winner || +tm.score > +other.score);
     const lost = g.state === 'post' && !won && +tm.score !== +other.score;
     return `<div class="tm${won ? ' won' : ''}${lost ? ' lost' : ''}">
+      ${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}
       <span class="nm">${esc(tm.name)}${g.poss && g.poss === tm.id ? ' <span class="ball' + (g.red ? ' red' : '') + '">●</span>' : ''}</span>
       <span class="rec">${esc(tm.rec)}</span>
       <span class="sc">${showScore ? esc(tm.score) : ''}</span></div>`;
@@ -5106,6 +5116,7 @@ function sportDraw(feed) {
     .fin { font-weight:bold; font-size:11px; opacity:.75; }
     .teams { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
     .tm { display:flex; align-items:baseline; gap:6px; }
+    .tm .lg { width:20px; height:20px; flex:none; align-self:center; object-fit:contain; }
     .tm .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .tm .rec { font-size:10px; opacity:.6; }
     .tm .sc { width:24px; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums; }
@@ -5162,6 +5173,11 @@ function sportDraw(feed) {
   if (q('.prev')) q('.prev').onclick = () => go(-1);
   if (q('.next')) q('.next').onclick = () => go(1);
   if (q('.now')) q('.now').onclick = () => { sportOpen.clear(); sportPanel(null); };
+  // a logo that won't load: the full-size one, then nothing (an empty space keeps the names in line)
+  root.querySelectorAll('img.lg').forEach(i => i.onerror = () => {
+    if (i.dataset.full && i.src !== i.dataset.full) i.src = i.dataset.full;
+    else i.style.visibility = 'hidden';
+  });
   root.querySelectorAll('.dy').forEach(b => b.onclick = () => {
     const dd = days.find(x => x.key === b.dataset.key);
     if (dd) sportDays.set(dd.key, !dd.shut);
@@ -5651,7 +5667,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.05</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.06</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

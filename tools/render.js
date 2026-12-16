@@ -27,6 +27,9 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
     const u = new URL(r.request().url());
     if (u.pathname.startsWith('/posting.php') && u.searchParams.get('mode') === 'smilies' && r.request().resourceType() !== 'document') return r.fulfill({ contentType: 'text/html', body: '<html><body>' + [':thumbsup:',':lol:',':heart:',':cry:',':mad:',':shock:',':lolhuns:',':carrot:'].map((c,i)=>`<img src="./forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/s${i}.gif" alt="${c}">`).join('') + '</body></html>' });
     if (u.pathname.includes('/smilies/')) { const m=u.pathname.match(/\/s(\d)\.gif/); if(!m) return r.abort(); const i=+m[1]; const cols=['#c80','#080','#c00','#08c','#a00','#880','#606','#f80']; return r.fulfill({ contentType:'image/svg+xml', body:`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="9" fill="${cols[i]}"/></svg>`}); }
+    // ESPN team logos (not reachable from the cloud session): a grey disc in their place
+    if (u.hostname === 'a.espncdn.com') return r.fulfill({ contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#888"/></svg>' });
     // ESPN score feeds: saved real replies in Kds-Test-Pages/espn/<league>_<date>.json (ESPN_DIR), else no games
     if (u.hostname === 'site.api.espn.com') {
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);

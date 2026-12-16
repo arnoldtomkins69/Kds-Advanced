@@ -2,12 +2,12 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.05. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.06. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
 - Always give me or commit the whole script, never pieces to paste in. Editing on a phone is a pain.
-- No theme may contain blue. One exception I asked for: the old Twitter bird in Classic keeps its real blue.
+- No theme may contain blue. Exceptions I asked for: the old Twitter bird in Classic keeps its real blue, and the NFL games panel shows the teams' real logos.
 - On every change, bump `@version` and the "Version x" label in the settings panel.
 - Put install/update links in their own fenced code block (```), not inline, so the app
   shows a copy button.
@@ -186,7 +186,10 @@ Current version: 2.05. I use Violentmonkey on an Android phone, sometimes with t
   "Half time", Final / Final/OT, ● possession (red in the red zone), winner bold; days that are over fold while games are to
   come; ▾ details: scores by quarter, down & distance + last play when live, PASS/RUSH/REC leaders, recap headline, venue,
   US TV, ESPN game page. Header folds (localStorage kdsSportFold {nfl}), "Bye:" line. Every minute while a game is on or
-  about to start, else 15 min (not while hidden). No ESPN team colours or logos (blue). Saved replies: Kds-Test-Pages
+  about to start, else 15 min (not while hidden). No ESPN team colours; since 2.06 the real team logos (user's choice,
+  blue allowed like the Twitter bird): 20px before each name, logoDark on Midnight/Black, via ESPN's resizer
+  (a.espncdn.com/combiner/i?img=<path>&w=48&h=48), falling back to the full picture, then hidden (space kept).
+  a.espncdn.com is blocked in the cloud session: render.js draws grey discs instead. Saved replies: Kds-Test-Pages
   espn/football-nfl_now.json, _w14/_w15/_w16 (render.js serves <sport>-<league>_now / _w<week>); live look checked with a
   faked reply only. Test page: nfl1 (URLPATH /generic-nfl-college-football-thread-t137914-s13640.html).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
@@ -240,7 +243,7 @@ Current version: 2.05. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04 and 2.05
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05 and 2.06
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -540,3 +543,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.03: Stand Shy: one kind of throw (Mars bar, pie and Bovril in turn), new banner wording, SACK THE BOARD advertising board.
 2.04: Stand Shy: green banner words, new board-cleared wording, no trophy, less flicker when the address bar moves.
 2.05: NFL thread games panel from ESPN: the week's games, live scores, results, ‹ › weeks, ▾ details (see What it does).
+2.06: NFL games panel shows the teams' real logos (blue allowed, the user's choice).
