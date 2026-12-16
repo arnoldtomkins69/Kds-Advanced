@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.93
+// @version      1.94
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.93</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.94</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5657,6 +5657,7 @@ function openGame() {
       .card .face button { position:absolute; top:-.3em; right:-.3em; width:1.5em; height:1.5em; margin:0; padding:0;
         border-radius:50%; font-size:.8em; line-height:1; background:#c62828; border-color:#fff; }
       input[type=file] { display:none; }
+      .pickon { display:flex; gap:.5em; } .card .pickon button { margin-top:0; font-size:.9em; padding:.45em; }
     </style>
     <div class="wrap">
       <canvas></canvas>
@@ -5691,6 +5692,8 @@ function openGame() {
 
   // ---- my pictures for faces ----
   let faceUrls = load('kdsGameFaces', []);
+  // who my pictures go on: 'away' fans or the 'board'
+  let facesOn = localStorage.getItem('kdsGameFacesOn') || 'away';
   let faceImgs = [];
   function loadFaces() {
     faceImgs = faceUrls.map(u => { const i = new Image(); i.src = u; i.cut = !u.startsWith('data:image/jpeg'); return i; });
@@ -5794,6 +5797,8 @@ function openGame() {
     card.innerHTML = `<h2>😀 Faces</h2>
       <p>Pictures you add go on the away fans' faces. A cut-out head (on a see-through or plain white background) keeps its shape; any other picture is cut to its middle square and shown in a circle.</p>
       <div class="faces">${faceUrls.length ? '' : '<p>No pictures yet.</p>'}</div>
+      <p>Put them on:</p>
+      <div class="pickon"><button data-on="away">Away fans</button><button data-on="board">Board members</button></div>
       <button class="add">Add pictures</button><button class="plain back">Back</button>`;
     const box = card.querySelector('.faces');
     faceUrls.forEach((u, i) => {
@@ -5813,6 +5818,10 @@ function openGame() {
       f.append(img, del);
       box.appendChild(f);
     });
+    card.querySelectorAll('[data-on]').forEach(b => {
+      b.classList.toggle('plain', b.dataset.on !== facesOn);
+      b.onclick = () => { facesOn = b.dataset.on; localStorage.setItem('kdsGameFacesOn', facesOn); showFaces(); };
+    });
     card.querySelector('.add').onclick = () => fileInput.click();
     card.querySelector('.back').onclick = () => showMenu(false);
   }
@@ -5826,8 +5835,21 @@ function openGame() {
     away: { points: 10, say: ['Ya dancer!', 'Get in!', 'Splat!', 'Bullseye!'] },
     home: { points: -15, say: ['Oi! Wrong end!', 'Watch it!', 'One of ours!'] },
     steward: { points: -25, say: ['Oi! Out!', 'Right, you!'] },
-    ref: { points: 50, say: ['Ref! 🟨', 'Booked!', 'Never a penalty!'] }
+    ref: { points: 50, say: ['Ref! 🟨', 'Booked!', 'Never a penalty!'] },
+    board: { points: 20, say: ['Sack the board!', 'Resign!', 'Get out!', 'Invest!', 'Splat!', 'Spend the money!'] }
   };
+  // the board: six made-up members, each with their own look; their hits this round (damage) show on
+  // their faces: 1 red cheek, 2 black eye and messy hair, 3 two black eyes and a plaster, 4+ bandage and stars
+  const board = [
+    { title: 'The Chairman', skin: '#f1c7a5', hair: '#e2e2e2', style: 'sides', glasses: true, suit: '#2b2d2f' },
+    { title: 'The Chief Executive', skin: '#eab894', hair: '#5a3a1e', style: 'slick', suit: '#3a3532' },
+    { title: 'The Finance Director', skin: '#f5d6bd', hair: null, style: 'bald', tache: '#6b5a4a', suit: '#262626' },
+    { title: 'Head of Recruitment', skin: '#e0ac85', hair: '#2b1d12', style: 'short', beard: true, suit: '#3d3d3d' },
+    { title: 'The Club Secretary', skin: '#c68863', hair: '#777', style: 'curly', glasses: true, suit: '#2f2a26' },
+    { title: 'The Non-Exec', skin: '#f1c7a5', hair: '#b5651d', style: 'combover', suit: '#33302c' }
+  ];
+  board.forEach((m, i) => m.id = i);
+  let boardHits = board.map(() => 0);
 
   // ---- sizes ----
   let W = 0, H = 0, U = 0, handY = 0, scale = 1, standTop = 0, standBottom = 0, rows = [];
@@ -5856,15 +5878,24 @@ function openGame() {
   function newFan(row) {
     const r = Math.random(), t = (elapsed || 0) / 60;
     let kind = 'away';
+    // board members not already on show
+    const free = board.filter(m => !rows.some(w => w.fans && w.fans.some(f => f.kind === 'board' && f.m === m)));
     if (r < 0.05 + t * 0.04) kind = 'ref';
-    else if (r < 0.33) kind = 'home';
-    else if (r < 0.45 && row.i === row.n - 1) kind = 'steward';
+    else if (r < 0.27 && free.length) kind = 'board';
+    else if (r < 0.5) kind = 'home';
+    else if (r < 0.6 && row.i === row.n - 1) kind = 'steward';
     const fan = { kind, skin: pick(skins), hair: pick(hairs), hat: Math.random() < 0.25,
       phase: rnd(0, 6.3), duck: 0, ducking: false, nextDuck: rnd(1, 3), hit: 0, gone: false,
       splat: null, cheer: Math.random() < 0.2 };
     if (kind === 'away') {
       fan.colours = pick(awayShirts);
-      if (faceImgs.length) fan.face = pick(faceImgs);
+      if (faceImgs.length && facesOn === 'away') fan.face = pick(faceImgs);
+    }
+    if (kind === 'board') {
+      fan.m = pick(free);
+      fan.cheer = false;
+      fan.colours = [fan.m.suit, '#fff'];
+      if (faceImgs.length && facesOn === 'board') fan.face = faceImgs[fan.m.id % faceImgs.length];
     }
     return fan;
   }
@@ -5914,6 +5945,7 @@ function openGame() {
 
   function start() {
     score = 0; elapsed = 0; combo = 0; hits = 0; throws = 0;
+    boardHits = board.map(() => 0);
     shots = []; pops = []; wallSplats = [];
     rows = [];
     layout(false);
@@ -5932,6 +5964,7 @@ function openGame() {
           <div><span class="dot" style="background:repeating-linear-gradient(#018749 0 3px,#fff 3px 6px)"></span>Celtic fans: −15</div>
           <div><span class="dot" style="background:#e6e01e"></span>Stewards: −25</div>
           <div><span class="dot" style="background:#111"></span>The ref: +50</div>
+          <div><span class="dot" style="background:repeating-linear-gradient(45deg,#018749 0 3px,#c8c8c8 3px 6px)"></span>Board members: 20, then 5 more each time</div>
         </div>
         <p>${b ? 'Best: <b>' + b + '</b>' : '60 seconds. Go!'}</p>
         <button class="go">Start</button>
@@ -5944,6 +5977,8 @@ function openGame() {
       card.innerHTML = `<h2>Full time!</h2><div class="big">${score}</div>
         <p>${hits} hits from ${throws} throws${throws ? ' (' + Math.round(hits / throws * 100) + '%)' : ''}</p>
         <p>${isBest ? '🏆 New best!' : 'Best: <b>' + b + '</b>'}</p>
+        ${boardHits.some(n => n) ? '<p><b>The board</b><br>' + board.filter(m => boardHits[m.id])
+          .map(m => m.title + ': ' + boardHits[m.id] + (boardHits[m.id] > 1 ? ' hits' : ' hit')).join('<br>') + '</p>' : ''}
         <button class="go">Play again</button><button class="plain shut">Close</button>`;
     }
     card.querySelector('.go').onclick = start;
@@ -6029,6 +6064,7 @@ function openGame() {
       const k = kinds[fan.kind];
       let pts = k.points;
       if (fan.kind === 'away') pts += Math.round((row.n - 1 - row.i) / (row.n - 1) * 4) * 5;
+      if (fan.kind === 'board') pts += Math.min(6, boardHits[fan.m.id]++) * 5;
       if (pts > 0) {
         pts = Math.round(pts * it.points);
         combo++; hits++;
@@ -6036,7 +6072,8 @@ function openGame() {
       } else combo = 0;
       score = Math.max(0, score + pts);
       pops.push({ x: g.hx, y: g.hy - g.r * 1.6, t: now, c: pts > 0 ? '#ffd54a' : '#ff6b5e',
-        text: (pts > 0 ? '+' : '') + pts + (Math.random() < 0.5 || pts < 0 || fan.kind === 'ref' ? '  ' + pick(k.say) : '') });
+        text: (pts > 0 ? '+' : '') + pts + (Math.random() < 0.5 || pts < 0 || fan.kind === 'ref' || fan.kind === 'board' ? '  ' + pick(k.say) : '') });
+      if (fan.kind === 'board') pops.push({ x: g.hx, y: g.hy - g.r * 2.6, t: now, c: '#fff', text: fan.m.title });
       if (combo >= 3 && pts > 0) pops.push({ x: g.hx, y: g.hy - g.r * 0.2, t: now, c: '#fff', text: 'Combo ×' + combo });
       return;
     }
@@ -6073,6 +6110,153 @@ function openGame() {
     ctx.restore();
   }
 
+  // a board member's front: white shirt, lapels, and the green and silver diagonally striped tie
+  // (squint once he's been hit twice)
+  function suitFront(x, top, r, dmg) {
+    ctx.fillStyle = '#f4f4f4';
+    ctx.beginPath(); ctx.moveTo(x - r * 0.5, top); ctx.lineTo(x + r * 0.5, top); ctx.lineTo(x, top + r * 1.4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#0006'; ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath(); ctx.moveTo(x - r * 0.6, top); ctx.lineTo(x - r * 0.05, top + r * 1.5);
+    ctx.moveTo(x + r * 0.6, top); ctx.lineTo(x + r * 0.05, top + r * 1.5); ctx.stroke();
+    ctx.save();
+    ctx.translate(x, top + r * 0.1);
+    if (dmg >= 2) ctx.rotate(0.35);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.15, 0); ctx.lineTo(r * 0.15, 0); ctx.lineTo(r * 0.1, r * 0.2);
+    ctx.lineTo(r * 0.24, r * 1.45); ctx.lineTo(0, r * 1.75); ctx.lineTo(-r * 0.24, r * 1.45); ctx.lineTo(-r * 0.1, r * 0.2);
+    ctx.closePath();
+    ctx.fillStyle = '#018749'; ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = r * 0.12;
+    for (let k = -4; k < 8; k++) { ctx.beginPath(); ctx.moveTo(-r, k * r * 0.28); ctx.lineTo(r, k * r * 0.28 - r * 0.9); ctx.stroke(); }
+    ctx.restore();
+  }
+  const bruise = '#4d2630';
+  function star(cx, cy, s) {
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + k * Math.PI / 5, d = k % 2 ? s * 0.45 : s;
+      ctx.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  // things that build up with damage, on a drawn face or a picture
+  function damageMarks(x, y, r, dmg, now, eyeY, eyeX, topY) {
+    if (dmg >= 1) {
+      ctx.fillStyle = '#d9534f88';
+      ctx.beginPath(); ctx.ellipse(x + eyeX * 1.1, eyeY + r * 0.45, r * 0.22, r * 0.15, 0, 0, 7); ctx.fill();
+    }
+    if (dmg >= 3) {
+      // a plaster on the forehead
+      ctx.save(); ctx.translate(x - eyeX * 0.6, topY + r * 0.45); ctx.rotate(-0.5);
+      ctx.fillStyle = '#e8c99a'; rr(-r * 0.35, -r * 0.1, r * 0.7, r * 0.2, r * 0.06); ctx.fill();
+      ctx.rotate(1); rr(-r * 0.35, -r * 0.1, r * 0.7, r * 0.2, r * 0.06); ctx.fill();
+      ctx.restore();
+    }
+    if (dmg >= 4) {
+      // bandage round the head and stars going round
+      ctx.fillStyle = '#f7f7f2';
+      rr(x - r * 1.05, topY + r * 0.05, r * 2.1, r * 0.32, r * 0.1); ctx.fill();
+      ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(x + eyeX * 0.9, topY + r * 0.21, r * 0.08, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd54a';
+      for (let k = 0; k < 3; k++) {
+        const a = now * 3 + k * 2.1;
+        star(x + Math.cos(a) * r * 1.1, topY - r * 0.15 + Math.sin(a) * r * 0.25, r * 0.2);
+      }
+    }
+  }
+  function boardHead(x, y, r, m, dmg, now) {
+    ctx.fillStyle = m.skin; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    // hair (messy from two hits on)
+    ctx.fillStyle = m.hair || m.skin;
+    if (m.style === 'sides') {
+      for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sx * r * 0.82, y - r * 0.15, r * 0.24, r * 0.45, 0, 0, 7); ctx.fill(); }
+    } else if (m.style === 'slick' || m.style === 'short') {
+      ctx.beginPath(); ctx.arc(x, y - r * 0.1, r * (m.style === 'slick' ? 1.02 : 0.98), Math.PI * 1.08, Math.PI * 1.92); ctx.fill();
+    } else if (m.style === 'curly') {
+      for (let k = 0; k < 7; k++) { const a = Math.PI * (1.08 + k * 0.84 / 6); ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9, r * 0.24, 0, 7); ctx.fill(); }
+    } else if (m.style === 'combover') {
+      ctx.strokeStyle = m.hair; ctx.lineWidth = r * 0.12;
+      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x + r * 0.5, y + r * 0.3, r * (1.05 + k * 0.08), Math.PI * 1.1, Math.PI * 1.55); ctx.stroke(); }
+    }
+    if (dmg >= 2) {
+      ctx.fillStyle = m.hair || '#d98c7a';
+      if (m.hair) for (let k = -2; k <= 2; k++) {
+        ctx.beginPath(); ctx.moveTo(x + k * r * 0.3 - r * 0.12, y - r * 0.85); ctx.lineTo(x + k * r * 0.35, y - r * 1.35); ctx.lineTo(x + k * r * 0.3 + r * 0.12, y - r * 0.85); ctx.fill();
+      } else { ctx.beginPath(); ctx.arc(x + r * 0.3, y - r * 0.85, r * 0.22, 0, 7); ctx.fill(); }   // a lump
+    } else if (m.style === 'bald') {
+      ctx.fillStyle = '#ffffff66'; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.6, r * 0.25, r * 0.12, -0.5, 0, 7); ctx.fill();
+    }
+    if (m.beard) {
+      // round the jaw, leaving the mouth clear
+      ctx.fillStyle = m.hair; ctx.beginPath(); ctx.arc(x, y, r * 0.98, Math.PI * 0.02, Math.PI * 0.98); ctx.closePath();
+      ctx.moveTo(x + r * 0.42, y + r * 0.48); ctx.ellipse(x, y + r * 0.48, r * 0.42, r * 0.2, 0, 0, 7); ctx.fill('evenodd');
+    }
+    const ey = y - r * 0.15, ex = r * 0.36;
+    // black eyes
+    if (dmg >= 2) { ctx.fillStyle = bruise; ctx.beginPath(); ctx.arc(x - ex, ey, r * 0.24, 0, 7); ctx.fill(); }
+    if (dmg >= 3) { ctx.beginPath(); ctx.arc(x + ex, ey, r * 0.24, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#222'; ctx.fillStyle = '#222'; ctx.lineWidth = Math.max(1, r * 0.1); ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      const cx = x + sx * ex;
+      if (dmg >= 4) {          // dizzy spirals
+        ctx.strokeStyle = '#fff';
+        ctx.beginPath(); for (let a = 0; a < 12; a += 0.4) ctx.lineTo(cx + Math.cos(a + now * 6) * a * r * 0.012, ey + Math.sin(a + now * 6) * a * r * 0.012); ctx.stroke();
+        ctx.strokeStyle = '#222';
+      } else if (dmg === 1) {  // wide eyed
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, ey, r * 0.16, 0, 7); ctx.fill();
+        ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(cx, ey, r * 0.07, 0, 7); ctx.fill();
+      } else {
+        ctx.fillStyle = dmg >= 2 && (sx < 0 || dmg >= 3) ? '#eee' : '#222';
+        ctx.beginPath(); ctx.arc(cx, ey, r * 0.1, 0, 7); ctx.fill();
+      }
+      // eyebrows: smug (one up) when untouched, worried after
+      ctx.strokeStyle = m.hair && m.hair !== '#e2e2e2' ? m.hair : '#555';
+      ctx.beginPath();
+      const lift = dmg === 0 ? (sx > 0 ? r * 0.12 : 0) : 0, tilt = dmg >= 1 ? sx * r * 0.1 : 0;
+      ctx.moveTo(cx - r * 0.17, ey - r * 0.27 - lift + tilt); ctx.lineTo(cx + r * 0.17, ey - r * 0.27 - lift - tilt); ctx.stroke();
+      ctx.strokeStyle = '#222';
+    }
+    // glasses, cracked from two hits, squint from three
+    if (m.glasses) {
+      ctx.save();
+      if (dmg >= 3) { ctx.translate(x, ey); ctx.rotate(0.25); ctx.translate(-x, -ey); }
+      ctx.strokeStyle = '#111'; ctx.lineWidth = Math.max(1, r * 0.07);
+      for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(x + sx * ex, ey, r * 0.25, 0, 7); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x - ex + r * 0.25, ey); ctx.lineTo(x + ex - r * 0.25, ey); ctx.stroke();
+      if (dmg >= 2) {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.04);
+        ctx.beginPath(); ctx.moveTo(x + ex - r * 0.2, ey - r * 0.15); ctx.lineTo(x + ex, ey); ctx.lineTo(x + ex - r * 0.05, ey + r * 0.2);
+        ctx.moveTo(x + ex, ey); ctx.lineTo(x + ex + r * 0.2, ey - r * 0.05); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (m.tache) { ctx.fillStyle = m.tache; rr(x - r * 0.35, y + r * 0.18, r * 0.7, r * 0.16, r * 0.08); ctx.fill(); }
+    // mouth: smirk, then shock, then wobbly, then a gap in the teeth, then dazed
+    ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1, r * 0.1);
+    const my = y + r * 0.48;
+    ctx.beginPath();
+    if (dmg === 0) { ctx.moveTo(x - r * 0.25, my - r * 0.02); ctx.quadraticCurveTo(x + r * 0.1, my + r * 0.12, x + r * 0.3, my - r * 0.12); ctx.stroke(); }
+    else if (dmg === 1 || dmg >= 4) { ctx.fillStyle = '#5a1e1e'; ctx.ellipse(x, my, r * 0.14, r * 0.18, 0, 0, 7); ctx.fill(); }
+    else if (dmg === 2) { ctx.moveTo(x - r * 0.3, my); for (let k = 1; k <= 6; k++) ctx.lineTo(x - r * 0.3 + k * r * 0.1, my + (k % 2 ? -1 : 1) * r * 0.05); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#fff'; rr(x - r * 0.3, my - r * 0.1, r * 0.6, r * 0.2, r * 0.05); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#222'; ctx.fillRect(x - r * 0.02, my - r * 0.1, r * 0.13, r * 0.2);
+    }
+    damageMarks(x, y, r, dmg, now, ey, ex, y - r);
+  }
+  // damage drawn over my picture: black eyes where eyes usually are, and the rest
+  function photoDamage(x, y, r, fan, dmg, now) {
+    const cut = fan.face.cut, fh = r * 2.5;
+    const fw = cut ? fh * fan.face.naturalWidth / fan.face.naturalHeight : r * 2.2;
+    const topY = cut ? y + r * 1.05 - fh : y - r * 1.1;
+    const ey = cut ? topY + fh * 0.45 : y - r * 0.15, ex = cut ? fw * 0.17 : r * 0.36;
+    ctx.fillStyle = bruise + 'cc';
+    if (dmg >= 2) { ctx.beginPath(); ctx.ellipse(x - ex, ey, r * 0.24, r * 0.2, 0, 0, 7); ctx.fill(); }
+    if (dmg >= 3) { ctx.beginPath(); ctx.ellipse(x + ex, ey, r * 0.24, r * 0.2, 0, 0, 7); ctx.fill(); }
+    damageMarks(x, y, r, dmg, now, ey, ex, topY + (cut ? fh * 0.08 : 0));
+  }
+
   function drawFan(row, fan, now) {
     const g = fanGeom(row, fan, now), r = g.r, x = g.hx, y = g.hy;
     const hitAge = fan.hit ? now - fan.hit : 0;
@@ -6082,6 +6266,7 @@ function openGame() {
     const top = y + r * 0.75, bw = r * 2.3;
     const shirt = fan.kind === 'home' ? '#018749' : fan.kind === 'steward' ? '#e6e01e'
       : fan.kind === 'ref' ? '#151515' : fan.colours[0];
+    const dmg = fan.kind === 'board' ? boardHits[fan.m.id] : 0;
     // arms waving (a smooth swing, not jumping between two places)
     if (fan.cheer && !fan.hit) {
       const lift = (Math.sin(now * 3 + fan.phase) + 1) / 2;
@@ -6102,6 +6287,8 @@ function openGame() {
       ctx.fillRect(x - bw, top + r * 0.7, bw * 2, r * 0.2); ctx.fillRect(x - bw, top + r * 1.2, bw * 2, r * 0.2);
     } else if (fan.kind === 'ref') {
       ctx.fillStyle = '#fff'; ctx.fillRect(x - r * 0.35, top, r * 0.7, r * 0.25);
+    } else if (fan.kind === 'board') {
+      suitFront(x, top, r, dmg);
     } else {
       ctx.fillStyle = fan.colours[1]; ctx.fillRect(x - r * 0.15, top, r * 0.3, r * 3);
     }
@@ -6113,7 +6300,8 @@ function openGame() {
     }
     // head: my picture, or a drawn face
     const photo = fan.face && fan.face.complete && fan.face.naturalWidth;
-    if (photo && fan.face.cut) {
+    if (fan.kind === 'board' && !photo) boardHead(x, y, r, fan.m, dmg, now);
+    else if (photo && fan.face.cut) {
       // a cut-out head, its chin where the drawn face's chin would be
       const fh = r * 2.5, fw = fh * fan.face.naturalWidth / fan.face.naturalHeight;
       ctx.drawImage(fan.face, x - fw / 2, y + r * 1.05 - fh, fw, fh);
@@ -6154,6 +6342,7 @@ function openGame() {
         ctx.stroke();
       }
     }
+    if (fan.kind === 'board' && photo) photoDamage(x, y, r, fan, dmg, now);
     // the splat
     if (fan.hit) {
       ctx.fillStyle = fan.splat;
