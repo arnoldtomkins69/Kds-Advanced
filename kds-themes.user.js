@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.12
+// @version      2.13
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4878,7 +4878,14 @@ const sportFeeds = [
     legend: 'x playoff place · y wild card · z division · * division + bye · e eliminated' },
   // the NBA goes a (US) day at a time, standings by conference: 1-6 in the playoffs, 7-10 the play-in
   { id: 'nba', name: 'NBA', icon: '🏀', path: 'basketball/nba', title: /\bNBA\b|basketball/i, part: 'Q', mode: 'day',
-    seeds: 6, playIn: 10, pairsWord: 'If it ended today', legend: '1-6 playoffs · 7-10 play-in · e eliminated' }
+    seeds: 6, playIn: 10, pairsWord: 'If it ended today', legend: '1-6 playoffs · 7-10 play-in · e eliminated' },
+  // the NHL: three periods, then overtime (and in the regular season a shootout); records W-L-OT and points;
+  // playoffs: the top three in each division and two wild cards per conference
+  { id: 'nhl', name: 'NHL', icon: '🏒', path: 'hockey/nhl', title: /\bNHL\b|ice hockey/i, part: 'P', periods: 3, mode: 'day',
+    level: 3, hockey: true, pairsWord: 'First round if it ended today',
+    clinch: { x: 'clinched a playoff place', y: 'clinched the division', z: 'clinched the conference',
+      p: "clinched the Presidents' Trophy", e: 'eliminated' },
+    legend: "x playoff place · y division · z conference · p Presidents' Trophy · e eliminated" }
 ];
 const sportState = {};   // feed id -> { data, week, type, at }
 function sportFeed() {
@@ -4932,9 +4939,9 @@ async function sportStandFetch(feed) {
     const t = e.team || {}, logos = t.logos || [];
     const pick = dark => (logos.find(l => (l.rel || []).includes('dark') === dark) || logos[0] || {}).href || '';
     return { id: t.id, name: t.shortDisplayName || t.name || '?', abbr: t.abbreviation || '', logo: pick(false),
-      logoDark: pick(true), rec: S.overall || '', pct: S.winPercent || '', div: S.divisionRecord || '',
+      logoDark: pick(true), rec: String(S.overall || '').replace(/,.*$/, ''), gp: S.gamesPlayed || '', pts: S.points || '', pct: S.winPercent || '', div: S.divisionRecord || '',
       strk: S.streak || '', diff: S.pointDifferential || '', seed: +S.playoffSeed || 99, clinch: S.clincher || '',
-      gb: S.gamesBehind || '', l10: S['Last Ten Games'] || '' };
+      gb: S.gamesBehind || '', l10: String(S['Last Ten Games'] || '').replace(/,.*$/, '') };
   };
   return (json.children || []).map(c => ({
     name: c.name || '', abbr: c.abbreviation || '',
@@ -4977,6 +4984,10 @@ function sportGame(ev) {
   const link = ((ev.links || []).find(l => (l.rel || []).includes('summary')) || (ev.links || [])[0] || {}).href || '';
   return {
     id: ev.id, start: Date.parse(ev.date), state: type.state || 'pre', detail: type.shortDetail || '',
+    playoff: +((ev.season || {}).type) === 3,
+    // (the NHL's starting goalies, away first)
+    goalies: ['away', 'home'].map(w => ((side(w).probables || []).find(p => /goalie/i.test(p.name || '')) || {}).athlete)
+      .map((a, i) => a && { who: a.shortName || a.displayName || '', team: i ? 'home' : 'away' }).filter(Boolean),
     done: !!type.completed, clock: st.displayClock, period: st.period, name: type.name || '',
     away: team(side('away')), home: team(side('home')),
     venue: c.venue ? [c.venue.fullName, ((c.venue.address || {}).city || '')].filter(Boolean).join(', ') : '',
@@ -5000,9 +5011,17 @@ function sportStatus(g, feed) {
   }
   if (g.state === 'post') return [g.detail || 'Final', 'done'];
   if (/half/i.test(g.name + g.detail)) return ['Half time', 'live'];
-  if (/end of|end q/i.test(g.detail)) return [g.detail.replace(/^End of (\d)\w* Quarter$/i, 'End ' + feed.part + '$1'), 'live'];
-  const p = g.period > 5 ? (g.period - 4) + 'OT' : g.period > 4 ? 'OT' : feed.part + g.period;
+  if (/end of|end q|intermission/i.test(g.detail)) return [g.detail.replace(/^End of (\d)\w* (Quarter|Period)$/i, 'End ' + feed.part + '$1')
+    .replace(/^(\d)\w* Intermission$/i, 'End ' + feed.part + '$1'), 'live'];
+  const p = sportPeriod(feed, g.period, g.playoff);
   return [p + (g.clock ? ' ' + g.clock : ''), 'live'];
+}
+// the name of a period: Q3 / P2, then OT, 2OT ... (the NHL's regular season: OT then a shootout, SO)
+function sportPeriod(feed, n, playoff) {
+  const reg = feed.periods || 4;
+  if (n <= reg) return feed.part + n;
+  if (feed.hockey && !playoff && n > reg + 1) return 'SO';
+  return n === reg + 1 ? 'OT' : (n - reg) + 'OT';
 }
 // day heading and time of day in the Settings time zone (UK unless another is picked)
 function sportZone() {
@@ -5133,7 +5152,7 @@ function sportDraw(feed) {
     const parts = [];
     const n = Math.max(g.away.lines.length, g.home.lines.length);
     if (n) {
-      const cols = Array.from({ length: n }, (_, i) => i < 4 ? feed.part + (i + 1) : 'OT');
+      const cols = Array.from({ length: n }, (_, i) => sportPeriod(feed, i + 1, g.playoff));
       const row = tm => `<tr><th>${esc(tm.abbr || tm.name)}</th>${cols.map((_, i) => `<td>${esc(tm.lines[i] != null ? tm.lines[i] : '')}</td>`).join('')}<td class="tot">${esc(tm.score)}</td></tr>`;
       parts.push(`<table class="qs"><tr><th></th>${cols.map(c => `<td>${c}</td>`).join('')}<td class="tot">T</td></tr>${row(g.away)}${row(g.home)}</table>`);
     }
@@ -5142,6 +5161,8 @@ function sportDraw(feed) {
       const who = l.team === g.home.id ? g.home.abbr : l.team === g.away.id ? g.away.abbr : '';
       return `<div><span class="what">${esc(l.what)}</span> ${esc(l.who)}${who ? ' (' + esc(who) + ')' : ''} <span class="val">${esc(l.value)}</span></div>`;
     }).join('') + '</div>');
+    if (g.goalies.length) parts.push(`<div class="ld"><div><span class="what">Goalies</span> ${g.goalies.map(x =>
+      esc(x.who) + ' (' + esc(g[x.team].abbr) + ')').join(', ')}</div></div>`);
     if (g.recap) parts.push(`<div class="recap">${esc(g.recap)}</div>`);
     const where = [g.venue, g.tv && 'US TV: ' + g.tv].filter(Boolean).join(' · ');
     if (where) parts.push(`<div class="where">${esc(where)}</div>`);
@@ -5167,10 +5188,40 @@ function sportDraw(feed) {
   const tab = sportTab(feed.id);
   const clinchWord = { x: 'clinched a playoff place', y: 'clinched a wild card', z: 'clinched the division',
     '*': 'clinched the division and the first-round bye', e: 'eliminated' };
-  const nameCell = tm => `<span class="tn">${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}<span class="nm">${esc(tm.name)}</span>${tm.clinch ? `<span class="cl" title="${esc(clinchWord[tm.clinch] || '')}">${esc(tm.clinch)}</span>` : ''}</span>`;
+  const nameCell = tm => `<span class="tn">${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}<span class="nm">${esc(tm.name)}</span>${tm.clinch ? `<span class="cl" title="${esc((feed.clinch || clinchWord)[tm.clinch] || '')}">${esc(tm.clinch)}</span>` : ''}</span>`;
   const legend = `<div class="legend">${esc(feed.legend || '')}</div>`;
   const tables = () => {
     if (!st.stand) return `<div class="none">${st.standError ? 'Standings could not be loaded.' : 'Loading standings…'}</div>`;
+    // NHL: each division by points, with games played, W-L-OT, points, last ten and streak
+    if (tab === 'table' && feed.hockey) return st.stand.map(c => c.divs.map(dv => `<div class="dy"><span>${esc(dv.name)}</span></div>
+      <table class="st"><tr class="th"><td></td><td>GP</td><td>W-L-OT</td><td>PTS</td><td>L10</td><td>Strk</td></tr>
+      ${dv.teams.map((tm, i) => `<tr class="${tm.clinch === 'e' ? 'out' : ''}${i === 2 ? ' cut' : ''}"><td>${nameCell(tm)}</td><td>${esc(tm.gp)}</td><td>${esc(tm.rec)}</td><td><b>${esc(tm.pts)}</b></td><td>${esc(tm.l10)}</td><td>${esc(tm.strk)}</td></tr>`).join('')}</table>`).join('')).join('') + legend;
+    // NHL playoffs: top three in each division, then the two best of the rest in the conference as wild cards;
+    // the better division winner plays the second wild card, the other the first; 2 v 3 in each division
+    if (feed.hockey) return st.stand.map(c => {
+      const divs = c.divs.map(dv => ({ name: dv.name.replace(/ Division$/, ''), top: dv.teams.slice().sort((a, b) => a.seed - b.seed).slice(0, 3) }));
+      const ins = new Set([].concat(...divs.map(dv => dv.top)));
+      const others = [].concat(...c.divs.map(dv => dv.teams)).filter(tm => !ins.has(tm)).sort((a, b) => a.seed - b.seed);
+      const wc = others.slice(0, 2), rest = others.slice(2);
+      const hunt = rest.filter(tm => tm.clinch !== 'e'), gone = rest.filter(tm => tm.clinch === 'e');
+      const line = (tm, role) => `<tr><td class="sd">${esc(role[0])}</td><td>${nameCell(tm)}</td><td><b>${esc(tm.pts)}</b></td><td class="rl">${esc(role[1])}</td></tr>`;
+      const rows = divs.map(dv => `<tr class="hh"><td colspan="4">${esc(dv.name)}</td></tr>` +
+        dv.top.map((tm, i) => line(tm, [dv.name[0] + (i + 1), ''])).join('')).join('') +
+        (wc.length ? `<tr class="hh"><td colspan="4">Wild card</td></tr>` + wc.map((tm, i) => line(tm, ['WC' + (i + 1), ''])).join('') : '') +
+        (hunt.length ? `<tr class="hh"><td colspan="4">In the hunt</td></tr>` + hunt.map(tm => line(tm, ['', ''])).join('') : '');
+      const pairs = [];
+      const nm = (tag, tm) => tm ? tag + ' ' + tm.name : '';
+      const vs = (lo, hi) => `<div>${esc(lo)} <span class="at">@</span> ${esc(hi)}</div>`;
+      if (divs.length === 2 && divs.every(dv => dv.top.length === 3) && wc.length === 2) {
+        const [a, b] = divs[0].top[0].seed <= divs[1].top[0].seed ? divs : [divs[1], divs[0]];
+        pairs.push(vs(nm('WC2', wc[1]), nm(a.name[0] + '1', a.top[0])), vs(nm(a.name[0] + '3', a.top[2]), nm(a.name[0] + '2', a.top[1])),
+          vs(nm('WC1', wc[0]), nm(b.name[0] + '1', b.top[0])), vs(nm(b.name[0] + '3', b.top[2]), nm(b.name[0] + '2', b.top[1])));
+      }
+      return `<div class="dy"><span>${esc(c.name)}</span></div>
+        <table class="st po"><tr class="th"><td></td><td></td><td>PTS</td><td></td></tr>${rows}</table>
+        ${gone.length ? `<div class="gone">Eliminated: ${esc(gone.map(tm => tm.name).join(', '))}</div>` : ''}
+        ${pairs.length ? `<div class="sub">${esc(feed.pairsWord)}</div><div class="pairs">${pairs.join('')}</div>` : ''}`;
+    }).join('') + legend;
     // NBA: one table per conference with the seeds, games behind and last ten; lines under the playoff and play-in places
     if (tab === 'table' && feed.playIn) return st.stand.map(c => c.divs.map(dv => `<div class="dy"><span>${esc(dv.name)}</span></div>
       <table class="st po"><tr class="th"><td></td><td></td><td>W-L</td><td>GB</td><td>L10</td><td>Strk</td></tr>
@@ -5854,7 +5905,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.12</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.13</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5877,7 +5928,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
-        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL and NBA threads (games, live scores, standings)</label>
+        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA and NHL threads (games, live scores, standings)</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
