@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.86
+// @version      1.87
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -609,7 +609,7 @@ const oldButtons = {
   share: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAAZCAYAAACSP2gVAAAB+ElEQVR42u1Yv2vCQBR+V25KIJAWQaGzf0MdXDp0cXFzcWldSveC4CwIpWtxqV26dHNx6dgOpf9B6dgfVBAVAjoF0qHecRfvkpdYjU3zQYh5L/e499333p0ByJBhFZDF3cuoUPND2a8b7y5WhGNSW2n8toLlxQmavI9jB/NcCoTU4PLtKnUS4gQNXz6VL1wctfEk0TM4v2+lk6CxQkG9Rhc8l0ZTEm3DyfVpagja0TmikiOS1Gt000+QiOcHFwjVX3Lbd1OlIIoh5+AQtEmLakkbOSiC8AcGPDmDTh/m05lkM2wTKs2q5DNsEwBAeq40q0sxdPaw+Cr/WgiKQ44zciS7lbNg0OkDAHCflbPAsE3pefIxht39vaX3VPaw+H6/GAPVgwj9Ka8wRC0rMbF8scBtqpXFKvDp9lGZdFB85s8XC1ytaAVhk16158ynM64U1SR1pIkqcEYOVwB2vOg3bBNK9fJ6e1AU5IsFGL5+SUkyknQkiErRJe1XETa+lbMAAJbKC73N/zaYapi8w0ogSD2iTTU+CCy+rrwSI8gZOTwhbN8JSjBMrUE9js1B1cMSI0ictH/HSmKhGHmqHsa/B23ygMe2Wz9K9bJ2JTeBUr3M+9DiAEwSadKVZlW5WmG+P32SjgrVjoHxbeWf1f+M7Js0jp8MGWLiG30mIzOjV7mpAAAAAElFTkSuQmCC',
   searchButton: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAACIklEQVR42t2Wv09TURiGn3tLb8ulkqBNrURs1RgFMRpYTBhsGTSGwdiYaIwh1MF/gr+CwRgnZxcHFScMqRAolsRgEyxpa0Bs7Y/b1lLIbW9vvS7IYAK0tnbgXc5Z3vPke3POdz44qhJ2V6MdrI4/uxfGy/9G8Qv3AdiD5TdzDR2wM5uluFPEJtvoHnXW5dmDpSKJugzD0hWi36PcHfJht9sJKcssBYJINTPbvdX6YLk6Knt88RHhrTCTDycRBIEY6ww6r9I/cJnpmTd0KRqranxfv9hIdNPRafyjftaIs1gNkdfylLQSADdGvCRKyQP9DcFOnnLyw5KlqBcxG2ZkoxMrFly105gwcdxxor4Y65FoMVFBQ0LCgsR53Ai7r0fTNH4JRusqSxYS6OhImLkgnEMURUwmE7quo2znyGTTrYF5yn3k3qZYCi9SFXR0XadWq6GqKos/Q3yOrSCpHc3H6Cn3UYlM4e2xEpgSUcYV1nrdyJJMYatAfD3G19Uokt3WHMxbcVGKPOfJnUsszG9SCb4iFZwg3h1FrapYDStOq+NQ0KEwT/kMpS9PGR9zMzuX4d2HNGeHx9iwq4CAWZKpAQmUxjrI37qudFJOPuPBTReB+QwzC5v0XPOxPnjsn3vkvhck+uk9RlkjtJRmbjlJ18DtpkAHwgZHfKx8k3n9cZvO/jGSQ46mu/++MQbkFNy7BcBGi74akTbq6MLaOoMc2UmO30aUxJR76zN4AAAAAElFTkSuQmCC',
   tools: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAAAqElEQVR42mNgGK6AEUr/p4ddLDDW/P8raWZLImM4AwMDAwPcsneP39Lca3DLXtx4Sj/L3tLBZ0z0TI2jlg09y1iwCW7t2MDw7f1XOJ9LkJvBuyKAZHGiLGNgYGD49PoTnM0nysfw7slbksWFZIRHcpwxMDAwSKhJosQBueJYq5ikuRkoErC4QAZCMsIkizMwMDDMS56BWsXgUkip+GgJMrTbIMO2JccAAIISQBBo7xgTAAAAAElFTkSuQmCC',
-  jumpTo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAAAZCAYAAACrWNlOAAACH0lEQVR42u2ZP2sCMRjGn4jTHQi2CAqd/Q4OfgIR3Lq41Buqewc/goN77aBdXLoJxU/g4FcoXWupIFo4aNfr0oR4l+SS+wdCnuW8e5P45ndP3osnYGV1SSL/x8CiyJZrmX56Dl4sjgx0R24BAAzs6eNoqWQoBnb/9mlp5AH2aB2bqUoWQc6OVWnhzaSxwXxoKSYFCwBBEN2REUIswbRgAcBbjNjn+eDxzNEmzl1PVvj9/gEAOFUXAIzOO+OecgxetH1cHqp+onaqcY3B8jBF5cIErn/wAQCVWgVO1TU6pxOVteFF28sgiPrQfqfdEdvl5uy7dMctmTrWW4xACGFlQFV/85B/8IUTDU+63myctT/txLueerPB2vJ9naobgSoadz1ZZefYhTfDw+t9JD7tzgp5mKmgUsmWOK/OuMdcyavVbwMAtstNZFXQm7F//4J/8Jmzr26us6mx0+6T9g5BVA+TqlKrsAnJAPPXeSAihYGorvPAM314UcfSIyEEg/lQqxyI7nxS0aWqgk/jTtVlQNKKAtVZDdpg47ZWJiUgLrG4eKvfjnVNGKbMmTo3kV/2uibRAhsHTQcqn6DIWXHxJEoKk6/B68lKmZtsNZRRgPgEw3tBvm7J4nyMBx2+Jmpj4kxRX53cRTeQvegu4mku2/LQxFTxcEx0LY1jReOb5B76+U8KcazuRFVxUSztUs8qN/t2q0DZ/7zy5WpldSH6A/PoMnCNMEz5AAAAAElFTkSuQmCC',
+  jumpTo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAAAZCAYAAACxZDnAAAACpUlEQVR42u2Zv2obQRDGvw1XSSBQgsGGlMZP4MIu3EilG3dp3ETGYL+BH0FvEDdSCFhFUOOAXZ4KuXACqlI5JoWJlUjElgKCpBJcirDH3N3sn7uTZIj2q3w7s3Or334a7Z0Bp4VIWOQEc66/VKC1MH3fT124Wq06uoSzJ/96G7yPRF6LV5HrSqViXbXT6STG4vWXRZJjCHp8P2LBUOAHzWNlwUbtjRZuvP6yKQQ9vPlu7M4cTJ3G3x4BIQAEGN78cKABYBRzXMD8jukczW3G4Msg3C3naJUb7x+t2kOk4wsRyeFqONAWsnG0ECLTKcWBVjhaCP6IHEw9CM8d7Wbq6GDqaWBPrete1s/x59dvAEChXASAVNe7J3vaGlQy37QO3TwuT1c3l6ObB6f6x8mpB+GdotY4sqo9eZgAAEorJRTKxVTX8oOrcqhkvgoKN0fOG/dHuD67itzLtm4uR3/qql27VYE15DyaPExQWikpAVHww9tBmD/uj/D85YtE7urG2r/j7u0gMrdQLiYgc3VVsHM5eot5WPzYATs+b9gmqVoC1e7JXuhaqu39HQDA9dlVArLcHNMmZna0dOvnd330uhcRJ2fpyVkl3axzNR2ngDhxLleN0w2Y26lDqv6zjl73Ar7vR14kmdoG54ysWt1Y09ag9yiUiyGgvJKAbb4tXpYbUGf3PnxNxNP2ZtNCTfHt/R2jq+JwVc612VTaJmxNYwRdaxyhdddGq9lm45uH69g8XEfrrp0KMF0w5zxTPIuywqU9/LJ+rl2b6tvi4QlEFxw/i9K+p4rTGAUfH+Ny0hiBm2uzdm5Dwxf/iziKJd6n9Eda5+ni8Rg3lsfRXP00a489b4gncbTtB9fFuVje1jCrtXF65t5CLEZW/zN0mhlnJ6f/RH8B3ON7GPImD9AAAAAASUVORK5CYII=',
   quote: 'data:image/gif;base64,R0lGODlhQAAZANUuAGKdaAAAAP///729vQ0UDZ//qXS6e43ilhclGDVUOCM5Jo3ilTtePgUJBkFpRVCBVXS6fD1iQR4xIDJQNZrVoIeHh43hljBOMzFPNEdzTCg/Ki5KMU9SVyxGLnW6eyE2Iy1JMDpdPiU6JxEbEnS7eyY8KJOTk3S7fDJRNa+vry44RI3hlStFLjQ+TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC4ALAAAAABAABkAAAb/QJdwSCwaj8ikcikMOJ/QKHNKVQYG2Kw2G6h6q9CBYEwuCwbRtHrNbjcLhasAQK8DyGi4fs/v+/9/XS4BFgdyZmZoBwsLFiuLCweSk5GTiwcWkYyWnJ0LggEGHnIAandoBgYQqqkQq6ker6mzrbW0J7OyJKmgdIdXWgFjaHbFxsfIyXa9pWKlFNDQAafTytbXycy/W8Jn1djg4NrOpt7h59fjiInfAAoE8AgR7gQIGO/y9PHz7/Dx/fEc+Griyxkyc3QUNCiDgAWBMRIeChChkOEGBIgkkmEwcFBBRClMVBjJoVpFARowChghMeIYBAtRqkSAAoTEEjYhfpjwoGM1tFJ2WqShI7FDhhASWyYdYxTpmAQAJEJNikCgz49mKgBzUkfiBaJjlIYd8zXqU7MCppbheLUZmToqrnCtM/NeTLErX9odw1EqWgki5rU9VEbr3DoRVBKI+UFxzJRhY/JEq1ZAwMFbsJRsh1hlWAQXy0zIkFh0TwAqOXrmO5hNMgcJLnieADtBAgana98+DQA27t62bf8uRRCdsdrDjVtjpry5cubOo4tr0qa69evYBX3Zzj1JEAA7',
   reply: 'data:image/gif;base64,R0lGODlhXQAZANUnAGKdaAAAAP///w0UDZ//qY3ilnS6e729vTVUOBclGP/8BDtePkFpRXS6fI3ilR4xICM5JgUJBhEbElCBVSU6Jz1iQStFLjJQNTFPNI3hlnW6e4zilkdzTHS7fDpdPig/KnS7eyY8KDBOMyxGLiE2Iy1JMI3hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACcALAAAAABdABkAAAb/wJNwSCwaj8ikcslsKgPQqHTqrFqv1sBhy+1yA9iw2DmNHgTotFpwKLvf8Lh87hYGCPi8VgDo+wFpbXmDhIWGh4iJioRgJwEZBZEFGXtra20mBQ4OkpKcnZwZnJudpaafpZwbqJqskquSjQEGGgYGDQ17f7tsAQ22uLa0v8LFt8DGHcLEBiDIwsq3xMzHxs+yuwCVloEB2d/g4eLj5LvY5mfhveXs7e7i53/baVFobe/4+ezxfrryCt7W6RtIUJ6dbPPQBABoz9s3CAMSMAAAcUDEChQtXtxV0WICDB0jhvwIUWKfkiAjTuzDj2W6fwHvfRuARgQAmmkSWMCJJgFG/z880UgIKoDoUDQI+uB8gDMpy4PoFEoBKOVhhJ47hQrFKaHnyptomKJZSoLCUpxN+yQYe1XAgn5Q5aVbqKCu3boOdwUVK4DvWaRA2Y4dqxNt27QAKqxNc2ECXEcIzwiYQjVKNghtt4ZFuxmw0jV80ZhdM1qAUwAecI5w/DhvP8l8WFYGR7Roz8O30bz9LKBr76UUsgoIgWBBajQl/iBuHdnSQijh/toW0LZ028aB+3IuOuCo6eweJy5/ChmdlzbQwy3+sHgxmguK1WD3s779msW7AbjXrZ+/wfLywDEOA8VxQOACBCJQnGMJLrjLgQYW16CEDvYx4QIMVshcQRx26BtOSx6GKOKGI5Yooix0pKjiiiyqOMaLMMZIRBAAOw==',
   topic: 'data:image/gif;base64,R0lGODlhXQAZANUvAGKdaP///wAAAA0UDZ//qY3ilnS6e729vRclGDVUODtePnS6fCM5JkFpRY3ilVCBVQUJBj1iQR4xIDpdPixGLoeHhxEbEiU6Jyg/KjFPNEdzTI3hlnS7fE9SVyY8KHW6ezBOMzJQNYziljhbPCE2I5OTky1JMC44RDNTNzQ+THS7eytELStFLq+vr43hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC8ALAAAAABdABkAAAb/wJdwSCwaj8ikcslsKgXQqHTqrFqvVsFhy+1yBdiw2DmNHgLotDpwKLvf8Lh87hYKCPi8NgDo+wFpbXmDhIWGh4iJioRgLwIbBZEFG3tra20uBQ4OkpKcnZwbnJudpaafpZwiqJqskquSjQIGHwYGCwt7f7tsAgu2uLa0v8LFt8DGHMLEBirIwsq3xMzHxs+yuwCVloEC2d/g4eLj5LvY5mfhveXs7e7i53/b3Ovv9vfl8X664PX4/wD32ck2j1ubPwwGDECQkKFChQ4RZGg4cWEDPwkfLowAIOPGjholNuToEcFFbQPR8el30M+ANC8DxISJRkJMm2gS+EFgaQUD/whqELCYicZCzAs/1Sjoo4/pmTUtSlSY2sGbyzRAZdYkgYGnzKwDsi7t08BETA8okgboWvRmzJgIslJIoOAB05Ty0v1JUeYPUTRvEYyY8DcNBbt+cwKISUEDYcCAwUIOcNgc3n1P1VTQ0sbq1TVElxZWvCumzpgg+rxdc2F1gNSWHRHM7OeEFijZXGsNIOECR6+WxiYOoNOrSMkBPNB9HMACGgQTYnvGbGkz7txFacpcONgtmsqlFUfwGhZNa9KL0ZAgb/GubHReDlSd/scr2wDA0Sy171V4ff19jKdGCAIGIJxXBOY3VlPawBFOA3RpAKECECZgYV0ATCghXYjtMi9hhxVymKGIZIkYIoYovRfQiiy2w2CLMMboHn0y1siiLHTkqOOOPOo4xo9ABklEEAA7',
@@ -728,16 +728,17 @@ function classicThreadButtons() {
           [b.closest('.search-box'), b.closest('fieldset')].forEach(el => el && set(el, { 'background-color': 'transparent',
             'background-image': 'none', border: '0', 'box-shadow': 'none', 'max-width': '100%' }));
           const field = b.closest('fieldset');
-          if (field) set(field, { display: 'flex', 'align-items': 'center', gap: '4px' });
+          if (field) set(field, { display: 'flex', 'align-items': 'center', gap: '0' });
           const input = field && field.querySelector('input[type="search"]');
           if (input) set(input, { 'background-color': '#fff', border: '1px solid #999', 'border-radius': '0',
-            height: '23px', 'box-sizing': 'border-box', 'font-family': 'Verdana, sans-serif', 'font-size': '11px',
+            height: '21px', margin: '0 -1px 0 0', 'box-sizing': 'border-box', 'font-family': 'Verdana, sans-serif', 'font-size': '11px',
             padding: '2px 4px', width: '100px', 'min-width': '0', flex: '0 1 100px', 'box-shadow': 'none',
             color: '#000', '-webkit-text-fill-color': '#000' });
         }
         const img = oldPicture(b, oldButtons[pic], words || 'Topic tools');
         if (img.src !== oldButtons[pic]) img.src = oldButtons[pic];
-        if (!b.closest('[data-kds-tail]')) set(b, { margin: '2px 6px 2px 0', 'vertical-align': 'middle' });
+        if (pic === 'searchButton') set(b, { margin: '0', 'vertical-align': 'middle' });
+        else if (!b.closest('[data-kds-tail]')) set(b, { margin: '2px 6px 2px 0', 'vertical-align': 'middle' });
         return;
       }
       if (b.dataset.kdsPic) return;
@@ -5281,7 +5282,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.86</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.87</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
