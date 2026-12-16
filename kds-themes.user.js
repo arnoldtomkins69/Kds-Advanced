@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.99
+// @version      2.00
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.99</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.00</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5893,7 +5893,8 @@ function openGame() {
     const four = board.filter(m => !m.rank && !sacked(m));
     return four.length ? four : !sacked(sub) ? [sub] : !sacked(boss) ? [boss] : [];
   }
-  const rankSpeed = { sub: 1.45, boss: 1.8 };
+  // how fast they go against the rest of their row (1.99 had the sub boss at 1.45: too quick)
+  const rankSpeed = { sub: 1.25, boss: 1.6 };
 
   // ---- sizes ----
   let W = 0, H = 0, U = 0, handY = 0, scale = 1, standTop = 0, standBottom = 0, rows = [];
@@ -5941,6 +5942,7 @@ function openGame() {
       fan.m = pick(free);
       fan.cheer = false;
       fan.colours = [fan.m.suit, '#fff'];
+      fan.speed = 1.12;
       if (fan.m.rank) { fan.boss = fan.m.rank; fan.speed = rankSpeed[fan.m.rank]; fan.nextDuck = rnd(0.6, 1.4); }
       if (fan.m.mood) fan.moods = moodSets[fan.m.mood];
       else if (faceImgs.length && facesOn === 'board') fan.face = faceImgs[fan.m.id % faceImgs.length];
@@ -5951,6 +5953,31 @@ function openGame() {
     let fan;
     for (let i = 0; i < 500; i++) { fan = newFan(row); if (fan.kind === 'board' && fan.m === m) break; }
     return fan;
+  }
+  // Never long without a board member on screen (about a second at most: a hit one goes after 0.8s): after 0.35s with none, one waiting off the end comes
+  // straight on, or one not on show takes the place of a fan waiting to come on (or joins a row).
+  let boardGap = 0;
+  const onShow = m => rows.some(w => w.fans.some(f => f.kind === 'board' && f.m === m));
+  const waiting = (row, f) => row.dir > 0 ? f.x < -row.r : f.x > W + row.r;
+  function bringBoard() {
+    const edge = row => row.dir > 0 ? -row.r * 1.3 : W + row.r * 1.3;
+    // rows with the most room at their entry end first
+    const room = row => Math.min(W, ...row.fans.filter(f => !waiting(row, f) || f.kind === 'board').map(f => Math.abs(f.x - edge(row))));
+    const order = rows.slice().sort((a, b) => room(b) / b.r - room(a) / a.r);
+    for (const row of rows) for (const f of row.fans) {
+      if (f.kind === 'board' && !f.hit && !f.gone && waiting(row, f)) {
+        // move it to the front of the queue of its own row
+        f.x = edge(row); return;
+      }
+    }
+    const m = boardUp().find(m => !onShow(m));
+    if (!m) return;
+    const row = order[0];
+    let f = row.fans.find(f => f.kind !== 'board' && !f.hit && waiting(row, f));
+    if (!f) { f = { extra: true }; row.fans.push(f); }
+    const added = f.extra;
+    for (const k of Object.keys(f)) delete f[k];
+    Object.assign(f, newFanFor(row, m), { x: edge(row), extra: added });
   }
   // put a fan back in at the far end, behind the last one in its row
   function enter(row, fan, first) {
@@ -6002,7 +6029,7 @@ function openGame() {
   function start() {
     score = 0; elapsed = 0; combo = 0; hits = 0; throws = 0;
     boardHits = board.map(() => 0);
-    extra = 0; banner = null;
+    extra = 0; banner = null; boardGap = 0;
     shots = []; pops = []; wallSplats = [];
     rows = [];
     layout(false);
@@ -6608,13 +6635,19 @@ function openGame() {
   function step(dt, now) {
     if (playing) elapsed += dt;
     const t = Math.min(elapsed, roundTime) / roundTime;
+    if (playing) {
+      const seen = rows.some(row => row.fans.some(f => f.kind === 'board' && !f.hit && !f.gone && !waiting(row, f)));
+      boardGap = seen ? 0 : boardGap + dt;
+      if (boardGap > 0.35) { boardGap = 0; bringBoard(); }
+    }
     for (const row of rows) {
       const v = rowV(row);
       for (const fan of row.fans) {
         fan.x += v * (fan.speed || 1) * dt;
-        if (row.dir > 0 ? fan.x > W + row.r * 3 : fan.x < -row.r * 3) { enter(row, fan, false); continue; }
-        // a hit fan sinks out of sight, then a new one comes on at the far end
-        if (fan.hit && now - fan.hit > 1.1) { enter(row, fan, false); continue; }
+        const off = row.dir > 0 ? fan.x > W + row.r * 3 : fan.x < -row.r * 3;
+        // a hit fan sinks out of sight, then a new one comes on at the far end (one added to bring a board
+        // member on just leaves)
+        if (off || (fan.hit && now - fan.hit > (fan.kind === 'board' ? 0.8 : 1.1))) { if (fan.extra) fan.leave = true; else enter(row, fan, false); continue; }
         // away fans (and the ref) duck behind the seats now and then, more as the game goes on
         fan.nextDuck -= dt;
         if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref' || fan.boss) && !fan.hit) {
@@ -6627,6 +6660,7 @@ function openGame() {
         fan.duck = Math.max(0, Math.min(1, fan.duck + (fan.ducking ? dv : -dv) * dt));
       }
     }
+    for (const row of rows) if (row.fans.some(f => f.leave)) row.fans = row.fans.filter(f => !f.leave);
     for (const s of shots) {
       s.t += dt / items[s.kind].time;
       if (s.t >= 1) land(s, now);
