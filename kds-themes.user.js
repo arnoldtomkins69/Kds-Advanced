@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.22
+// @version      2.23
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2923,6 +2923,16 @@ function scoreboard(fresh) {
       crest[0].addEventListener('error', () => q(at).prepend(gap));
       q(at).append(crest[0]);
       crestFind(team, '').then(c => { if (!c) q(at).prepend(gap); });
+    } else if (cfg.crests && isRangers(team)) {
+      // (2.23, the user's idea) Rangers get no crest: a big :carrot: fills its place instead
+      const carrot = document.createElement('img');
+      carrot.className = 'crest';
+      carrot.src = carrotUrl;
+      carrot.alt = ':carrot:';
+      carrot.title = ':carrot:';
+      carrot.dataset.kdsCarrot = 'crest';
+      carrot.addEventListener('error', () => { const gap = document.createElement('span'); gap.className = 'nocrest'; carrot.replaceWith(gap); });
+      q(at).append(carrot);
     } else if (cfg.crests) {
       const gap = document.createElement('span');
       gap.className = 'nocrest';
@@ -6496,7 +6506,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.22</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.23</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
