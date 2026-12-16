@@ -30,7 +30,11 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
     // ESPN score feeds: saved real replies in Kds-Test-Pages/espn/<league>_<date>.json (ESPN_DIR), else no games
     if (u.hostname === 'site.api.espn.com') {
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);
-      const f = (process.env.ESPN_DIR || '/home/user/kds-test-pages/espn') + '/' + (m ? m[1] : 'x') + '_' + u.searchParams.get('dates') + '.json';
+      // other sports (games panel): <sport>-<league>_now.json, or _w<week>.json for another week
+      const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/scoreboard/);
+      const dir = process.env.ESPN_DIR || '/home/user/kds-test-pages/espn';
+      const f = o ? dir + '/' + o[1] + '-' + o[2] + '_' + (u.searchParams.get('week') ? 'w' + u.searchParams.get('week') : 'now') + '.json'
+        : dir + '/' + (m ? m[1] : 'x') + '_' + u.searchParams.get('dates') + '.json';
       return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
         body: fs.existsSync(f) ? fs.readFileSync(f) : '{"events":[]}' });
     }

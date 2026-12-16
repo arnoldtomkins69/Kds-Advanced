@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.04
+// @version      2.05
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -205,6 +205,7 @@ const cfg = Object.assign({
   fixtures: true,       // midweek / weekend fixture lists as tidy day-by-day boxes
   koZone: 'uk',         // fixture kick-off times shown in: 'uk' (as posted), 'local' (the phone's) or a place
   koHideUk: false,      // with another zone picked: leave out the "(15:00 UK)" line
+  sportPanels: true,    // the week's games (ESPN) at the top of the NFL thread
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
@@ -1599,7 +1600,7 @@ function classicThreadBottom() {
 // something on show inside: writing, a picture, a box to type in, a button
 function showsSomething(el) {
   return [...el.querySelectorAll('*')].some(c => c.offsetHeight && (
-    c.matches('img, svg, input, textarea, select, button, iframe, video, kds-pager, kds-score') ||
+    c.matches('img, svg, input, textarea, select, button, iframe, video, kds-pager, kds-score, kds-sport') ||
     [...c.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim())));
 }
 // hides the biggest box round el that has nothing else on show
@@ -4865,12 +4866,324 @@ function trimAvatars() {
   });
 }
 
+// ---------- Games panel for other sports' threads (ESPN) ----------
+// threads about a sport get the week's games at the top, from ESPN's public scoreboard (the same feed as
+// the football scores): kick-offs in the Settings time zone, live scores with the quarter and clock, results,
+// ▾ details per game (scores by quarter, leaders, where it's played). No team colours or logos (blue)
+const sportFeeds = [
+  { id: 'nfl', name: 'NFL', icon: '🏈', path: 'football/nfl', title: /\bNFL\b/i, part: 'Q', round: 'Week' }
+];
+const sportState = {};   // feed id -> { data, week, type, at }
+function sportFeed() {
+  if (!cfg.sportPanels || !threadId) return null;
+  const bar = document.querySelector('h2.topic-title');
+  const title = tidy((bar || document.querySelector('title') || {}).textContent || '');
+  return sportFeeds.find(f => f.title.test(title)) || null;
+}
+async function sportFetch(feed, pick) {
+  let url = 'https://site.api.espn.com/apis/site/v2/sports/' + feed.path + '/scoreboard';
+  if (pick) url += '?seasontype=' + pick.type + '&week=' + pick.week;
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error('ESPN ' + r.status);
+  return r.json();
+}
+// one game from ESPN's event: the teams away first (as ESPN writes them: away @ home)
+function sportGame(ev) {
+  const c = (ev.competitions || [])[0] || {};
+  const st = (ev.status || c.status || {});
+  const type = st.type || {};
+  const side = w => (c.competitors || []).find(x => x.homeAway === w) || {};
+  const team = x => ({
+    id: (x.team || {}).id, name: (x.team || {}).shortDisplayName || (x.team || {}).name || '?',
+    full: (x.team || {}).displayName || '', abbr: (x.team || {}).abbreviation || '',
+    score: x.score, rec: ((x.records || [])[0] || {}).summary || '',
+    lines: (x.linescores || []).map(l => l.displayValue != null ? l.displayValue : l.value),
+    winner: !!x.winner
+  });
+  const sit = c.situation || {};
+  const link = ((ev.links || []).find(l => (l.rel || []).includes('summary')) || (ev.links || [])[0] || {}).href || '';
+  return {
+    id: ev.id, start: Date.parse(ev.date), state: type.state || 'pre', detail: type.shortDetail || '',
+    done: !!type.completed, clock: st.displayClock, period: st.period, name: type.name || '',
+    away: team(side('away')), home: team(side('home')),
+    venue: c.venue ? [c.venue.fullName, ((c.venue.address || {}).city || '')].filter(Boolean).join(', ') : '',
+    tv: [].concat(...(c.broadcasts || []).map(b => b.names || [])).join(', '),
+    poss: sit.possession || '', down: sit.downDistanceText || sit.shortDownDistanceText || '',
+    red: !!sit.isRedZone, last: (sit.lastPlay || {}).text || '',
+    recap: ((c.headlines || [])[0] || {}).shortLinkText || '',
+    leaders: (c.leaders || []).map(l => {
+      const top = (l.leaders || [])[0] || {};
+      return { what: l.shortDisplayName || l.displayName || l.name || '', who: (top.athlete || {}).shortName ||
+        (top.athlete || {}).displayName || '', value: top.displayValue || '', team: (top.team || {}).id };
+    }).filter(l => l.who),
+    link
+  };
+}
+// "Q3 8:42", "Half", "End Q1", "Final", "Final/OT"
+function sportStatus(g, feed) {
+  if (g.state === 'pre') {
+    if (/postpon|cancel|delay/i.test(g.name + g.detail)) return [g.detail || 'Postponed', 'done'];
+    return [fxStatus(g.start)[0].replace(/Live now|Finished/, 'Soon'), ''];
+  }
+  if (g.state === 'post') return [g.detail || 'Final', 'done'];
+  if (/half/i.test(g.name + g.detail)) return ['Half time', 'live'];
+  if (/end of|end q/i.test(g.detail)) return [g.detail.replace(/^End of (\d)\w* Quarter$/i, 'End ' + feed.part + '$1'), 'live'];
+  const p = g.period > 4 ? 'OT' : feed.part + g.period;
+  return [p + (g.clock ? ' ' + g.clock : ''), 'live'];
+}
+// day heading and time of day in the Settings time zone (UK unless another is picked)
+function sportZone() {
+  const z = cfg.koZone || 'uk';
+  return z === 'uk' ? 'Europe/London' : z === 'local' ? undefined : z;
+}
+function sportTime(ms, opts) {
+  try { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: sportZone() }, opts)).format(ms); }
+  catch (e) { return new Intl.DateTimeFormat('en-GB', opts).format(ms); }
+}
+const sportFold = (key, shut) => {
+  const all = load('kdsSportFold', {});
+  if (shut === undefined) return all[key];
+  all[key] = shut;
+  save('kdsSportFold', all);
+};
+let sportTimer = 0, sportBusy = false;
+const sportOpen = new Set();   // games with their ▾ details open
+const sportDays = new Map();   // day folded / opened by a tap (else: days that are over fold)
+async function sportPanel(pick) {
+  const feed = sportFeed();
+  if (!feed || sportBusy) return;
+  sportBusy = true;
+  const st = sportState[feed.id] = sportState[feed.id] || {};
+  try {
+    if (pick !== undefined) st.pick = pick;
+    st.data = await sportFetch(feed, st.pick);
+    st.at = Date.now();
+  } catch (e) { st.error = true; }
+  sportBusy = false;
+  if (!st.data) return;
+  sportDraw(feed);
+  // again in a minute while a game is on or about to start (not while the page is hidden), else in 15
+  clearTimeout(sportTimer);
+  const games = (st.data.events || []).map(sportGame);
+  const soon = games.some(g => g.state === 'in' || (g.state === 'pre' && g.start - Date.now() < 15 * 6e4 &&
+    Date.now() - g.start < 6 * 36e5));
+  sportTimer = setTimeout(function again() {
+    if (document.hidden) { sportTimer = setTimeout(again, 5000); return; }
+    sportPanel();
+  }, soon ? 60e3 : 15 * 6e4);
+}
+function sportDraw(feed) {
+  const st = sportState[feed.id];
+  const d = st.data;
+  const games = (d.events || []).map(sportGame).sort((a, b) => a.start - b.start || (a.home.name > b.home.name ? 1 : -1));
+  const t = themes[current];
+  const dark = current === 'Midnight' || current === 'Black';
+  const old = oldLook(), classic = current === 'Classic';
+  const fx = fxTheme();
+  const pal = {
+    bg: t ? t[1] : '#fff', text: t ? t[2] : '#1d2a22',
+    accent: !t || old || current === 'Green & White' ? '#018749' : t[3],
+    bar: old ? '#629d68' : current === 'Sepia' ? '#8a4b08' : current === 'Midnight' ? '#2a2a2a'
+      : current === 'Black' ? '#132a1c' : '#018749',
+    barText: current === 'Midnight' ? '#ffb347' : current === 'Black' ? '#4ade80' : '#fff',
+    rule: dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)', sub: classic ? '#e7e7e7' : fx.tint
+  };
+  const round = classic ? '0' : '10px';
+  // the page's own font (the shadow box would otherwise start from the browser's serif)
+  const font = getComputedStyle(document.querySelector('div.post .content') || document.body).fontFamily || 'sans-serif';
+  // which week this is, and the weeks either side (ESPN's calendar for this part of the season)
+  const type = (d.season || {}).type || 2, week = (d.week || {}).number;
+  // (kept from the last reply that had it, in case one comes without)
+  const cal = (((d.leagues || [])[0] || {}).calendar || []).find(c => +c.value === +type) ||
+    (st.cal && +st.cal.value === +type ? st.cal : null);
+  if (cal) st.cal = cal;
+  const weeks = cal && cal.entries ? cal.entries.map(e => +e.value) : [];
+  const label = cal && cal.entries ? (cal.entries.find(e => +e.value === +week) || {}).label : '';
+  const head = feed.icon + ' ' + feed.name + ' · ' + (label || (week ? feed.round + ' ' + week : 'This week'));
+  const live = games.filter(g => g.state === 'in').length;
+  const shut = !!sportFold(feed.id);
+
+  let host = document.querySelector('kds-sport');
+  if (!host) {
+    host = document.createElement('kds-sport');
+    host.style.display = 'block';
+    host.attachShadow({ mode: 'open' });
+    const bar = document.querySelector('h2.topic-title');
+    if (bar) (bar.closest('h1, h2, h3, h4') || bar).after(host);
+    else (document.querySelector('#page-body') || document.body).prepend(host);
+  }
+  const root = host.shadowRoot;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // games by day (in the shown time zone)
+  const days = [];
+  games.forEach(g => {
+    const day = sportTime(g.start, { weekday: 'short', day: 'numeric', month: 'short' });
+    let d0 = days[days.length - 1];
+    if (!d0 || d0.day !== day) days.push(d0 = { day, games: [] });
+    d0.games.push(g);
+  });
+  const today = sportTime(Date.now(), { weekday: 'short', day: 'numeric', month: 'short' });
+  // days that are over are folded while the week still has games to come (tap the day to open)
+  const toCome = games.some(g => g.state !== 'post');
+  days.forEach(dd => {
+    const key = feed.id + (d.week || {}).number + dd.day;
+    dd.key = key;
+    dd.shut = sportDays.has(key) ? sportDays.get(key) : toCome && dd.day !== today && dd.games.every(g => g.state === 'post');
+  });
+  const teamLine = (g, tm, other) => {
+    const showScore = g.state !== 'pre' && tm.score != null;
+    const won = g.state === 'post' && (tm.winner || +tm.score > +other.score);
+    const lost = g.state === 'post' && !won && +tm.score !== +other.score;
+    return `<div class="tm${won ? ' won' : ''}${lost ? ' lost' : ''}">
+      <span class="nm">${esc(tm.name)}${g.poss && g.poss === tm.id ? ' <span class="ball' + (g.red ? ' red' : '') + '">●</span>' : ''}</span>
+      <span class="rec">${esc(tm.rec)}</span>
+      <span class="sc">${showScore ? esc(tm.score) : ''}</span></div>`;
+  };
+  const details = g => {
+    const parts = [];
+    const n = Math.max(g.away.lines.length, g.home.lines.length);
+    if (n) {
+      const cols = Array.from({ length: n }, (_, i) => i < 4 ? feed.part + (i + 1) : 'OT');
+      const row = tm => `<tr><th>${esc(tm.abbr || tm.name)}</th>${cols.map((_, i) => `<td>${esc(tm.lines[i] != null ? tm.lines[i] : '')}</td>`).join('')}<td class="tot">${esc(tm.score)}</td></tr>`;
+      parts.push(`<table class="qs"><tr><th></th>${cols.map(c => `<td>${c}</td>`).join('')}<td class="tot">T</td></tr>${row(g.away)}${row(g.home)}</table>`);
+    }
+    if (g.state === 'in' && (g.down || g.last)) parts.push(`<div class="sit">${g.down ? '<b>' + esc(g.down) + '</b>' : ''}${g.down && g.last ? ' · ' : ''}${esc(g.last)}</div>`);
+    if (g.leaders.length) parts.push('<div class="ld">' + g.leaders.map(l => {
+      const who = l.team === g.home.id ? g.home.abbr : l.team === g.away.id ? g.away.abbr : '';
+      return `<div><span class="what">${esc(l.what)}</span> ${esc(l.who)}${who ? ' (' + esc(who) + ')' : ''} <span class="val">${esc(l.value)}</span></div>`;
+    }).join('') + '</div>');
+    if (g.recap) parts.push(`<div class="recap">${esc(g.recap)}</div>`);
+    const where = [g.venue, g.tv && 'US TV: ' + g.tv].filter(Boolean).join(' · ');
+    if (where) parts.push(`<div class="where">${esc(where)}</div>`);
+    if (g.state === 'pre') parts.push(`<div class="where">${esc(g.away.full)} at ${esc(g.home.full)}</div>`);
+    if (g.link) parts.push(`<a class="espn" href="${esc(g.link)}" target="_blank" rel="noopener">Game page on ESPN ›</a>`);
+    return parts.join('') || '<div class="where">No details yet</div>';
+  };
+  const row = g => {
+    const [words, kind] = sportStatus(g, feed);
+    const [time, uk] = koTimes(g.start, sportTime(g.start, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London' }));
+    const open = sportOpen.has(g.id);
+    return `<div class="g${kind === 'live' ? ' on' : ''}${open ? ' open' : ''}" data-id="${esc(g.id)}">
+      <button class="line">
+        <div class="ko">${kind === 'live' ? `<span class="pill">${esc(words)}</span>`
+          : kind === 'done' ? `<span class="fin">${esc(words)}</span>`
+          : `<span class="t">${esc(time)}</span>${uk ? `<span class="uk">${esc(uk)}</span>` : ''}<span class="in">${esc(words)}</span>`}</div>
+        <div class="teams">${teamLine(g, g.away, g.home)}${teamLine(g, g.home, g.away)}</div>
+        <span class="ar">${open ? '▴' : '▾'}</span>
+      </button>
+      <div class="more">${open ? details(g) : ''}</div></div>`;
+  };
+  const byes = ((d.week || {}).teamsOnBye || []).map(x => x.shortDisplayName || x.abbreviation).filter(Boolean);
+  const at = st.at ? new Date(st.at) : null;
+  root.innerHTML = `<style>${scaleFonts(`
+    :host { all:initial; display:block; }
+    * { box-sizing:border-box; -webkit-text-fill-color:currentColor; }
+    .sp { color:${pal.text}; font-family:${classic ? 'Verdana,sans-serif' : font}; font-size:13px; line-height:1.35;
+      margin:8px 0 10px; max-width:720px; border:1px solid ${classic ? '#1e3a1e' : pal.rule}; border-radius:${round}; overflow:hidden; background:${pal.bg}; }
+    button { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; }
+    .hd { display:flex; align-items:center; gap:8px; padding:8px 10px; background:${pal.bar}; color:${pal.barText};
+      font-weight:bold; font-size:14px; ${classic ? 'letter-spacing:1px;' : ''} }
+    .hd .ttl { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
+    .hd .tag { font-size:10px; padding:1px 7px; border-radius:${classic ? '0' : '9px'}; background:${fx.live};
+      color:${fx.liveText}; letter-spacing:.5px; ${current === 'Midnight' ? '' : 'border:1px solid ' + pal.barText + ';'} }
+    .hd .wk { font-size:16px; line-height:1; padding:0 6px; opacity:.95; }
+    .hd .wk[disabled] { opacity:.3; cursor:default; }
+    .hd .ar { font-size:11px; width:12px; text-align:center; }
+    .shut .body { display:none; }
+    .dy { display:flex; width:100%; padding:5px 10px; font-size:12px; font-weight:bold; color:${pal.accent}; background:${pal.sub};
+      border-top:1px solid ${pal.rule}; }
+    .dy .cnt { margin-left:auto; font-weight:normal; font-size:11px; color:${pal.text}; opacity:.7; }
+    .dy .tag { font-size:10px; margin-left:6px; padding:0 6px; border-radius:${classic ? '0' : '8px'}; background:${pal.accent};
+      color:${pal.bg.startsWith('#') ? pal.bg : '#fff'}; text-transform:uppercase; letter-spacing:.5px; }
+    .g { border-top:1px solid ${pal.rule}; }
+    .g.on { background:${fx.tint}; box-shadow:inset 3px 0 ${fx.edge}; }
+    .line { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; }
+    .ko { width:74px; flex:none; font-size:12px; display:flex; flex-direction:column; gap:1px; }
+    .ko .t { font-weight:bold; }
+    .ko .uk, .ko .in { font-size:10px; opacity:.7; }
+    .pill { align-self:flex-start; background:${fx.live}; color:${fx.liveText}; font-weight:bold; font-size:11px;
+      padding:1px 6px; border-radius:${classic ? '0' : '9px'}; white-space:nowrap; }
+    .fin { font-weight:bold; font-size:11px; opacity:.75; }
+    .teams { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .tm { display:flex; align-items:baseline; gap:6px; }
+    .tm .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tm .rec { font-size:10px; opacity:.6; }
+    .tm .sc { width:24px; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums; }
+    .tm.won { font-weight:bold; }
+    .tm.lost { opacity:.55; }
+    .ball { color:${fx.edge}; font-size:9px; vertical-align:1px; }
+    .ball.red { color:${dark ? '#f87171' : '#c0392b'}; }
+    .ar { font-size:11px; opacity:.7; width:12px; text-align:center; }
+    .more { display:none; padding:0 10px 8px 94px; font-size:12px; }
+    .open .more { display:block; }
+    table.qs { border-collapse:collapse; margin:2px 0 6px; font-size:11px; font-variant-numeric:tabular-nums; }
+    table.qs th { text-align:left; padding:1px 8px 1px 0; }
+    table.qs td { text-align:center; padding:1px 5px; min-width:22px; }
+    table.qs tr:first-child td { opacity:.6; }
+    table.qs td.tot { font-weight:bold; border-left:1px solid ${pal.rule}; }
+    .sit { margin:0 0 5px; }
+    .ld { margin:0 0 5px; display:flex; flex-direction:column; gap:1px; }
+    .ld .what { opacity:.65; display:inline-block; min-width:64px; }
+    .ld .val { opacity:.75; font-size:11px; }
+    .recap { font-style:italic; margin:0 0 4px; }
+    .where { font-size:11px; opacity:.7; }
+    a.espn { color:${pal.accent}; display:inline-block; margin-top:4px; font-size:11px; text-decoration:underline; }
+    .foot { border-top:1px solid ${pal.rule}; padding:5px 10px; font-size:10px; opacity:.7; display:flex; gap:10px; flex-wrap:wrap; }
+    .foot .upd { margin-left:auto; }
+    .none { padding:10px; font-size:12px; opacity:.75; }
+    @media (max-width:420px) { .more { padding-left:10px; } .ko { width:64px; } }`)}</style>
+    <div class="sp${shut ? ' shut' : ''}">
+      <div class="hd">
+        <button class="ttl fold">${esc(head)}${live ? `<span class="tag">${live} LIVE</span>` : ''}</button>
+        ${weeks.length ? `<button class="wk prev" ${weeks.indexOf(+week) <= 0 ? 'disabled' : ''} aria-label="Week before">‹</button>
+        <button class="wk next" ${weeks.indexOf(+week) >= weeks.length - 1 ? 'disabled' : ''} aria-label="Week after">›</button>` : ''}
+        <button class="ar fold">${shut ? '▸' : '▾'}</button>
+      </div>
+      <div class="body">
+        ${days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
+          <span class="cnt">${dd.shut ? dd.games.length + (dd.games.length > 1 ? ' games' : ' game') + ' ▸' : '▾'}</span></button>${dd.shut ? '' : dd.games.map(row).join('')}`).join('')
+          || '<div class="none">No games this week.</div>'}
+        <div class="foot">${byes.length ? '<span>Bye: ' + esc(byes.join(', ')) + '</span>' : ''}
+          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to this week</button>' : ''}
+          <span class="upd">${at ? 'ESPN · ' + sportTime(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>
+      </div>
+    </div>`;
+  const q = s => root.querySelector(s);
+  root.querySelectorAll('.fold').forEach(b => b.onclick = () => {
+    sportFold(feed.id, !q('.sp').classList.contains('shut'));
+    sportDraw(feed);
+  });
+  const go = step => {
+    const i = weeks.indexOf(+week) + step;
+    if (i < 0 || i >= weeks.length) return;
+    sportOpen.clear();
+    sportPanel({ type, week: weeks[i] });
+  };
+  if (q('.prev')) q('.prev').onclick = () => go(-1);
+  if (q('.next')) q('.next').onclick = () => go(1);
+  if (q('.now')) q('.now').onclick = () => { sportOpen.clear(); sportPanel(null); };
+  root.querySelectorAll('.dy').forEach(b => b.onclick = () => {
+    const dd = days.find(x => x.key === b.dataset.key);
+    if (dd) sportDays.set(dd.key, !dd.shut);
+    sportDraw(feed);
+  });
+  root.querySelectorAll('.g .line').forEach(b => b.onclick = () => {
+    const id = b.parentElement.dataset.id;
+    if (sportOpen.has(id)) sportOpen.delete(id); else sportOpen.add(id);
+    sportDraw(feed);
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  const feed = !document.hidden && sportFeed(), st = feed && sportState[feed.id];
+  if (st && Date.now() - (st.at || 0) > 60e3) sportPanel();
+});
+
 // ---------- No big gaps between posts ----------
 function tightenPosts() {
   if (!threadId) return;
   const all = postNumbers();
   const boxes = all.map(label => postBox(label, all));
-  const stuff = 'img, video, input, textarea, button, kds-pager, kds-score';
+  const stuff = 'img, video, input, textarea, button, kds-pager, kds-score, kds-sport';
   for (let i = 1; i < boxes.length; i++) {
     const a = boxes[i - 1], b = boxes[i];
     // everything sitting between the two posts
@@ -5338,7 +5651,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.04</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.05</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5361,6 +5674,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
+        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL thread (the week's games and live scores)</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
@@ -5420,7 +5734,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'koHideUk'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'koHideUk', 'sportPanels'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -7042,7 +7356,7 @@ function tidyButtons() {
 function closeGaps() {
   document.querySelectorAll('body div, body aside, body ins, body li').forEach(el => {
     if (el.offsetHeight < 120 || el.innerText.trim()) return;
-    if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager, kds-fixtures')) return;
+    if (el.querySelector('img, video, input, textarea, button, svg, kds-score, kds-pager, kds-fixtures, kds-sport')) return;
     // narrow strips (the unread marker), things laid on top (the tap-anywhere link)
     // and anything holding a link are there for a reason
     if (el.offsetWidth < 40 || /^(fixed|absolute)$/.test(getComputedStyle(el).position)) return;
@@ -7059,6 +7373,7 @@ tidyButtons();
 scoreboard();   // runs before the word filter so it reads real team names
 liveScore();
 fixtureLists(); // likewise: fixture lists read the post as written
+sportPanel();   // NFL (and later other sports) threads: the week's games from ESPN
 picksReminder();
 setInterval(() => picksReminder(), 30000);
 removeTapatalk();

@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.04. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.05. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -178,6 +178,17 @@ Current version: 2.04. I use Violentmonkey on an Android phone, sometimes with t
   swipeAim()) with a yellow ring + cross showing where it'll land while swiping; aim help (assist()): a landing within 1.4 row
   radii of an away fan / board member / ref (any row, not ducking) goes to where they'll be on landing; never onto Celtic fans
   or stewards. Test player now: taps 38/40, swipes 26/40 (swipe length off by up to 10%).
+- Games panel for other sports (2.05, sportPanel / sportDraw, setting sportPanels in Posts and threads): a thread whose
+  h2.topic-title matches a feed in sportFeeds (so far only NFL: /\bNFL\b/, ESPN football/nfl) gets kds-sport (shadow DOM,
+  after the title, max 720px) from https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard (no dates: ESPN's
+  current week; ?seasontype=2&week=N for ‹ › other weeks, weeks from leagues[0].calendar, kept in sportState). Days in the
+  Settings time zone (koZone, koTimes for the "(01:15 UK)" line), away team over home, records, scores, live pill "Q3 8:32" /
+  "Half time", Final / Final/OT, ● possession (red in the red zone), winner bold; days that are over fold while games are to
+  come; ▾ details: scores by quarter, down & distance + last play when live, PASS/RUSH/REC leaders, recap headline, venue,
+  US TV, ESPN game page. Header folds (localStorage kdsSportFold {nfl}), "Bye:" line. Every minute while a game is on or
+  about to start, else 15 min (not while hidden). No ESPN team colours or logos (blue). Saved replies: Kds-Test-Pages
+  espn/football-nfl_now.json, _w14/_w15/_w16 (render.js serves <sport>-<league>_now / _w<week>); live look checked with a
+  faked reply only. Test page: nfl1 (URLPATH /generic-nfl-college-football-thread-t137914-s13640.html).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -229,7 +240,7 @@ Current version: 2.04. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03 and 2.04
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04 and 2.05
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -528,3 +539,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.02: Stand Shy: the first four board members duck (a bit less than away fans, more with each hit), move a little faster and go redder with each hit.
 2.03: Stand Shy: one kind of throw (Mars bar, pie and Bovril in turn), new banner wording, SACK THE BOARD advertising board.
 2.04: Stand Shy: green banner words, new board-cleared wording, no trophy, less flicker when the address bar moves.
+2.05: NFL thread games panel from ESPN: the week's games, live scores, results, ‹ › weeks, ▾ details (see What it does).
