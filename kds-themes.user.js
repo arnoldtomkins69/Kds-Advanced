@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.94
+// @version      1.95
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.94</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.95</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -6245,16 +6245,39 @@ function openGame() {
     }
     damageMarks(x, y, r, dmg, now, ey, ex, y - r);
   }
-  // damage drawn over my picture: black eyes where eyes usually are, and the rest
+  // damage on my picture: it turns redder with each hit (the picture's own shape filled red, see-through)
+  // and a star per hit circles above the head, so it looks right whatever the face
+  const redShapes = new Map();
+  function redShape(img) {
+    if (!redShapes.has(img)) {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#d0101a'; g.fillRect(0, 0, c.width, c.height);
+      redShapes.set(img, c);
+    }
+    return redShapes.get(img);
+  }
   function photoDamage(x, y, r, fan, dmg, now) {
+    if (!dmg) return;
     const cut = fan.face.cut, fh = r * 2.5;
-    const fw = cut ? fh * fan.face.naturalWidth / fan.face.naturalHeight : r * 2.2;
-    const topY = cut ? y + r * 1.05 - fh : y - r * 1.1;
-    const ey = cut ? topY + fh * 0.45 : y - r * 0.15, ex = cut ? fw * 0.17 : r * 0.36;
-    ctx.fillStyle = bruise + 'cc';
-    if (dmg >= 2) { ctx.beginPath(); ctx.ellipse(x - ex, ey, r * 0.24, r * 0.2, 0, 0, 7); ctx.fill(); }
-    if (dmg >= 3) { ctx.beginPath(); ctx.ellipse(x + ex, ey, r * 0.24, r * 0.2, 0, 0, 7); ctx.fill(); }
-    damageMarks(x, y, r, dmg, now, ey, ex, topY + (cut ? fh * 0.08 : 0));
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.6, 0.15 * dmg);
+    if (cut) {
+      const fw = fh * fan.face.naturalWidth / fan.face.naturalHeight;
+      ctx.drawImage(redShape(fan.face), x - fw / 2, y + r * 1.05 - fh, fw, fh);
+    } else {
+      ctx.fillStyle = '#d0101a'; ctx.beginPath(); ctx.arc(x, y, r * 1.1, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    const topY = cut ? y + r * 1.05 - fh : y - r * 1.1, n = Math.min(5, dmg);
+    ctx.fillStyle = '#ffd54a';
+    for (let k = 0; k < n; k++) {
+      const a = now * 2.5 + k * Math.PI * 2 / n;
+      star(x + Math.cos(a) * r * 1.05, topY - r * 0.15 + Math.sin(a) * r * 0.22, r * 0.2);
+    }
   }
 
   function drawFan(row, fan, now) {
