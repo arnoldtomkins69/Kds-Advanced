@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.25
+// @version      2.26
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2914,6 +2914,7 @@ function scoreboard(fresh) {
       .clips a { color:#ffd966; -webkit-text-fill-color:#ffd966; font-weight:bold; }
       .board.flash { animation:flash 1s 3; }
       @keyframes flash { 50% { box-shadow:0 0 0 4px #ffd966, 0 0 18px #ffd966; } }
+      ${moreCss}
     </style>
     <div class="board">
       <div class="hoops"></div>
@@ -2928,6 +2929,7 @@ function scoreboard(fresh) {
       </div>
       <div class="emote"></div>
       <div class="clips"></div>
+      <div class="more"></div>
       <div class="hoops"></div>
     </div>`;
 
@@ -2998,6 +3000,7 @@ function scoreboard(fresh) {
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+  moreDraw(root);
   // (2.22) a long word ("MONCHENGLADBACH") pushed Celtic's side off the board: names shrink until their longest word
   // fits the column (down to 10px), again when the screen turns
   // (if one still doesn't fit at 13px the score box tightens to "1-2" to give the names more room)
@@ -3251,6 +3254,194 @@ function espnBoard(found, home, away, titleNames) {
   espnLastScore = now;
 }
 
+// ---------- Scoreboard ▾: line-ups and match stats (2.26) ----------
+// ESPN's match summary (the same free feed as the scores, CORS *): both line-ups with the formation, each player's goals,
+// cards and subs, and the team stats. The game is looked for in Celtic's competitions on ESPN even when the score
+// itself came from the BBC (the BBC feed has no line-ups). Open / tab kept in localStorage kdsScoreMore {open, tab}
+const scoreMore = { game: null, sum: null, at: 0, look: 0, busy: false };
+const moreState = () => Object.assign({ open: false, tab: 'stats' }, load('kdsScoreMore', {}));
+const moreEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function moreParse(d, g) {
+  const side = id => {
+    const r = (d.rosters || []).find(t => String((t.team || {}).id) === String(id)) || {};
+    const b = ((d.boxscore || {}).teams || []).find(t => String((t.team || {}).id) === String(id)) || {};
+    const stat = {};
+    (b.statistics || []).forEach(s => { stat[s.name] = s.displayValue; });
+    const team = r.team || b.team || {};
+    return {
+      name: team.shortDisplayName || team.displayName || '', formation: r.formation || '', stat,
+      players: (r.roster || []).map(p => ({
+        n: p.jersey || '', name: (p.athlete || {}).displayName || '', start: !!p.starter,
+        pos: (p.position || {}).abbreviation || '', place: +p.formationPlace || 0, on: !!p.subbedIn,
+        // a scoring play is a goal (didScore) or an assist (didAssist)
+        plays: (p.plays || []).map(x => ({ min: (x.clock || {}).displayValue || '', goal: !!x.scoringPlay && !x.didAssist,
+          assist: !!x.scoringPlay && !!x.didAssist && !x.didScore,
+          og: !!x.ownGoal, pen: !!x.penaltyKick, y: !!x.yellowCard, r: !!x.redCard, sub: !!x.substitution }))
+      }))
+    };
+  };
+  const st = ((((d.header || {}).competitions || [])[0] || {}).status || {}).type || {};
+  const info = d.gameInfo || {}, venue = info.venue || {};
+  return {
+    state: st.state || '', home: side(g.ids[0]), away: side(g.ids[1]),
+    venue: [venue.fullName, (venue.address || {}).city].filter(Boolean).join(', '),
+    crowd: info.attendance ? Number(info.attendance).toLocaleString('en-GB') : ''
+  };
+}
+// the panel under the scoreboard (redrawn whenever the scoreboard is)
+function moreDraw(root) {
+  const box = root && root.querySelector('.more');
+  const sum = scoreMore.sum;
+  if (!box) return;
+  box.textContent = '';
+  if (!sum) return;
+  const hasStats = Object.keys(sum.home.stat).length > 0 && sum.state !== 'pre';
+  const hasLineups = sum.home.players.length > 0 || sum.away.players.length > 0;
+  if (!hasStats && !hasLineups) return;
+  const st = moreState();
+  let tab = st.tab === 'lineups' || !hasStats ? 'lineups' : 'stats';
+  if (!hasLineups) tab = 'stats';
+  // Celtic's side gets the green bar, the other the grey (home green if neither is Celtic)
+  const greenAway = /celtic/i.test(sum.away.name) && !/celtic/i.test(sum.home.name);
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+  const statRows = () => {
+    const s = [sum.home.stat, sum.away.stat];
+    const pct = (a, t) => num(a) != null && num(t) ? Math.round(num(a) / num(t) * 100) : null;
+    const rows = [
+      ['Possession', s.map(x => num(x.possessionPct) != null ? Math.round(num(x.possessionPct)) : null), '%'],
+      ['Shots', s.map(x => num(x.totalShots))],
+      ['On target', s.map(x => num(x.shotsOnTarget))],
+      ['Corners', s.map(x => num(x.wonCorners))],
+      ['Saves', s.map(x => num(x.saves))],
+      ['Passes', s.map(x => num(x.totalPasses))],
+      ['Pass accuracy', s.map(x => pct(x.accuratePasses, x.totalPasses)), '%'],
+      ['Fouls', s.map(x => num(x.foulsCommitted))],
+      ['Yellow cards', s.map(x => num(x.yellowCards))],
+      ['Red cards', s.map(x => num(x.redCards))],
+      ['Offsides', s.map(x => num(x.offsides))]
+    ].filter(([, v]) => v[0] != null || v[1] != null);
+    return rows.map(([label, [h, a], unit]) => {
+      h = h || 0; a = a || 0;
+      const hw = h + a ? h / (h + a) * 100 : 50;
+      const bold = i => (i ? a > h : h > a) ? ' class="hi"' : '';
+      return `<div class="srow"><span${bold(0)}>${h}${unit || ''}</span><span class="lab">${label}</span>` +
+        `<span${bold(1)}>${a}${unit || ''}</span></div><div class="sbar"><i class="${greenAway ? 'g2' : 'g1'}" style="width:${hw}%"></i>` +
+        `<i class="${greenAway ? 'g1' : 'g2'}" style="width:${100 - hw}%"></i></div>`;
+    }).join('');
+  };
+  // goalkeeper first, then defence, midfield, attack
+  const line = pos => /^G/.test(pos) ? 0 : /B$|^CD|^CB|^SW/.test(pos) ? 1 : /^F|^CF|^ST/.test(pos) ? 4 : /^AM|^LW$|^RW$/.test(pos) ? 3 : 2;
+  const marks = p => p.plays.map(x => {
+    if (x.goal) return `<span class="mk">⚽${moreEsc(x.min)}${x.pen ? ' pen' : ''}${x.og ? ' og' : ''}</span>`;
+    if (x.assist) return `<span class="mk"><b class="as">A</b>${moreEsc(x.min)}</span>`;
+    if (x.r) return `<span class="mk">🟥${moreEsc(x.min)}</span>`;
+    if (x.y) return `<span class="mk">🟨${moreEsc(x.min)}</span>`;
+    if (x.sub) return p.start ? `<span class="mk off">▼${moreEsc(x.min)}</span>` : `<span class="mk on">▲${moreEsc(x.min)}</span>`;
+    return '';
+  }).join('');
+  const person = p => `<div class="pl${!p.start && !p.on ? ' bench' : ''}"><span class="no">${moreEsc(p.n)}</span>` +
+    `<span class="nm">${moreEsc(swapText(p.name))}${marks(p)}</span></div>`;
+  const team = t => {
+    const xi = t.players.filter(p => p.start).sort((a, b) => line(a.pos) - line(b.pos) || a.place - b.place);
+    const subs = t.players.filter(p => !p.start).sort((a, b) => (b.on - a.on));
+    return `<div class="tm"><div class="th">${moreEsc(swapText(t.name))}${t.formation ? ' <span>' + moreEsc(t.formation) + '</span>' : ''}</div>` +
+      xi.map(person).join('') + (subs.length ? '<div class="subs">Subs</div>' + subs.map(person).join('') : '') + '</div>';
+  };
+  box.innerHTML = `<button class="mtog">${st.open ? '▴' : '▾'} ${hasLineups && hasStats ? 'Line-ups &amp; stats' : hasLineups ? 'Line-ups' : 'Stats'}</button>` +
+    (st.open ? `<div class="mbody">` +
+      (hasStats && hasLineups ? `<div class="mtabs"><button data-t="stats"${tab === 'stats' ? ' class="on"' : ''}>Stats</button>` +
+        `<button data-t="lineups"${tab === 'lineups' ? ' class="on"' : ''}>Line-ups</button></div>` : '') +
+      (tab === 'stats' ? `<div class="stats">${statRows()}</div>` : `<div class="lineups">${team(sum.home)}${team(sum.away)}</div>`) +
+      (sum.venue || sum.crowd ? `<div class="mfoot">${moreEsc(sum.venue)}${sum.venue && sum.crowd ? ' · ' : ''}${sum.crowd ? 'Crowd ' + sum.crowd : ''}</div>` : '') +
+      `</div>` : '');
+  box.querySelector('.mtog').addEventListener('click', () => {
+    save('kdsScoreMore', Object.assign(moreState(), { open: !st.open }));
+    moreDraw(root);
+    // opened during a game with an old copy: ask again
+    if (!st.open && scoreMore.sum.state === 'in' && Date.now() - scoreMore.at > 50e3 && scoreMore.pull) scoreMore.pull();
+  });
+  box.querySelectorAll('.mtabs button').forEach(b => b.addEventListener('click', () => {
+    save('kdsScoreMore', Object.assign(moreState(), { tab: b.dataset.t }));
+    moreDraw(root);
+  }));
+}
+const moreCss = `
+      .more { padding:0 10px 10px; text-align:left; }
+      .more:empty { display:none; }
+      .mtog { display:block; margin:0 auto; background:none; border:1px solid #2f5a3c; border-radius:14px; color:#cfe8d8;
+        -webkit-text-fill-color:#cfe8d8; font:bold 12px sans-serif; padding:5px 14px; cursor:pointer; }
+      .mbody { margin-top:10px; }
+      .mtabs { display:flex; justify-content:center; gap:6px; margin-bottom:10px; }
+      .mtabs button { background:#16211a; border:1px solid #2f5a3c; border-radius:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8;
+        font:12px sans-serif; padding:4px 14px; cursor:pointer; }
+      .mtabs button.on { background:#018749; border-color:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; }
+      .srow { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:#e6efe9; margin-top:7px; }
+      .srow .lab { font-size:11px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .srow .hi { font-weight:bold; color:#ffd966; -webkit-text-fill-color:#ffd966; }
+      .sbar { display:flex; gap:3px; height:5px; margin-top:3px; }
+      .sbar i { display:block; height:100%; border-radius:3px; min-width:2px; }
+      .sbar .g1 { background:#3fd46b; } .sbar .g2 { background:#8a918c; }
+      .lineups { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+      .th { font-size:12px; font-weight:bold; color:#fff; text-transform:uppercase; border-bottom:1px solid #2f5a3c;
+        padding-bottom:3px; margin-bottom:4px; overflow-wrap:anywhere; }
+      .th span { font-weight:normal; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .pl { display:flex; gap:5px; font-size:12px; line-height:1.35; color:#e6efe9; padding:2px 0; }
+      .pl .no { flex:0 0 18px; text-align:right; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .pl .nm { min-width:0; overflow-wrap:anywhere; }
+      .pl.bench { opacity:.55; }
+      .mk { white-space:nowrap; font-size:11px; margin-left:5px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; }
+      .mk .as { display:inline-block; font:bold 9px sans-serif; border:1px solid #9fb8a7; border-radius:3px; padding:0 2px;
+        margin-right:2px; vertical-align:1px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; }
+      .mk.off { color:#ff8a80; -webkit-text-fill-color:#ff8a80; }
+      .mk.on { color:#7ee29b; -webkit-text-fill-color:#7ee29b; }
+      .subs { font-size:11px; font-weight:bold; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin:8px 0 2px; text-transform:uppercase; }
+      .mfoot { margin-top:10px; font-size:11px; text-align:center; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }`;
+// find the game on ESPN and fetch its summary; during a game, again every minute while the panel is open
+function moreStart(home, away, days, live) {
+  if (scoreMore.started) return;
+  scoreMore.started = true;
+  const find = async () => {
+    const ds = days || [ymdOf(new Date()), ymdOf(new Date(Date.now() - 864e5))];
+    const tries = celticLeagues.flatMap(league => ds.map(ymd => [league, ymd]));
+    const lists = await Promise.all(tries.map(([league, ymd]) => espnDay(league, ymd).catch(() => [])));
+    for (let i = 0; i < tries.length; i++) {
+      const f = espnFindGame(lists[i], home, away, 0);
+      if (f) return { league: tries[i][0], id: f.ev.id, ids: [f.ev.teams[f.h].id, f.ev.teams[f.a].id] };
+    }
+    return null;
+  };
+  let timer;
+  const pull = scoreMore.pull = async () => {
+    if (scoreMore.busy) return;
+    scoreMore.busy = true;
+    try {
+      if (!scoreMore.game) {
+        if (Date.now() - scoreMore.look < 5 * 6e4) return;
+        scoreMore.look = Date.now();
+        scoreMore.game = await find();
+        if (!scoreMore.game) return;
+      }
+      const g = scoreMore.game;
+      const d = await fetch(espnBase + g.league + '/summary?event=' + g.id).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!d) return;
+      scoreMore.sum = moreParse(d, g);
+      scoreMore.at = Date.now();
+      const host = document.querySelector('kds-score');
+      if (host) moreDraw(host.shadowRoot);
+      if (scoreMore.sum.state === 'post') clearInterval(timer);
+    } finally {
+      scoreMore.busy = false;
+    }
+  };
+  pull();
+  if (live) timer = setInterval(() => {
+    if (document.hidden) return;
+    // the line-ups are there once found; while a game is on they're asked for again only with the panel open
+    if (scoreMore.sum && !moreState().open && scoreMore.sum.state !== 'pre') return;
+    pull();
+  }, 60e3);
+}
+
 // ---------- Live scores ----------
 // while a live match thread is open (title not yet FT), its own address is read in the background
 // once a minute (not while the tab is hidden); a new title redraws the scoreboard, which flashes
@@ -3272,12 +3463,14 @@ function liveScore() {
       const day = new Date(await matchDay());
       if (isNaN(day)) return;
       const days = [ymdOf(day), ymdOf(new Date(+day + 864e5))];
+      moreStart(home, away, days, false);
       const found = await findScore(home, away, 0, days, celticLeagues);
       if (found && found.ev.state === 'post') espnBoard(found, home, away, namesIn(last));
     })();
     return;
   }
   let busy = false, timer;
+  moreStart(home, away, null, true);
   // ESPN first: the game is looked for in Celtic's competitions today (and yesterday, for late kick-offs)
   let espn = null, searched = 0;
   const fromEspn = async () => {
@@ -6535,7 +6728,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.25</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.26</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

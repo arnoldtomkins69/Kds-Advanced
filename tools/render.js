@@ -45,6 +45,13 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
         return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
           body: fs.existsSync(f) ? fs.readFileSync(f) : '{}' });
       }
+      // one game's line-ups and stats (scoreboard ▾): Kds-Test-Pages/espn/summary_<league>_<event>.json
+      const sm = u.pathname.match(/soccer\/([^/]+)\/summary$/);
+      if (sm) {
+        const f = (process.env.ESPN_DIR || '/home/user/kds-test-pages/espn') + '/summary_' + sm[1] + '_' + u.searchParams.get('event') + '.json';
+        return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+          body: fs.existsSync(f) ? fs.readFileSync(f) : '{}' });
+      }
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);
       // other sports (games panel): <sport>-<league>_now.json, or _w<week>.json for another week
       const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/(scoreboard|standings|rankings)/);
