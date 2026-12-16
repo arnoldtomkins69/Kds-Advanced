@@ -3462,7 +3462,8 @@ function liveScore() {
     (async () => {
       const day = new Date(await matchDay());
       if (isNaN(day)) return;
-      const days = [ymdOf(day), ymdOf(new Date(+day + 864e5))];
+      // (2.26) the day before too: a post-match thread can be started after midnight
+      const days = [ymdOf(day), ymdOf(new Date(+day + 864e5)), ymdOf(new Date(+day - 864e5))];
       moreStart(home, away, days, false);
       const found = await findScore(home, away, 0, days, celticLeagues);
       if (found && found.ev.state === 'post') espnBoard(found, home, away, namesIn(last));

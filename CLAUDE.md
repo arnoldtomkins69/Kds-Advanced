@@ -36,7 +36,7 @@ Current version: 2.26. I use Violentmonkey on an Android phone, sometimes with t
   From ESPN's summary https://site.api.espn.com/apis/site/v2/sports/soccer/<league>/summary?event=<id> (CORS *, ~30KB gzipped;
   rosters[] with formation, roster[] jersey / starter / position / formationPlace / subbedIn / plays[] {clock, scoringPlay,
   didScore / didAssist, penaltyKick, ownGoal, yellowCard, redCard, substitution}; boxscore.teams[].statistics; gameInfo venue,
-  attendance). The game is found on ESPN in celticLeagues (post #1's day and the next when finished; today / yesterday when live,
+  attendance). The game is found on ESPN in celticLeagues (post #1's day, the next and the day before when finished (the score lookup too); today / yesterday when live,
   again every 5 min till found), even when the score came from the BBC. Live: asked again every minute only while open (or
   before kick-off, for the line-ups). Open / tab in localStorage kdsScoreMore {open, tab}. Redrawn with every scoreboard().
   Saved replies: Kds-Test-Pages espn/summary_<league>_<event>.json (render.js); uefa.europa 401915498 = Omonia v Celtic (match1).
@@ -671,4 +671,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.24: the scoreboard carrot drawn sharp (whole-number size, hard edges); older post-match titles like "Celtic 0-1 huns: Post-match ..."
   get a scoreboard.
 2.25: :lolhuns: only when Celtic beat them; scoreboards for "Celtic vs huns: Match Thread" and "Post Match Atrocity" titles.
-2.26: line-ups and match stats under the match thread scoreboard (▾ Line-ups & stats).
+2.26: line-ups and match stats under the match thread scoreboard (▾ Line-ups & stats); finished threads started after midnight
+  (post-match threads) now find the game too (the day before is tried).
