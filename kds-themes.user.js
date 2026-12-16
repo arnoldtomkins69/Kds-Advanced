@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.83
+// @version      1.84
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3580,14 +3580,8 @@ function buildFixtures(box, items) {
     /* the ▾ on each game: scorers, red cards, half-time, competition and the BBC's match page */
     .dd { width:18px; height:26px; display:flex; align-items:center; justify-content:center; font-size:11px; opacity:.7; }
     .dd.on { opacity:1; transform:rotate(180deg); }
-    .more { grid-column:1 / -1; margin:6px 0 2px 30px; padding:6px 8px; font-size:12px; line-height:1.5;
-      border-left:2px solid ${pal.edge}; background:${pal.celtic}; border-radius:${classic ? '0' : '6px'}; }
-    .more[hidden] { display:none; }
-    .more .mh { font-size:11px; opacity:.8; margin-bottom:3px; }
-    .more .gl { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
-    .more .gl .r { text-align:right; }
-    .more .none { opacity:.7; }
-    .more a { color:${pal.accent}; display:inline-block; margin-top:4px; font-size:11px; }
+    ${detailsCss(pal.accent, classic ? '0' : '6px')}
+    .more { grid-column:1 / -1; margin:6px 0 2px 30px; }
     .m:last-child, .note:last-child { border-bottom:0; }
     .m.celtic { background:${pal.celtic}; box-shadow:inset 3px 0 0 ${pal.edge}; }
     .m.celtic .teams { font-weight:bold; }
@@ -3914,51 +3908,8 @@ function buildFixtures(box, items) {
     drawMore(g);
   }
   function drawMore(g) {
-    const box = g.more;
-    if (!box || box.hidden) return;
-    box.textContent = '';
-    const found = g.found;
-    if (!found) {
-      box.append(make('div', 'none', g.lookedDone ? 'No details found for this game.' : 'Looking it up…'));
-      return;
-    }
-    const { ev, h, a } = found;
-    const head = [];
-    if (ev.comp) head.push(ev.comp);
-    if (ev.half) head.push('HT ' + ev.half[h] + '-' + ev.half[a]);
-    if (ev.state === 'in' && ev.clock && !/^HT$/i.test(ev.clock)) head.push(ev.clock);
-    if (head.length) box.append(make('div', 'mh', head.join(' · ')));
-    // goals and red cards under the team they belong to (own goals are listed under the team they count for)
-    const lines = [[], []];
-    const sideOf = id => id === ev.teams[h].id ? 0 : id === ev.teams[a].id ? 1 : -1;
-    const surname = who => (who || '').replace(/^\p{L}\.\s+/u, '');
-    (ev.goals || []).forEach(x => {
-      const i = sideOf(x.team);
-      if (i >= 0) lines[i].push('⚽ ' + surname(x.who) + ' ' + x.min + (x.pen ? ' (pen)' : x.og ? ' (og)' : ''));
-    });
-    (ev.cards || []).forEach(x => {
-      const i = sideOf(x.team);
-      if (i >= 0) lines[i].push('🟥 ' + surname(x.who) + ' ' + x.min + (x.two ? ' (2 yellows)' : ''));
-    });
-    if (lines[0].length || lines[1].length) {
-      const gl = make('div', 'gl');
-      const col = (list, cls) => {
-        const c = make('div', cls);
-        list.forEach(t => c.append(make('div', '', t)));
-        return c;
-      };
-      gl.append(col(lines[0], 'l'), col(lines[1], 'r'));
-      box.append(gl);
-    } else {
-      box.append(make('div', 'none', ev.state === 'pre' ? 'Not kicked off yet.' : /postpon|cancel|abandon/i.test(ev.detail) ? ev.detail : 'No goals yet.'));
-    }
-    if (ev.link) {
-      const l = make('a', '', 'Match page on BBC Sport ›');
-      l.href = ev.link;
-      l.target = '_blank';
-      l.rel = 'noopener';
-      box.append(l);
-    }
+    if (!g.more || g.more.hidden) return;
+    gameDetails(g.more, g.found, g.lookedDone);
   }
   function tick() {
     if (timer && !host.isConnected) return clearInterval(timer);
@@ -4024,6 +3975,69 @@ function buildFixtures(box, items) {
   box.before(host);
   if (location.hash === '#kdsPicks') setTimeout(() => host.scrollIntoView({ block: 'start' }), 900);
 }
+
+// a game's ▾ details (fixture lists and the picks reminder): competition, HT score, minute, scorers and
+// red cards under their team (home left, away right) and the BBC's match page
+function gameDetails(box, found, looked) {
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  box.textContent = '';
+  if (!found) {
+    box.append(make('div', 'none', looked ? 'No details found for this game.' : 'Looking it up…'));
+    return;
+  }
+  const { ev, h, a } = found;
+  const head = [];
+  if (ev.comp) head.push(ev.comp);
+  if (ev.half) head.push('HT ' + ev.half[h] + '-' + ev.half[a]);
+  if (ev.state === 'in' && ev.clock && !/^HT$/i.test(ev.clock)) head.push(ev.clock);
+  if (head.length) box.append(make('div', 'mh', head.join(' · ')));
+  // own goals are listed under the team they count for
+  const lines = [[], []];
+  const sideOf = id => id === ev.teams[h].id ? 0 : id === ev.teams[a].id ? 1 : -1;
+  const surname = who => (who || '').replace(/^\p{L}\.\s+/u, '');
+  (ev.goals || []).forEach(x => {
+    const i = sideOf(x.team);
+    if (i >= 0) lines[i].push('⚽ ' + surname(x.who) + ' ' + x.min + (x.pen ? ' (pen)' : x.og ? ' (og)' : ''));
+  });
+  (ev.cards || []).forEach(x => {
+    const i = sideOf(x.team);
+    if (i >= 0) lines[i].push('🟥 ' + surname(x.who) + ' ' + x.min + (x.two ? ' (2 yellows)' : ''));
+  });
+  if (lines[0].length || lines[1].length) {
+    const gl = make('div', 'gl');
+    lines.forEach((list, i) => {
+      const c = make('div', i ? 'r' : 'l');
+      list.forEach(t => c.append(make('div', '', t)));
+      gl.append(c);
+    });
+    box.append(gl);
+  } else {
+    box.append(make('div', 'none', ev.state === 'pre' ? 'Not kicked off yet.' :
+      /postpon|cancel|abandon/i.test(ev.detail) ? ev.detail : 'No goals yet.'));
+  }
+  if (ev.link) {
+    const l = make('a', 'bbc', 'Match page on BBC Sport ›');
+    l.href = ev.link;
+    l.target = '_blank';
+    l.rel = 'noopener';
+    box.append(l);
+  }
+}
+// the details' look, for a shadow DOM (edge and tint in the theme's colours)
+const detailsCss = (accent, round) => `
+    .more { padding:6px 8px; font-size:12px; line-height:1.5; border-left:2px solid ${fxTheme().edge};
+      background:${fxTheme().tint}; border-radius:${round}; }
+    .more[hidden] { display:none; }
+    .more .mh { font-size:11px; opacity:.8; margin-bottom:3px; }
+    .more .gl { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+    .more .gl .r { text-align:right; }
+    .more .none { opacity:.7; }
+    .more a.bbc { color:${accent}; display:inline-block; margin-top:4px; font-size:11px; text-decoration:underline; }`;
 
 // a UK wall-clock time (the day's date, hours, minutes) as a moment, British Summer Time included
 function ukMs(date, h, min) {
@@ -4136,6 +4150,8 @@ const betColour = (s, dark) => /won|winning/.test(s) ? (dark ? '#4ade80' : '#1f8
 // stands; a coupon line per list with bets. Tap it to go to the fixture list, × to hide that game's note
 let pickTest = 0;   // time a Settings test note ends
 const noteScores = {};   // pick key -> [words, kind, hs, as] from the BBC / ESPN
+const noteFound = {};    // pick key -> the game found (for the ▾ details)
+const noteOpen = new Set();   // picks whose ▾ details are open (kept while the note redraws)
 let noteAsked = 0, noteBusy = false;
 async function noteFetch(games) {
   if (noteBusy || Date.now() - noteAsked < 50e3 || document.hidden) return;
@@ -4151,6 +4167,7 @@ async function noteFetch(games) {
         p.league && p.league !== 'all' ? [p.league] : []);
       const words = found && espnWords(found);
       if (words) noteScores[p.key] = words;
+      if (found) noteFound[p.key] = found;
     }));
   } catch (e) { /* no connection: next time */ }
   noteBusy = false;
@@ -4174,6 +4191,16 @@ function picksReminder(test) {
         words: ["67'", 'live', '1', '0'] },
       { key: 'test3', start: Date.now() - 100 * 6e4, label: 'Alloa v Ross County', home: 'Alloa', away: 'Ross County', bet: 'O',
         words: ['FT', 'done', '2', '4'] }];
+    // pretend details for the ▾
+    const fake = (comp, half, state, clock, goals, cards) => ({ h: 0, a: 1, ev: { comp, half, state, clock, detail: clock,
+      teams: [{ id: 'h' }, { id: 'a' }], goals: goals.map(([team, who, min, pen]) => ({ team, who, min, pen })),
+      cards: cards || [], link: 'https://www.bbc.co.uk/sport/football/scores-fixtures' } });
+    games[0].found = fake('Scottish Premiership', null, 'pre', '', []);
+    games[1].found = fake('Championship', [1, 0], 'in', "67'", [['h', 'O. McBurnie', "23'"]],
+      [{ team: 'a', who: 'C. Romero', min: "55'", two: true }]);
+    games[2].found = fake('Scottish League One', [1, 2], 'post', 'FT', [['h', 'Alloa scorer', "12'"],
+      ['a', 'J. White', "30'"], ['a', 'K. Dhanda', "44'", true], ['h', 'Alloa scorer', "60'"], ['a', 'J. White', "71'"],
+      ['a', 'N. Samuel', "88'"]]);
     lists.push({ url, games, shown: games });
   } else Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
     if (thread === threadId || !list.url) return;   // the list itself is on this page
@@ -4228,6 +4255,10 @@ function picksReminder(test) {
     .nh .cnt { margin-left:auto; font-weight:normal; font-size:11px; opacity:.8; }
     .nh .ar { width:12px; font-size:11px; text-align:center; }
     .nb { border-top:1px solid ${rule}; }
+    ${detailsCss(accent, classic ? '0' : '6px')}
+    .more { margin:0 10px 8px 30px; }
+    button.dd { font-size:11px; padding:4px 4px; }
+    button.dd.on { opacity:1; transform:rotate(180deg); }
     .shut .nb { display:none; }
     button { font:inherit; font-size:15px; line-height:1; color:inherit; background:none; border:0; padding:4px 8px; opacity:.6; cursor:pointer; }
   `)}</style><div class="note"></div>`;
@@ -4290,8 +4321,33 @@ function picksReminder(test) {
         sessionStorage.setItem('kdsPickGone', JSON.stringify([...gone, p.key]));
         picksReminder();
       });
-      row.append(go, shut);
-      box.append(row);
+      // ▾: scorers, red cards and the rest, under the row; stays open while the note redraws
+      const dd = make('button', 'dd', '▾');
+      dd.type = 'button';
+      dd.setAttribute('aria-label', 'Scorers and details');
+      const more = make('div', 'more');
+      const draw = () => gameDetails(more, test ? p.found : noteFound[p.key], test || p.key in noteFound);
+      const open = on => {
+        more.hidden = !on;
+        dd.classList.toggle('on', on);
+        if (on) draw();
+      };
+      open(noteOpen.has(p.key));
+      dd.addEventListener('click', async e => {
+        e.preventDefault();
+        const on = !noteOpen.has(p.key);
+        if (on) noteOpen.add(p.key); else noteOpen.delete(p.key);
+        open(on);
+        // not looked up yet (not kicked off, or the minute check hasn't run): look now
+        if (on && !test && !noteFound[p.key] && p.home) {
+          const found = await findScore(p.home, p.away, p.start, espnDates(p.start),
+            p.league && p.league !== 'all' ? [p.league] : []).catch(() => null);
+          noteFound[p.key] = found || noteFound[p.key] || null;
+          if (more.isConnected) draw();
+        }
+      });
+      row.append(go, dd, shut);
+      box.append(row, more);
     });
   });
 }
@@ -5154,7 +5210,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.83</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.84</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
