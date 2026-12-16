@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.15. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.16. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -226,7 +226,8 @@ Current version: 2.15. I use Violentmonkey on an Android phone, sometimes with t
   a row taps open its points round by round. Since 2.15 drivers' flags (athlete.flag.href, ESPN resizer, 18x13; blue allowed,
   the user's choice) in the Drivers table and each session's full order, and team badges (f1Logos: the user's 11 sticker
   logos cut to their outline, 48px tall WebP data: addresses, matched on the constructor name by f1Logo(); originals in
-  Kds-Test-Pages f1-logos/) in the Teams table. The feed doesn't say which team a driver is in. Saved replies espn/racing-f1_now,
+  Kds-Test-Pages f1-logos/) in the Teams table. Since 2.16 each badge is sized to the same area (f1LogoRatio: width / height; ~170px², at most 15px tall
+  and 24px wide, centred in a 26x16 box) so wide and tall badges look the same size. The feed doesn't say which team a driver is in. Saved replies espn/racing-f1_now,
   _d<every round's start>, _standings.
   Since 2.14 every panel needs the thread to be in the Sport forum (inSportForum(): a .crumb[data-forum-id=19], else
   input[name=forum_id] 19, else a sport-f19 link), so a thread elsewhere with NFL / F1 in its title gets none.
@@ -281,7 +282,7 @@ Current version: 2.15. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14 and 2.15
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15 and 2.16
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -601,3 +602,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.13: NHL games panel in the ice hockey thread: day's games with OT / shootouts, goalies, division standings, playoff picture.
 2.14: F1 panel in the F1 thread (weekend sessions and results, drivers' and constructors' championships); sport panels only in the Sport forum.
 2.15: F1 panel: drivers' flags and the user's team badges.
+2.16: F1 team badges smaller and evened out (same area each, so wide ones don't look bigger).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.15
+// @version      2.16
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4975,10 +4975,18 @@ const f1Logos = {
   "Cadillac": "data:image/webp;base64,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",
   "Williams": "data:image/webp;base64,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"
   };
+// each badge's width / height, so they can all be drawn with about the same area (a wide one isn't bigger than a tall one)
+const f1LogoRatio = {"McLaren": 1.73, "Mercedes": 1.0, "Red Bull": 2.46, "Ferrari": 0.75, "Aston Martin": 3.69, "Racing Bulls": 1.19, "Alpine": 1.88, "Haas": 1.12, "Audi": 2.82, "Cadillac": 2.34, "Williams": 1.75};
 const f1Logo = name => {
   const n = String(name || '').toLowerCase();
   const k = Object.keys(f1Logos).sort((a, b) => b.length - a.length).find(x => n.includes(x.toLowerCase()));
-  return k ? f1Logos[k] : '';
+  if (!k) return '';
+  // ~13x13px of badge each, at most 15px tall and 24px wide
+  const r = f1LogoRatio[k] || 1, area = 170;
+  let h = Math.sqrt(area / r), w = h * r;
+  if (h > 15) { h = 15; w = h * r; }
+  if (w > 24) { w = 24; h = w / r; }
+  return { src: f1Logos[k], w: Math.round(w), h: Math.round(h) };
 };
 // a country flag from ESPN, asked for small from its resizer
 const f1Flag = href => {
@@ -5275,7 +5283,7 @@ function sportDraw(feed) {
   const surname = n => String(n).replace(/^.*\s(?=\S+$)/, '');
   // drivers' flags (blue allowed, the user's choice) and the teams' badges
   const flagImg = x => x.flag ? `<img class="fl" src="${esc(f1Flag(x.flag))}" data-full="${esc(x.flag)}" alt="" title="${esc(x.country)}" loading="lazy">` : '<span class="fl"></span>';
-  const badge = x => x.logo ? `<img class="tl" src="${esc(x.logo)}" alt="">` : '<span class="tl"></span>';
+  const badge = x => `<span class="tl">${x.logo ? `<img src="${esc(x.logo.src)}" alt="" style="width:${x.logo.w}px;height:${x.logo.h}px">` : ''}</span>`;
   const weekend = () => {
     if (!ev) return '<div class="none">No race found.</div>';
     const c = ev.circuit || {}, addr = c.address || {};
@@ -5484,7 +5492,8 @@ function sportDraw(feed) {
     ol.ord li { break-inside:avoid; padding:1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     ol.ord b { display:inline-block; min-width:20px; color:${pal.accent}; }
     img.fl, span.fl { display:inline-block; width:18px; height:13px; object-fit:contain; vertical-align:-2px; margin-right:5px; flex:none; }
-    img.tl, span.tl { display:inline-block; width:30px; height:18px; object-fit:contain; flex:none; }
+    span.tl { display:inline-flex; width:26px; height:16px; align-items:center; justify-content:center; flex:none; }
+    span.tl img { display:block; }
     table.st tr.tap { cursor:pointer; }
     table.st tr.tap .ar { font-size:9px; opacity:.5; }
     table.st tr.rr td { text-align:left; white-space:normal; font-size:11px; opacity:.8; border-top:0; padding-top:0; }
@@ -6064,7 +6073,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.15</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.16</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
