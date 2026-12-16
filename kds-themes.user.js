@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.98
+// @version      1.99
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.98</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.99</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5845,8 +5845,8 @@ function openGame() {
     { title: 'The Chief Executive', skin: '#eab894', hair: '#5a3a1e', style: 'slick', suit: '#3a3532', mood: 'ceo' },
     { title: 'The Finance Director', skin: '#f5d6bd', hair: null, style: 'bald', tache: '#6b5a4a', suit: '#262626', mood: 'fd' },
     { title: 'Head of Recruitment', skin: '#e0ac85', hair: '#2b1d12', style: 'short', beard: true, suit: '#3d3d3d', mood: 'hr' },
-    { title: 'The Club Secretary', skin: '#c68863', hair: '#777', style: 'curly', glasses: true, suit: '#2f2a26' },
-    { title: 'The Non-Exec', skin: '#f1c7a5', hair: '#b5651d', style: 'combover', suit: '#33302c' }
+    { title: 'The Club Secretary', skin: '#c68863', hair: '#777', style: 'curly', glasses: true, suit: '#2f2a26', rank: 'boss' },
+    { title: 'The Non-Exec', skin: '#f1c7a5', hair: '#b5651d', style: 'combover', suit: '#33302c', rank: 'sub' }
   ];
   board.forEach((m, i) => m.id = i);
   // Board members' own faces (cut-outs sent by the user), least bothered to most. Each hit moves him one
@@ -5884,6 +5884,16 @@ function openGame() {
   };
   for (const k in moodSets) moodSets[k] = moodSets[k].map(u => { const i = new Image(); i.src = u; i.cut = true; return i; });
   let boardHits = board.map(() => 0);
+  // Five hits and a board member is sacked. The first four come out; once they're all gone the sub boss
+  // (The Non-Exec: quicker, ducks quicker), then the boss (The Club Secretary: quicker again).
+  const sackAt = 5;
+  const sacked = m => boardHits[m.id] >= sackAt;
+  const sub = board.find(m => m.rank === 'sub'), boss = board.find(m => m.rank === 'boss');
+  function boardUp() {
+    const four = board.filter(m => !m.rank && !sacked(m));
+    return four.length ? four : !sacked(sub) ? [sub] : !sacked(boss) ? [boss] : [];
+  }
+  const rankSpeed = { sub: 1.45, boss: 1.8 };
 
   // ---- sizes ----
   let W = 0, H = 0, U = 0, handY = 0, scale = 1, standTop = 0, standBottom = 0, rows = [];
@@ -5913,8 +5923,10 @@ function openGame() {
     const r = Math.random(), t = (elapsed || 0) / 60;
     let kind = 'away';
     // board members not already on show
-    const free = board.filter(m => !rows.some(w => w.fans && w.fans.some(f => f.kind === 'board' && f.m === m)));
-    if (r < 0.05 + t * 0.04) kind = 'ref';
+    const free = boardUp().filter(m => !rows.some(w => w.fans && w.fans.some(f => f.kind === 'board' && f.m === m)));
+    // a boss who isn't on comes back on soon
+    if (free.some(m => m.rank) && r < 0.6) kind = 'board';
+    else if (r < 0.05 + t * 0.04) kind = 'ref';
     else if (r < 0.27 && free.length) kind = 'board';
     else if (r < 0.5) kind = 'home';
     else if (r < 0.6 && row.i === row.n - 1) kind = 'steward';
@@ -5929,9 +5941,15 @@ function openGame() {
       fan.m = pick(free);
       fan.cheer = false;
       fan.colours = [fan.m.suit, '#fff'];
+      if (fan.m.rank) { fan.boss = fan.m.rank; fan.speed = rankSpeed[fan.m.rank]; fan.nextDuck = rnd(0.6, 1.4); }
       if (fan.m.mood) fan.moods = moodSets[fan.m.mood];
       else if (faceImgs.length && facesOn === 'board') fan.face = faceImgs[fan.m.id % faceImgs.length];
     }
+    return fan;
+  }
+  function newFanFor(row, m) {
+    let fan;
+    for (let i = 0; i < 500; i++) { fan = newFan(row); if (fan.kind === 'board' && fan.m === m) break; }
     return fan;
   }
   // put a fan back in at the far end, behind the last one in its row
@@ -5977,10 +5995,14 @@ function openGame() {
   let score = 0, elapsed = 0, playing = false, combo = 0, hits = 0, throws = 0, lastThrow = 0;
   let shots = [], pops = [], wallSplats = [];
   const roundTime = 60;
+  // sacking a board member puts time on the clock; a banner says so in the middle of the stand
+  let extra = 0, banner = null;
+  const timeLeft = () => roundTime + extra - elapsed;
 
   function start() {
     score = 0; elapsed = 0; combo = 0; hits = 0; throws = 0;
     boardHits = board.map(() => 0);
+    extra = 0; banner = null;
     shots = []; pops = []; wallSplats = [];
     rows = [];
     layout(false);
@@ -5999,7 +6021,8 @@ function openGame() {
           <div><span class="dot" style="background:repeating-linear-gradient(#018749 0 3px,#fff 3px 6px)"></span>Celtic fans: −15</div>
           <div><span class="dot" style="background:#e6e01e"></span>Stewards: −25</div>
           <div><span class="dot" style="background:#111"></span>The ref: +50</div>
-          <div><span class="dot" style="background:repeating-linear-gradient(45deg,#018749 0 3px,#c8c8c8 3px 6px)"></span>Board members: 20, then 5 more each time</div>
+          <div><span class="dot" style="background:repeating-linear-gradient(45deg,#018749 0 3px,#c8c8c8 3px 6px)"></span>Board members: 20, then 5 more each time. Five hits and they're sacked (+5s)</div>
+          <div><span class="dot" style="background:#ff6b5e"></span>Sack all four and the bosses come out: quicker, and they duck</div>
         </div>
         <p>${b ? 'Best: <b>' + b + '</b>' : '60 seconds. Go!'}</p>
         <button class="go">Start</button>
@@ -6012,8 +6035,8 @@ function openGame() {
       card.innerHTML = `<h2>Full time!</h2><div class="big">${score}</div>
         <p>${hits} hits from ${throws} throws${throws ? ' (' + Math.round(hits / throws * 100) + '%)' : ''}</p>
         <p>${isBest ? '🏆 New best!' : 'Best: <b>' + b + '</b>'}</p>
-        ${boardHits.some(n => n) ? '<p><b>The board</b><br>' + board.filter(m => boardHits[m.id])
-          .map(m => m.title + ': ' + boardHits[m.id] + (boardHits[m.id] > 1 ? ' hits' : ' hit')).join('<br>') + '</p>' : ''}
+        ${boardHits.some(n => n) ? '<p><b>The board</b>' + (sacked(boss) ? ' 🏆 all sacked!' : '') + '<br>' + board.filter(m => boardHits[m.id])
+          .map(m => m.title + ': ' + (sacked(m) ? 'sacked' : boardHits[m.id] + (boardHits[m.id] > 1 ? ' hits' : ' hit'))).join('<br>') + '</p>' : ''}
         <button class="go">Play again</button><button class="plain shut">Close</button>`;
     }
     card.querySelector('.go').onclick = start;
@@ -6046,10 +6069,10 @@ function openGame() {
       if (d < row.r * 1.4 && d < bestD) { bestD = d; best = { row, fan, g }; }
     }
     if (!best) return { tx, ty };
-    return { tx: best.g.hx + rowV(best.row) * time, ty: best.g.hy + best.g.r * 0.3 };
+    return { tx: best.g.hx + rowV(best.row) * (best.fan.speed || 1) * time, ty: best.g.hy + best.g.r * 0.3 };
   }
   function throwAt(tx, ty) {
-    if (!playing || elapsed >= roundTime) return;
+    if (!playing || timeLeft() <= 0) return;
     const now = performance.now();
     if (now - lastThrow < 200 || shots.length >= 4) return;
     lastThrow = now;
@@ -6132,7 +6155,11 @@ function openGame() {
       const k = kinds[fan.kind];
       let pts = k.points;
       if (fan.kind === 'away') pts += Math.round((row.n - 1 - row.i) / (row.n - 1) * 4) * 5;
-      if (fan.kind === 'board') pts += Math.min(6, boardHits[fan.m.id]++) * 5;
+      let out = false;
+      if (fan.kind === 'board') {
+        pts += Math.min(6, boardHits[fan.m.id]++) * 5 + (fan.m.rank === 'boss' ? 40 : fan.m.rank === 'sub' ? 20 : 0);
+        if (sacked(fan.m)) { out = true; pts += fan.m.rank === 'boss' ? 200 : fan.m.rank === 'sub' ? 100 : 25; }
+      }
       if (pts > 0) {
         pts = Math.round(pts * it.points);
         combo++; hits++;
@@ -6141,7 +6168,8 @@ function openGame() {
       score = Math.max(0, score + pts);
       pops.push({ x: g.hx, y: g.hy - g.r * 1.6, t: now, c: pts > 0 ? '#ffd54a' : '#ff6b5e',
         text: (pts > 0 ? '+' : '') + pts + (Math.random() < 0.5 || pts < 0 || fan.kind === 'ref' || fan.kind === 'board' ? '  ' + pick(k.say) : '') });
-      if (fan.kind === 'board') pops.push({ x: g.hx, y: g.hy - g.r * 2.6, t: now, c: '#fff', text: fan.m.title });
+      if (fan.kind === 'board') pops.push({ x: g.hx, y: g.hy - g.r * 2.6, t: now, c: '#fff', text: fan.m.title + (out ? ' SACKED!' : '') });
+      if (out) sackedOne(fan.m, now);
       if (combo >= 3 && pts > 0) pops.push({ x: g.hx, y: g.hy - g.r * 0.2, t: now, c: '#fff', text: 'Combo ×' + combo });
       return;
     }
@@ -6149,6 +6177,22 @@ function openGame() {
     miss();
   }
   function miss() { combo = 0; }
+  function sackedOne(m, now) {
+    const left = board.filter(b => !b.rank && !sacked(b)).length;
+    extra += m.rank === 'boss' ? 0 : m.rank === 'sub' ? 10 : 5;
+    if (m === boss) banner = { text: 'The whole board is sacked!', sub: '🏆 +200', t: now, c: '#ffd54a' };
+    else if (m === sub) banner = { text: m.title + ' sacked! +10s', sub: 'Here comes the boss: ' + boss.title, t: now, c: '#ff6b5e' };
+    else if (!left) banner = { text: m.title + ' sacked! +5s', sub: 'Here comes ' + sub.title + '…', t: now, c: '#ff6b5e' };
+    else banner = { text: m.title + ' sacked! +5s', sub: left + ' to go, then the bosses', t: now, c: '#fff' };
+    // a boss due on comes straight on, at the end of the middle row
+    const next = boardUp()[0];
+    if (next && next.rank) {
+      const row = rows[Math.floor(rows.length / 2)], f = row.fans.find(f => !f.hit && f.kind !== 'board') || row.fans[0];
+      enter(row, f, false);
+      for (const k of Object.keys(f)) if (k !== 'x') delete f[k];
+      const x = f.x; Object.assign(f, newFanFor(row, next), { x });
+    }
+  }
 
   // ---- drawing ----
   function rr(x, y, w, h, r) {
@@ -6467,7 +6511,8 @@ function openGame() {
         rr(sx - row.r * 1.1, wallTop - row.r * 1.6, row.r * 2.2, row.r * 1.7, row.r * 0.3); ctx.fill();
       }
       ctx.save(); ctx.beginPath(); ctx.rect(0, row.y - row.r * 3, W, wallTop - row.y + row.r * 3); ctx.clip();
-      for (const fan of row.fans) if (fan.duck < 0.999 && !fan.gone) drawFan(row, fan, now);
+      for (const fan of row.fans) if (!fan.boss && fan.duck < 0.999 && !fan.gone) drawFan(row, fan, now);
+      for (const fan of row.fans) if (fan.boss && fan.duck < 0.999 && !fan.gone) drawFan(row, fan, now);
       ctx.restore();
       for (const s of wallSplats) if (s.behind && rowAt(s.y) === row) splat(s, now);
       ctx.fillStyle = '#3a3d3a'; ctx.fillRect(0, wallTop, W, row.y + row.h - wallTop);
@@ -6532,12 +6577,24 @@ function openGame() {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, W, U * 2.4);
     ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = 'bold ' + U * 1.1 + 'px sans-serif';
     ctx.textAlign = 'left'; ctx.fillText('Score ' + score, U * 0.6, U * 1.2);
-    const left = Math.max(0, Math.ceil(roundTime - elapsed));
+    const left = Math.max(0, Math.ceil(timeLeft()));
     ctx.textAlign = 'center'; ctx.fillStyle = left <= 10 && playing ? '#ff6b5e' : '#ffd54a';
-    ctx.fillText('0:' + String(left).padStart(2, '0'), W / 2, U * 1.2);
+    ctx.fillText(Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), W / 2, U * 1.2);
     ctx.fillStyle = '#ffffffaa'; ctx.font = U * 0.8 + 'px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText('Best ' + best(), W - U * 3.6, U * 1.2);
-    ctx.fillStyle = '#ffd54a'; ctx.fillRect(0, U * 2.4 - U * 0.18, W * left / roundTime, U * 0.18);
+    ctx.fillStyle = '#ffd54a'; ctx.fillRect(0, U * 2.4 - U * 0.18, W * Math.min(1, left / roundTime), U * 0.18);
+    // banner: who's been sacked, who's next
+    if (banner && now - banner.t < 2.2) {
+      const age = now - banner.t, by = standTop + (standBottom - standTop) * 0.42;
+      ctx.globalAlpha = Math.min(1, (2.2 - age) * 2);
+      ctx.fillStyle = '#0009'; ctx.fillRect(0, by - U * 1.7, W, U * 3.4);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold ' + Math.min(U * 1.3, W / 18) + 'px sans-serif'; ctx.fillStyle = banner.c;
+      ctx.fillText(banner.text, W / 2, by - U * 0.55);
+      ctx.font = Math.min(U * 0.95, W / 24) + 'px sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText(banner.sub, W / 2, by + U * 0.75);
+      ctx.globalAlpha = 1;
+    }
   }
   function splat(s, now) {
     const a = Math.max(0, 1 - (now - s.t) / 2.5);
@@ -6554,17 +6611,20 @@ function openGame() {
     for (const row of rows) {
       const v = rowV(row);
       for (const fan of row.fans) {
-        fan.x += v * dt;
+        fan.x += v * (fan.speed || 1) * dt;
         if (row.dir > 0 ? fan.x > W + row.r * 3 : fan.x < -row.r * 3) { enter(row, fan, false); continue; }
         // a hit fan sinks out of sight, then a new one comes on at the far end
         if (fan.hit && now - fan.hit > 1.1) { enter(row, fan, false); continue; }
         // away fans (and the ref) duck behind the seats now and then, more as the game goes on
         fan.nextDuck -= dt;
-        if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref') && !fan.hit) {
+        if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref' || fan.boss) && !fan.hit) {
           fan.ducking = !fan.ducking;
-          fan.nextDuck = fan.ducking ? rnd(0.5, 1.1) : rnd(1.2, 3.5) * (1 - t * 0.5);
+          // the bosses duck more often and quicker (the boss most)
+          fan.nextDuck = fan.ducking ? (fan.boss ? rnd(0.35, 0.75) : rnd(0.5, 1.1))
+            : fan.boss === 'boss' ? rnd(0.6, 1.3) : fan.boss ? rnd(0.8, 1.7) : rnd(1.2, 3.5) * (1 - t * 0.5);
         }
-        fan.duck = Math.max(0, Math.min(1, fan.duck + (fan.ducking ? 6 : -6) * dt));
+        const dv = fan.boss === 'boss' ? 13 : fan.boss ? 10 : 6;
+        fan.duck = Math.max(0, Math.min(1, fan.duck + (fan.ducking ? dv : -dv) * dt));
       }
     }
     for (const s of shots) {
@@ -6574,7 +6634,7 @@ function openGame() {
     shots = shots.filter(s => s.t < 1);
     pops = pops.filter(p => now - p.t < 1.1);
     wallSplats = wallSplats.filter(s => now - s.t < 2.5);
-    if (playing && elapsed >= roundTime && !shots.length) { playing = false; showMenu(true); }
+    if (playing && timeLeft() <= 0 && !shots.length) { playing = false; showMenu(true); }
   }
 
   let last = performance.now(), frame = 0, open = true;
