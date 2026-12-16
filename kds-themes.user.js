@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.11
+// @version      2.12
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4887,7 +4887,32 @@ function sportFeed() {
   const title = tidy((bar || document.querySelector('title') || {}).textContent || '');
   return sportFeeds.find(f => f.title.test(title)) || null;
 }
+// a day in the shown time zone as YYYYMMDD
+function sportYmd(ms) {
+  let parts;
+  try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: sportZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(ms); }
+  catch (e) { parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(ms); }
+  const v = k => (parts.find(x => x.type === k) || {}).value;
+  return v('year') + v('month') + v('day');
+}
+const ymdStep = (ymd, n) => new Date(Date.parse(ymd.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') + 'T12:00Z') + n * 864e5)
+  .toISOString().slice(0, 10).replace(/-/g, '');
 async function sportFetch(feed, pick) {
+  // day by day (the NBA): ESPN files games by the US day, so one US evening is two days here (Tuesday night there runs
+  // into Wednesday morning here). A day here is put together from ESPN's day before, that day and the day after,
+  // keeping the games that start on it in the shown time zone.
+  if (feed.mode === 'day') {
+    const day = pick && pick.date || sportYmd(Date.now());
+    const replies = await Promise.all([-1, 0, 1].map(n => sportFetch({ path: feed.path }, { date: ymdStep(day, n) })
+      .catch(e => n ? {} : Promise.reject(e))));
+    const seen = new Set();
+    const events = [].concat(...replies.map(r => r.events || [])).filter(ev => {
+      if (!ev || seen.has(ev.id)) return false;
+      seen.add(ev.id);
+      return sportYmd(Date.parse(ev.date)) === day;
+    });
+    return Object.assign({}, replies[1], { events, kdsDay: day });
+  }
   let url = 'https://site.api.espn.com/apis/site/v2/sports/' + feed.path + '/scoreboard';
   if (pick && pick.date) url += '?dates=' + pick.date;
   else if (pick) url += '?seasontype=' + pick.type + '&week=' + pick.week;
@@ -5048,15 +5073,13 @@ function sportDraw(feed) {
   if (cal) st.cal = cal;
   const weeks = cal && cal.entries ? cal.entries.map(e => +e.value) : [];
   const label = cal && cal.entries ? (cal.entries.find(e => +e.value === +week) || {}).label : '';
-  // the NBA: ESPN's (US) day, and the days either side
+  // the NBA: the day in the shown time zone (sportFetch), and the days either side
   const dayMode = feed.mode === 'day';
   // (a reply for another day doesn't say which day it is: the day asked for)
-  const espnDate = (d.day || {}).date || (st.pick && st.pick.date ? st.pick.date.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '');
+  const espnDate = d.kdsDay ? d.kdsDay.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
   const dayWord = espnDate ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
     .format(Date.parse(espnDate + 'T12:00Z')) : '';
-  // (named by the day its games are on here, not ESPN's US day: Tuesday night there is the early hours of Wednesday here)
-  const hereDay = games.length ? sportTime(games[0].start, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-  const head = feed.icon + ' ' + feed.name + ' · ' + (dayMode ? hereDay || dayWord || 'Today'
+  const head = feed.icon + ' ' + feed.name + ' · ' + (dayMode ? dayWord || 'Today'
     : label || (week ? feed.round + ' ' + week : 'This week'));
   const nav = dayMode ? !!espnDate : weeks.length > 0;
   const live = games.filter(g => g.state === 'in').length;
@@ -5831,7 +5854,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.11</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.12</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -7459,6 +7482,11 @@ function apply() {
     body { padding-left:14px !important; padding-right:14px !important; }
     div, ul, li, dl, dt, dd, table, tr, td, th, header, footer, nav, section, article, blockquote
       { background-color:${t[1]} !important; border-color:${t[3]}55 !important; }
+    /* folded long quotes: the forum paints them with a gradient of its own light colours (left white on dark
+       themes, the fade under the words fading to it) and the "Show full quote" button in its own colour */
+    body blockquote.blockquote-collapse { background-image:none !important; }
+    body .blockquote-readmore:not(#x) { color:${t[3]} !important; -webkit-text-fill-color:${t[3]} !important;
+      background:${t[1]} !important; border:0 !important; padding:2px 10px !important; border-radius:9px !important; }
     input, textarea, select
       { background:${t[1]} !important; }
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }

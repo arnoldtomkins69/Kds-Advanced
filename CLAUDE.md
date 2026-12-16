@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.11. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.12. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -205,6 +205,8 @@ Current version: 2.11. I use Violentmonkey on an Android phone, sometimes with t
   Playoffs: 1-6 Playoffs, 7-10 Play-in, in the hunt, "If it ended today": play-in 8 @ 7, 10 @ 9; first round 8th seed @ 1,
   7th seed @ 2, 6 @ 3, 5 @ 4. 2OT etc. for extra periods. Saved replies espn/basketball-nba_now, _d20261215, _standings.
   The real basketball thread's title not seen (tested on nfl1 retitled "Generic Basketball Thread").
+  Since 2.12 a day is a day in the shown time zone (sportYmd): sportFetch asks ESPN for the US day before, that day and the
+  day after and keeps the games starting on it here (ESPN's US day split one UK day over two bars and skipped days).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -256,7 +258,7 @@ Current version: 2.11. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10 and 2.11
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11 and 2.12
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -569,3 +571,7 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.10: user: NFL logos look right on every theme. Classic: NFL panel day / division / conference bars on the 2008 lime (#aed9a7,
   #003000 writing); picks reminder's "My picks" header a green bar (#629d68, white) like My picks in the fixture list.
 2.11: NBA games panel in the basketball thread: the day's games, live scores, standings by conference, play-in and playoff picture.
+2.12: NBA panel steps by the day here (one bar per day, Monday's games on Monday, no skipped days). Folded long quotes
+  (blockquote.blockquote-collapse) kept the forum's light gradient on every theme (a white area on dark themes, the fade
+  showing it) and "Show full quote" was in the theme's writing colour on it: gradient removed, button in the link colour
+  on the theme's background.
