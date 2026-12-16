@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.24
+// @version      2.25
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2568,6 +2568,11 @@ const oldMatchTitle = /^(.*?\S)\s+(\d+)\s*[-–]\s*(\d+)\s+(.*?)\s*[:|–—-]+\
 function asMatch(text) {
   text = tidy(text || '');
   if (matchTitle.test(text)) return text;
+  // (2.25) "Celtic vs huns: Match Thread || FT: 0-1", "Huns v Celtic - Post Match Atrocity || FT: 3-0":
+  // vs, a colon, no Live / Post (taken as live), any word after Match. Not Pre-Match threads
+  const loose = text.match(/^(.*?\S)\s+vs?\.?\s+(.*?)\s*[-–—:|]+\s*(?:(live|post)[ -]?)?match\b(?:\s+(?!\|)[^\s|]+)?(.*)$/i);
+  if (loose && !/\bpre[ -]?match/i.test(text) && !/\b(midweek|weekend)\b/i.test(loose[1]))
+    return loose[1] + ' v ' + loose[2] + ' - ' + (/^post$/i.test(loose[3] || '') ? 'Post' : 'Live') + ' Match Thread' + loose[4];
   const m = text.match(oldMatchTitle);
   if (!m || /\d/.test(m[1].slice(-1))) return '';
   const post = /^post$/i.test(m[5]);
@@ -2973,7 +2978,9 @@ function scoreboard(fresh) {
     q(celticAway ? '#awayNames' : '#homeNames').appendChild(line);
   });
 
-  if ((isRangers(home) || isRangers(away)) && (status === 'FT' || status === 'AET'))
+  // (2.25) only when Celtic won
+  const celticWon = score && (celticAway ? -1 : 1) * (Number(score[1]) - Number(score[2])) > 0;
+  if ((isRangers(home) || isRangers(away)) && (status === 'FT' || status === 'AET') && celticWon)
     addEmote(q('.emote'));
 
   // once it's over: a Google search for the highlights (real team names, not swapped)
@@ -6528,7 +6535,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.24</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.25</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
