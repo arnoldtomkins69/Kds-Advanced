@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.01
+// @version      2.02
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.01</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.02</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5994,7 +5994,7 @@ function openGame() {
       fan.m = pick(free);
       fan.cheer = false;
       fan.colours = [fan.m.suit, '#fff'];
-      fan.speed = 1.12;
+      fan.speed = 1.2;
       if (fan.m.rank) { fan.boss = fan.m.rank; fan.speed = rankSpeed[fan.m.rank]; fan.nextDuck = rnd(0.6, 1.4); }
       if (fan.m.mood) fan.moods = moodSets[fan.m.mood];
       else if (faceImgs.length && facesOn === 'board') fan.face = faceImgs[fan.m.id % faceImgs.length];
@@ -6458,8 +6458,9 @@ function openGame() {
     const cut = fan.face.cut, fh = r * 2.5;
     ctx.save();
     ctx.globalAlpha = Math.min(0.6, 0.15 * dmg);
-    if (fan.moods) { /* his face changes instead of turning red */ }
-    else if (cut) {
+    // the built-in faces change with each hit and go redder too (a little less red than pictures)
+    if (fan.moods) ctx.globalAlpha = Math.min(0.5, 0.11 * dmg);
+    if (cut) {
       const fw = fh * fan.face.naturalWidth / fan.face.naturalHeight;
       ctx.drawImage(redShape(fan.face), x - fw / 2, y + r * 1.05 - fh, fw, fh);
     } else {
@@ -6712,11 +6713,15 @@ function openGame() {
         if (off || (fan.hit && now - fan.hit > (fan.kind === 'board' ? 0.8 : 1.1))) { if (fan.extra) fan.leave = true; else enter(row, fan, false); continue; }
         // away fans (and the ref) duck behind the seats now and then, more as the game goes on
         fan.nextDuck -= dt;
-        if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref' || fan.boss) && !fan.hit && !fan.hop) {
+        if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref' || fan.kind === 'board') && !fan.hit && !fan.hop) {
           fan.ducking = !fan.ducking;
-          // the bosses duck more often and quicker (the boss most)
+          // the bosses duck more often and quicker (the boss most); the other four a bit less than the away fans
+          // to start with, more with every hit they've taken this round
+          const hurt = fan.kind === 'board' && !fan.boss ? boardHits[fan.m.id] : 0;
           fan.nextDuck = fan.ducking ? (fan.boss ? rnd(0.35, 0.75) : rnd(0.5, 1.1))
-            : fan.boss === 'boss' ? rnd(0.6, 1.3) : fan.boss ? rnd(0.8, 1.7) : rnd(1.2, 3.5) * (1 - t * 0.5);
+            : fan.boss === 'boss' ? rnd(0.6, 1.3) : fan.boss ? rnd(0.8, 1.7)
+            : fan.kind === 'board' ? rnd(1.8, 4.5) * (1 - t * 0.4) / (1 + hurt * 0.3)
+            : rnd(1.2, 3.5) * (1 - t * 0.5);
         }
         const dv = fan.boss === 'boss' ? 13 : fan.boss ? 10 : 6;
         fan.duck = Math.max(0, Math.min(1, fan.duck + (fan.ducking ? dv : -dv) * dt));

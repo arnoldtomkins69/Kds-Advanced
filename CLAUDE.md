@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.01. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.02. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -159,6 +159,9 @@ Current version: 2.01. I use Violentmonkey on an Android phone, sometimes with t
   extra, its old place refilled after it's in its new row, else newFan made a second copy); drawn behind their row, and
   throws check the fans in front first (so the pie's big reach tends to hit the fan); more Celtic fans while the bosses are
   out (home 0.27-0.68); assist leads with the fan's real speed (fan.vx). Banners and pop-ups shrink / move to fit the screen.
+  2.02: the four duck too (they never did): up rnd(1.8, 4.5) x (1 - t*0.4) / (1 + 0.3 per hit this round) (away fans 1.2-3.5 x
+  (1 - t*0.5)), down 0.5-1.1s; their speed 1.2x their row (was 1.12); built-in faces get the red tint as well (alpha 0.11 per hit,
+  max 0.5; pictures 0.15, max 0.6) as they change. Test player: four sacked in 19-23s.
   1.97 after "throws overshoot, hard to hit" (my test player aiming at heads: 0 of 40 taps hit in 1.96): fans slower (rowV():
   0.2 of the width a second, was 0.3, x1.8 by the end); swipes weaker (two thirds of the screen's height reaches the back row,
   swipeAim()) with a yellow ring + cross showing where it'll land while swiping; aim help (assist()): a landing within 1.4 row
@@ -215,7 +218,7 @@ Current version: 2.01. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00 and 2.01
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01 and 2.02
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -511,3 +514,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.99: Stand Shy: board members sacked after 5 hits; then the sub boss (The Non-Exec) and the boss (The Club Secretary), faster and ducking more.
 2.00: Stand Shy: sub boss slower, board members a little faster, a board member always on screen within about a second.
 2.01: Stand Shy: the board gets real names, Peter Lawwell (sub boss, back as chairman) and Dermot Desmond (boss) get faces and hide behind Celtic fans.
+2.02: Stand Shy: the first four board members duck (a bit less than away fans, more with each hit), move a little faster and go redder with each hit.
