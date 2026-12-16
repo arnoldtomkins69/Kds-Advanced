@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.90
+// @version      1.91
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.90</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.91</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5612,6 +5612,476 @@ function openAccount() {
   }, 400);
 }
 
+// ---------- Stand Shy (mini game, ☰ 🍫 Game) ----------
+// A fairground shy: rows of fans slide along a stand and you tap where to throw a Mars bar, a pie or a
+// cup of Bovril. Away fans score (back rows more), Celtic fans and stewards cost points, the ref is a
+// bonus. 60 seconds a round, rows speed up as it goes. Best score kept in localStorage kdsGameBest.
+function openGame() {
+  if (document.querySelector('kds-game')) return;
+  bar.style.display = 'none';
+  toggle.textContent = '☰';
+  const host = document.createElement('kds-game');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .wrap { position:fixed; left:0; top:0; z-index:2147483000; overflow:hidden; background:#1b1d1b;
+        touch-action:none; user-select:none; -webkit-user-select:none; font-family:sans-serif; color:#fff; }
+      canvas { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
+      button { font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+      .x { position:absolute; top:.5em; right:.5em; width:2.2em; height:2.2em; border-radius:50%;
+        border:2px solid #fff; background:#0006; color:#fff; font-size:1em; padding:0; }
+      .items { position:absolute; left:0; right:0; bottom:.5em; display:flex; justify-content:center; gap:.5em; }
+      .items button { padding:.45em .7em; border-radius:1em; border:2px solid #fff8; background:#0007;
+        color:#fff; font-size:.85em; }
+      .items button.on { border-color:#ffd54a; background:#018749; }
+      .items small { display:block; font-size:.75em; opacity:.85; }
+      .menu { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#000a; }
+      .menu[hidden] { display:none; }
+      .card { width:min(20em, 86%); background:#fff; color:#111; border:3px solid #018749; border-radius:1em;
+        padding:1em 1.1em; text-align:center; font-size:1em; }
+      .card h2 { margin:0 0 .4em; font-size:1.5em; color:#018749; }
+      .card p { margin:.4em 0; font-size:.9em; line-height:1.35; }
+      .card .big { font-size:2.2em; font-weight:bold; margin:.1em 0; color:#111; }
+      .key { text-align:left; display:inline-block; font-size:.85em; margin:.3em 0 .6em; }
+      .key div { margin:.25em 0; display:flex; align-items:center; gap:.5em; }
+      .dot { width:1em; height:1em; border-radius:50%; display:inline-block; flex:none; border:1px solid #0004; }
+      .card button { display:block; width:100%; margin-top:.5em; padding:.6em; border-radius:.7em;
+        border:2px solid #018749; background:#018749; color:#fff; font-size:1em; font-weight:bold; }
+      .card button.plain { background:#fff; color:#018749; }
+    </style>
+    <div class="wrap">
+      <canvas></canvas>
+      <div class="items">
+        <button data-item="bar" class="on">🍫 Mars bar<small>points ×1</small></button>
+        <button data-item="pie">🥧 Pie<small>big · ×0.75</small></button>
+        <button data-item="cup">☕ Bovril<small>small · ×1.5</small></button>
+      </div>
+      <button class="x" title="Close">✕</button>
+      <div class="menu"><div class="card"></div></div>
+    </div>`;
+  const wrap = root.querySelector('.wrap'), canvas = root.querySelector('canvas'),
+        menu = root.querySelector('.menu'), card = root.querySelector('.card');
+  const ctx = canvas.getContext('2d');
+  document.body.appendChild(host);
+  const oldOverflow = document.documentElement.style.overflow;
+  document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+
+  const items = {
+    bar: { time: 0.42, reach: 1, points: 1, splat: '#4a2a14' },
+    pie: { time: 0.55, reach: 1.35, points: 0.75, splat: '#d9a441' },
+    cup: { time: 0.34, reach: 0.8, points: 1.5, splat: '#5b3316' }
+  };
+  let item = 'bar';
+  root.querySelectorAll('[data-item]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    item = b.dataset.item;
+    root.querySelectorAll('[data-item]').forEach(o => o.classList.toggle('on', o === b));
+  });
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const skins = ['#f1c7a5', '#e0ac85', '#c68863', '#8d5a3b', '#f5d6bd', '#eab894'];
+  const hairs = ['#2b1d12', '#5a3a1e', '#b5651d', '#d9b26a', '#777', '#111', null];
+  const awayShirts = [['#e8731c', '#111'], ['#7d1f2b', '#e8c25a'], ['#c62828', '#fff']];
+  const kinds = {
+    away: { points: 10, say: ['Ya dancer!', 'Get in!', 'Splat!', 'Bullseye!'] },
+    home: { points: -15, say: ['Oi! Wrong end!', 'Watch it!', 'One of ours!'] },
+    steward: { points: -25, say: ['Oi! Out!', 'Right, you!'] },
+    ref: { points: 50, say: ['Ref! 🟨', 'Booked!', 'Never a penalty!'] }
+  };
+
+  // ---- sizes ----
+  let W = 0, H = 0, U = 0, handY = 0, scale = 1, standTop = 0, standBottom = 0, rows = [];
+  function fit() {
+    const vv = window.visualViewport;
+    const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    // the same size on a phone whatever the zoom (desktop mode draws the page small)
+    const k = touchScreen && vv && screen.width ? Math.min(5, Math.max(0.2, vw / screen.width)) : 1;
+    Object.assign(wrap.style, { left: (vv ? vv.offsetLeft : 0) + 'px', top: (vv ? vv.offsetTop : 0) + 'px',
+      width: vw + 'px', height: vh + 'px', fontSize: 16 * k + 'px' });
+    if (Math.abs(vw - W) < 1 && Math.abs(vh - H) < 1) return;
+    W = vw; H = vh;
+    scale = Math.min(3, Math.max(1, (devicePixelRatio || 1) / k));
+    canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+    U = Math.min(W / 22, H / 30);
+    standTop = U * 3.2;
+    // the thrower's hand sits just above the item buttons, the advertising board above it
+    const itemsTop = H - root.querySelector('.items').offsetHeight - 8 * k;
+    handY = itemsTop - U * 1.4;
+    standBottom = handY - U * 4.4;
+    buildRows();
+  }
+
+  function newFan(row, x) {
+    const r = Math.random(), t = (elapsed || 0) / 60;
+    let kind = 'away';
+    if (r < 0.04 + t * 0.03) kind = 'ref';
+    else if (r < 0.34) kind = 'home';
+    else if (r < 0.44 && row.i >= row.n - 2) kind = 'steward';
+    const fan = { x, kind, empty: Math.random() < 0.22, skin: pick(skins), hair: pick(hairs),
+      hat: Math.random() < 0.25, phase: rnd(0, 6.3), duck: 0, ducking: false,
+      nextDuck: rnd(1, 4), hit: 0, gone: false, splat: null, cheer: Math.random() < 0.15 };
+    if (kind === 'away') fan.colours = pick(awayShirts);
+    return fan;
+  }
+  function buildRows() {
+    // more rows on a phone held upright, so they aren't tall and empty
+    const n = Math.max(5, Math.min(8, Math.round((standBottom - standTop) / (U * 4.2))));
+    const sizes = [...Array(n)].map((_, i) => 0.62 + 0.38 * i / (n - 1));
+    const sum = sizes.reduce((a, b) => a + b, 0);
+    let y = standTop;
+    rows = sizes.map((s, i) => {
+      const h = (standBottom - standTop) * s / sum;
+      const r = Math.min(h * 0.24, U * 1.4 * s);
+      const row = { i, n, y, h, r, sp: r * 3.3, dir: i % 2 ? -1 : 1, speed: rnd(0.55, 0.95), fans: [] };
+      const count = Math.ceil(W / row.sp) + 3;
+      for (let j = 0; j < count; j++) row.fans.push(newFan(row, -row.sp + j * row.sp));
+      row.span = count * row.sp;
+      y += h;
+      return row;
+    });
+  }
+
+  // ---- game state ----
+  const best = () => +localStorage.getItem('kdsGameBest') || 0;
+  let score = 0, elapsed = 0, playing = false, combo = 0, hits = 0, throws = 0, lastThrow = 0;
+  let shots = [], pops = [], wallSplats = [];
+  const roundTime = 60;
+
+  function start() {
+    score = 0; elapsed = 0; combo = 0; hits = 0; throws = 0;
+    shots = []; pops = []; wallSplats = [];
+    buildRows();
+    playing = true;
+    menu.hidden = true;
+  }
+
+  function showMenu(end) {
+    menu.hidden = false;
+    const b = best();
+    if (!end) {
+      card.innerHTML = `<h2>🍫 Stand Shy</h2>
+        <p>Tap the stand to throw. Hit the away fans before they duck behind the seats. The back rows are worth more.</p>
+        <div class="key">
+          <div><span class="dot" style="background:#e8731c"></span>Away fans: 10 to 30</div>
+          <div><span class="dot" style="background:repeating-linear-gradient(#018749 0 3px,#fff 3px 6px)"></span>Celtic fans: −15</div>
+          <div><span class="dot" style="background:#e6e01e"></span>Stewards: −25</div>
+          <div><span class="dot" style="background:#111"></span>The ref: +50</div>
+        </div>
+        <p>${b ? 'Best: <b>' + b + '</b>' : '60 seconds. Go!'}</p>
+        <button class="go">Start</button><button class="plain shut">Close</button>`;
+    } else {
+      const isBest = score > b && score > 0;
+      if (isBest) localStorage.setItem('kdsGameBest', score);
+      card.innerHTML = `<h2>Full time!</h2><div class="big">${score}</div>
+        <p>${hits} hits from ${throws} throws${throws ? ' (' + Math.round(hits / throws * 100) + '%)' : ''}</p>
+        <p>${isBest ? '🏆 New best!' : 'Best: <b>' + b + '</b>'}</p>
+        <button class="go">Play again</button><button class="plain shut">Close</button>`;
+    }
+    card.querySelector('.go').onclick = start;
+    card.querySelector('.shut').onclick = close;
+  }
+
+  // ---- throwing ----
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!playing || elapsed >= roundTime) return;
+    const now = performance.now();
+    if (now - lastThrow < 220 || shots.length >= 4) return;
+    lastThrow = now;
+    const box = canvas.getBoundingClientRect();
+    const tx = (e.clientX - box.left) * W / box.width, ty = (e.clientY - box.top) * H / box.height;
+    if (ty > standBottom + U) return;
+    throws++;
+    const ox = W / 2 + (tx - W / 2) * 0.2, oy = handY - U * 0.5;
+    shots.push({ ox, oy, tx, ty: Math.max(standTop, ty), t: 0, kind: item, spin: rnd(-1, 1) > 0 ? 1 : -1 });
+  });
+
+  function rowAt(y) { return rows.find(r => y >= r.y && y < r.y + r.h); }
+  // where a fan's body is on screen (head centre and the top of the seat wall in front)
+  function fanGeom(row, fan, now) {
+    const r = row.r, wallTop = row.y + row.h * 0.74;
+    const bob = Math.sin(now * 5 + fan.phase) * r * 0.06;
+    const drop = fan.duck * r * 2.6 + (fan.gone ? r * 4 : 0);
+    return { r, wallTop, hx: fan.x, hy: wallTop - r * 1.9 + bob + drop };
+  }
+
+  function land(s, now) {
+    const it = items[s.kind], row = rowAt(s.ty);
+    if (!row) return miss(s);
+    const { wallTop } = fanGeom(row, { phase: 0, duck: 0 }, now);
+    if (s.ty >= wallTop) { wallSplats.push({ x: s.tx, y: s.ty, c: it.splat, t: now, r: row.r }); return miss(s); }
+    const reach = it.reach;
+    for (const fan of row.fans) {
+      if (fan.empty || fan.gone || fan.hit || fan.duck > 0.55) continue;
+      const g = fanGeom(row, fan, now);
+      const inHead = Math.hypot(s.tx - g.hx, s.ty - g.hy) < g.r * 1.15 * reach;
+      const inBody = Math.abs(s.tx - g.hx) < g.r * 1.1 * reach && s.ty > g.hy && s.ty < g.wallTop;
+      if (!inHead && !inBody) continue;
+      fan.hit = now; fan.splat = it.splat;
+      const k = kinds[fan.kind];
+      let pts = k.points;
+      if (fan.kind === 'away') pts += Math.round((rows.length - 1 - row.i) / (rows.length - 1) * 4) * 5;
+      if (pts > 0) {
+        pts = Math.round(pts * it.points);
+        combo++; hits++;
+        if (combo >= 3) pts += (combo - 2) * 2;
+      } else combo = 0;
+      score = Math.max(0, score + pts);
+      pops.push({ x: g.hx, y: g.hy - g.r * 1.6, t: now, c: pts > 0 ? '#ffd54a' : '#ff6b5e',
+        text: (pts > 0 ? '+' : '') + pts + (Math.random() < 0.5 || pts < 0 || fan.kind === 'ref' ? '  ' + pick(k.say) : '') });
+      if (combo >= 3 && pts > 0) pops.push({ x: g.hx, y: g.hy - g.r * 0.2, t: now, c: '#fff', text: 'Combo ×' + combo });
+      return;
+    }
+    wallSplats.push({ x: s.tx, y: s.ty, c: it.splat, t: now, r: row.r * 0.7, behind: true });
+    miss(s);
+  }
+  function miss() { combo = 0; }
+
+  // ---- drawing ----
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawItem(kind, x, y, size, angle) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    if (kind === 'bar') {
+      ctx.fillStyle = '#1a1a1a'; rr(-size, -size * 0.32, size * 2, size * 0.64, size * 0.1); ctx.fill();
+      ctx.fillStyle = '#c8102e'; ctx.fillRect(-size * 0.55, -size * 0.32, size * 1.1, size * 0.64);
+      ctx.fillStyle = '#e8c25a'; ctx.fillRect(-size * 0.55, -size * 0.06, size * 1.1, size * 0.12);
+    } else if (kind === 'pie') {
+      ctx.fillStyle = '#b07a2a'; ctx.beginPath(); ctx.arc(0, 0, size * 0.8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e0b061'; ctx.beginPath(); ctx.arc(0, 0, size * 0.62, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#9a6420'; ctx.lineWidth = size * 0.08;
+      ctx.beginPath(); ctx.moveTo(-size * 0.3, -size * 0.2); ctx.lineTo(size * 0.3, size * 0.2);
+      ctx.moveTo(-size * 0.3, size * 0.2); ctx.lineTo(size * 0.3, -size * 0.2); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#f4f1ea';
+      ctx.beginPath(); ctx.moveTo(-size * 0.5, -size * 0.6); ctx.lineTo(size * 0.5, -size * 0.6);
+      ctx.lineTo(size * 0.38, size * 0.6); ctx.lineTo(-size * 0.38, size * 0.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5b3316'; ctx.fillRect(-size * 0.47, -size * 0.6, size * 0.94, size * 0.2);
+      ctx.fillStyle = '#018749'; ctx.fillRect(-size * 0.43, -size * 0.05, size * 0.84, size * 0.22);
+    }
+    ctx.restore();
+  }
+
+  function drawFan(row, fan, now) {
+    const g = fanGeom(row, fan, now), r = g.r, x = g.hx, y = g.hy;
+    const hitAge = fan.hit ? now - fan.hit : 0;
+    const shake = fan.hit && hitAge < 0.5 ? Math.sin(hitAge * 60) * r * 0.12 : 0;
+    ctx.save(); ctx.translate(shake, 0);
+    // body
+    const top = y + r * 0.75, bw = r * 2.3;
+    rr(x - bw / 2, top, bw, r * 3, r * 0.5);
+    const shirt = fan.kind === 'home' ? '#018749' : fan.kind === 'steward' ? '#e6e01e'
+      : fan.kind === 'ref' ? '#151515' : fan.colours[0];
+    ctx.fillStyle = shirt; ctx.fill();
+    ctx.save(); ctx.clip();
+    if (fan.kind === 'home') {
+      ctx.fillStyle = '#fff';
+      for (let k = 0; k < 6; k++) ctx.fillRect(x - bw, top + r * (0.3 + k * 0.6), bw * 2, r * 0.3);
+    } else if (fan.kind === 'steward') {
+      ctx.fillStyle = '#b9bcb9';
+      ctx.fillRect(x - bw, top + r * 0.7, bw * 2, r * 0.2); ctx.fillRect(x - bw, top + r * 1.2, bw * 2, r * 0.2);
+    } else if (fan.kind === 'ref') {
+      ctx.fillStyle = '#fff'; ctx.fillRect(x - r * 0.35, top, r * 0.7, r * 0.25);
+    } else {
+      ctx.fillStyle = fan.colours[1]; ctx.fillRect(x - r * 0.15, top, r * 0.3, r * 3);
+    }
+    ctx.restore();
+    // arms up when cheering
+    if (fan.cheer && !fan.hit) {
+      const up = Math.sin(now * 4 + fan.phase) > 0;
+      ctx.strokeStyle = shirt; ctx.lineWidth = r * 0.5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - bw / 2 + r * 0.2, top + r * 0.3); ctx.lineTo(x - bw / 2 - r * 0.4, top - r * (up ? 1.4 : 0.6));
+      ctx.moveTo(x + bw / 2 - r * 0.2, top + r * 0.3); ctx.lineTo(x + bw / 2 + r * 0.4, top - r * (up ? 1.4 : 0.6));
+      ctx.stroke();
+    }
+    // scarf
+    if (fan.kind === 'home' || fan.kind === 'away') {
+      ctx.fillStyle = fan.kind === 'home' ? '#fff' : fan.colours[1];
+      rr(x - r * 0.85, y + r * 0.6, r * 1.7, r * 0.35, r * 0.15); ctx.fill();
+    }
+    // head
+    ctx.fillStyle = fan.skin; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    if (fan.kind === 'steward' || fan.kind === 'ref' || fan.hat) {
+      ctx.fillStyle = fan.kind === 'steward' ? '#e6e01e' : fan.kind === 'ref' ? '#151515'
+        : fan.kind === 'home' ? '#018749' : fan.colours[0];
+      ctx.beginPath(); ctx.arc(x, y - r * 0.15, r * 1.02, Math.PI, 0); ctx.fill();
+      if (fan.kind === 'home' || fan.kind === 'away') {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - r * 1.15, r * 0.25, 0, 7); ctx.fill();
+      }
+    } else if (fan.hair) {
+      ctx.fillStyle = fan.hair; ctx.beginPath(); ctx.arc(x, y - r * 0.1, r * 1.0, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    }
+    // face
+    ctx.strokeStyle = '#222'; ctx.fillStyle = '#222'; ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = 'round';
+    if (fan.hit) {
+      for (const sx of [-0.38, 0.38]) {
+        ctx.beginPath();
+        ctx.moveTo(x + r * (sx - 0.14), y - r * 0.3); ctx.lineTo(x + r * (sx + 0.14), y - r * 0.02);
+        ctx.moveTo(x + r * (sx + 0.14), y - r * 0.3); ctx.lineTo(x + r * (sx - 0.14), y - r * 0.02);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(x, y + r * 0.42, r * 0.2, 0, 7); ctx.fill();
+      // the splat
+      ctx.fillStyle = fan.splat;
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.05 + fan.phase;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.35, r * (0.22 + (k % 3) * 0.06), 0, 7); ctx.fill();
+      }
+      ctx.fillRect(x - r * 0.1, y, r * 0.18, r * 0.5 + Math.min(1, hitAge) * r * 0.6);
+    } else {
+      ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.15, r * 0.11, 0, 7); ctx.arc(x + r * 0.35, y - r * 0.15, r * 0.11, 0, 7); ctx.fill();
+      ctx.beginPath();
+      if (fan.cheer) ctx.arc(x, y + r * 0.35, r * 0.22, 0, Math.PI);
+      else if (fan.kind === 'ref') { ctx.moveTo(x - r * 0.25, y + r * 0.45); ctx.lineTo(x + r * 0.25, y + r * 0.45); }
+      else ctx.arc(x, y + r * 0.2, r * 0.3, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw(now) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    // roof and floodlights
+    ctx.fillStyle = '#232523'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#2f322f'; ctx.fillRect(0, 0, W, standTop);
+    for (let k = 1; k <= 3; k++) {
+      const lx = W * k / 4, glow = ctx.createRadialGradient(lx, standTop * 0.55, 0, lx, standTop * 0.55, U * 3);
+      glow.addColorStop(0, '#fff8d8'); glow.addColorStop(0.2, '#fff3b066'); glow.addColorStop(1, '#fff3b000');
+      ctx.fillStyle = glow; ctx.fillRect(lx - U * 3, 0, U * 6, standTop + U * 2);
+    }
+    // rows, back to front
+    for (const row of rows) {
+      const wallTop = row.y + row.h * 0.74;
+      ctx.fillStyle = row.i % 2 ? '#4f524f' : '#585b58'; ctx.fillRect(0, row.y, W, row.h);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, row.y - row.r * 3, W, row.h + row.r * 3 - (row.y + row.h - wallTop)); ctx.clip();
+      for (const fan of row.fans) {
+        // green seat backs (show when the seat is empty or its fan ducks)
+        ctx.fillStyle = '#0f6b3a';
+        rr(fan.x - row.r * 1.15, wallTop - row.r * 1.6, row.r * 2.3, row.r * 1.7, row.r * 0.3); ctx.fill();
+      }
+      for (const fan of row.fans) if (!fan.empty && fan.duck < 0.999) drawFan(row, fan, now);
+      ctx.restore();
+      for (const s of wallSplats) if (s.behind && rowAt(s.y) === row) splat(s, now);
+      // the wall in front of the row
+      ctx.fillStyle = '#3a3d3a'; ctx.fillRect(0, wallTop, W, row.y + row.h - wallTop);
+      ctx.fillStyle = '#6a6d6a'; ctx.fillRect(0, wallTop, W, Math.max(1, row.r * 0.12));
+      for (const s of wallSplats) if (!s.behind && rowAt(s.y) === row) splat(s, now);
+    }
+    // advertising board and grass
+    ctx.fillStyle = '#018749'; ctx.fillRect(0, standBottom, W, U * 1.6);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + U * 0.95 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // the board's words slide along
+    const words = 'KERRYDALE STREET  ·  HAIL HAIL  ·  ', ww = ctx.measureText(words).width;
+    ctx.textAlign = 'left';
+    for (let bx = -((now * U * 2) % ww); bx < W; bx += ww) ctx.fillText(words, bx, standBottom + U * 0.82);
+    const grass = standBottom + U * 1.6;
+    for (let k = 0; k < 8; k++) {
+      ctx.fillStyle = k % 2 ? '#2f7d32' : '#358a38';
+      ctx.fillRect(0, grass + (H - grass) * k / 8, W, (H - grass) / 8 + 1);
+    }
+    // the thrower's hand holding the next one
+    const hx = W / 2, hy = handY, ready = playing && shots.length < 4;
+    ctx.fillStyle = '#018749'; rr(hx - U * 1.1, hy + U * 0.6, U * 2.2, U * 4, U * 0.6); ctx.fill();
+    ctx.fillStyle = '#fff'; for (let k = 0; k < 3; k++) ctx.fillRect(hx - U * 1.1, hy + U * (1.2 + k * 1.1), U * 2.2, U * 0.5);
+    ctx.fillStyle = '#f1c7a5'; ctx.beginPath(); ctx.arc(hx, hy + U * 0.3, U * 0.95, 0, 7); ctx.fill();
+    if (ready) drawItem(item, hx, hy - U * 0.5, U * 0.9, -0.4);
+    // throws in the air
+    for (const s of shots) {
+      const t = s.t, x = s.ox + (s.tx - s.ox) * t;
+      const arc = (s.oy - s.ty) * 0.35 + U * 3;
+      const y = s.oy + (s.ty - s.oy) * t - arc * 4 * t * (1 - t);
+      const row = rowAt(s.ty), endSize = row ? row.r * 0.75 : U * 0.5;
+      drawItem(s.kind, x, y, U * 0.9 + (endSize - U * 0.9) * t, s.spin * t * 9);
+    }
+    // score pop-ups
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of pops) {
+      const age = now - p.t, a = Math.max(0, 1 - age / 1.1);
+      ctx.globalAlpha = a;
+      ctx.font = 'bold ' + U * 0.9 + 'px sans-serif';
+      ctx.lineWidth = U * 0.25; ctx.strokeStyle = '#000';
+      ctx.strokeText(p.text, Math.min(W - U * 4, Math.max(U * 4, p.x)), p.y - age * U * 2);
+      ctx.fillStyle = p.c; ctx.fillText(p.text, Math.min(W - U * 4, Math.max(U * 4, p.x)), p.y - age * U * 2);
+    }
+    ctx.globalAlpha = 1;
+    // top line: score, time, best
+    ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, W, U * 2.4);
+    ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = 'bold ' + U * 1.1 + 'px sans-serif';
+    ctx.textAlign = 'left'; ctx.fillText('Score ' + score, U * 0.6, U * 1.2);
+    const left = Math.max(0, Math.ceil(roundTime - elapsed));
+    ctx.textAlign = 'center'; ctx.fillStyle = left <= 10 && playing ? '#ff6b5e' : '#ffd54a';
+    ctx.fillText('0:' + String(left).padStart(2, '0'), W / 2, U * 1.2);
+    ctx.fillStyle = '#ffffffaa'; ctx.font = U * 0.8 + 'px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('Best ' + Math.max(best(), 0), W - U * 3.6, U * 1.2);
+    ctx.fillStyle = '#ffd54a'; ctx.fillRect(0, U * 2.4 - U * 0.18, W * left / roundTime, U * 0.18);
+  }
+  function splat(s, now) {
+    const a = Math.max(0, 1 - (now - s.t) / 2.5);
+    if (!a) return;
+    ctx.globalAlpha = a; ctx.fillStyle = s.c;
+    for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(s.x + Math.cos(k * 1.3) * s.r * 0.5, s.y + Math.sin(k * 1.3) * s.r * 0.3, s.r * (0.25 + (k % 2) * 0.15), 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- moving ----
+  function step(dt, now) {
+    if (playing) elapsed += dt;
+    const faster = 1 + Math.min(elapsed, roundTime) / roundTime * 1.1;
+    const dodgy = Math.min(elapsed, roundTime) / roundTime;
+    for (const row of rows) {
+      const v = row.sp * row.speed * faster * row.dir * (playing ? 1 : 0.5);
+      for (const fan of row.fans) {
+        fan.x += v * dt;
+        if (row.dir > 0 && fan.x > W + row.sp) Object.assign(fan, newFan(row, fan.x - row.span));
+        if (row.dir < 0 && fan.x < -row.sp) Object.assign(fan, newFan(row, fan.x + row.span));
+        if (fan.hit && now - fan.hit > 1.3) fan.gone = true;
+        // away fans (and the ref) duck behind the seats now and then, more as the game goes on
+        fan.nextDuck -= dt;
+        if (fan.nextDuck <= 0 && (fan.kind === 'away' || fan.kind === 'ref') && !fan.hit) {
+          fan.ducking = !fan.ducking;
+          fan.nextDuck = fan.ducking ? rnd(0.6, 1.4) : rnd(1.5, 5) * (1 - dodgy * 0.6);
+        }
+        fan.duck = Math.max(0, Math.min(1, fan.duck + (fan.ducking ? 7 : -7) * dt));
+      }
+    }
+    for (const s of shots) {
+      s.t += dt / items[s.kind].time;
+      if (s.t >= 1) land(s, now);
+    }
+    shots = shots.filter(s => s.t < 1);
+    pops = pops.filter(p => now - p.t < 1.1);
+    wallSplats = wallSplats.filter(s => now - s.t < 2.5);
+    if (playing && elapsed >= roundTime && !shots.length) { playing = false; showMenu(true); }
+  }
+
+  let last = performance.now(), frame = 0, open = true;
+  function loop(ms) {
+    if (!open) return;
+    const dt = Math.min(0.05, (ms - last) / 1000);
+    last = ms;
+    fit();
+    step(dt, ms / 1000);
+    draw(ms / 1000);
+    frame = requestAnimationFrame(loop);
+  }
+  function close() {
+    open = false;
+    cancelAnimationFrame(frame);
+    host.remove();
+    if (oldOverflow) document.documentElement.style.overflow = oldOverflow;
+    else document.documentElement.style.removeProperty('overflow');
+  }
+  root.querySelector('.x').onclick = close;
+  fit();
+  showMenu(false);
+  frame = requestAnimationFrame(loop);
+}
+
 // ---------- Taskbar ----------
 const style = document.createElement('style');
 const look = 'padding:8px 10px !important;border-radius:16px !important;background:#fff !important;color:#000 !important;border:2px solid #018749 !important;font-size:13px !important;';
@@ -5689,6 +6159,7 @@ const barButtons = [
   ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
   ['📍 Pinned', makeButton('📍 Pinned', openPins)],
   ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
+  ['🍫 Game', makeButton('🍫 Game', openGame)],
   ['👤 Account', makeButton('👤 Account', openAccount)]
 ];
 bar.append(
