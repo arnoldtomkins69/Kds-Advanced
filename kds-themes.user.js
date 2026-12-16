@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.09
+// @version      2.10
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4372,6 +4372,7 @@ function picksReminder(test) {
     .nh { display:flex !important; align-items:center; gap:8px; width:100%; padding:6px 10px !important; opacity:1 !important;
       font-size:13px !important; font-weight:bold; text-align:left; }
     .nh .cnt { margin-left:auto; font-weight:normal; font-size:11px; opacity:.8; }
+    ${classic ? '.nh { background:#629d68; color:#fff; letter-spacing:1px; }' : ''}
     .nh .ar { width:12px; font-size:11px; text-align:center; }
     .nb { border-top:1px solid ${rule}; }
     ${detailsCss(accent, classic ? '0' : '6px')}
@@ -5026,7 +5027,7 @@ function sportDraw(feed) {
     bar: old ? '#629d68' : current === 'Sepia' ? '#8a4b08' : current === 'Midnight' ? '#2a2a2a'
       : current === 'Black' ? '#132a1c' : '#018749',
     barText: current === 'Midnight' ? '#ffb347' : current === 'Black' ? '#4ade80' : '#fff',
-    rule: dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)', sub: classic ? '#e7e7e7' : fx.tint
+    rule: dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)', sub: classic ? '#aed9a7' : fx.tint
   };
   const round = classic ? '0' : '10px';
   // the page's own font (the shadow box would otherwise start from the browser's serif)
@@ -5169,7 +5170,7 @@ function sportDraw(feed) {
     .hd .wk[disabled] { opacity:.3; cursor:default; }
     .hd .ar { font-size:11px; width:12px; text-align:center; }
     .shut .body { display:none; }
-    .dy { display:flex; width:100%; padding:5px 10px; font-size:12px; font-weight:bold; color:${pal.accent}; background:${pal.sub};
+    .dy { display:flex; width:100%; padding:5px 10px; font-size:12px; font-weight:bold; color:${classic ? '#003000' : pal.accent}; background:${pal.sub};
       border-top:1px solid ${pal.rule}; }
     .dy .cnt { margin-left:auto; font-weight:normal; font-size:11px; color:${pal.text}; opacity:.7; }
     .dy .tag { font-size:10px; margin-left:6px; padding:0 6px; border-radius:${classic ? '0' : '8px'}; background:${pal.accent};
@@ -5791,7 +5792,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.09</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.10</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
