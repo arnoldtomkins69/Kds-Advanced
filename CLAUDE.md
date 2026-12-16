@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.08. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.09. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -192,6 +192,12 @@ Current version: 2.08. I use Violentmonkey on an Android phone, sometimes with t
   a.espncdn.com is blocked in the cloud session: render.js draws grey discs instead. Saved replies: Kds-Test-Pages
   espn/football-nfl_now.json, _w14/_w15/_w16 (render.js serves <sport>-<league>_now / _w<week>); live look checked with a
   faked reply only. Test page: nfl1 (URLPATH /generic-nfl-college-football-thread-t137914-s13640.html).
+  Since 2.09 tabs Games / Standings / Playoffs (localStorage kdsSportTab {nfl}): standings from
+  https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3 (note apis/v2; CORS *; conferences > divisions >
+  entries with stats overall, winPercent, divisionRecord, streak, playoffSeed, clincher x/y/z/*/e; team.logos[] with a dark rel),
+  fetched when a table tab is open, kept 10 min (sportStandings). Standings: each division by seed, W-L / Pct / Div / Strk,
+  eliminated faded. Playoffs: seeds 1-7 per conference (Bye / Division leader / Wild card; feed.seeds 7, feed.byes 1), In the
+  hunt, Eliminated line, "Wild card games if it ended today" (7 @ 2, 6 @ 3, 5 @ 4). Saved reply espn/football-nfl_standings.json.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -243,7 +249,7 @@ Current version: 2.08. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07 and 2.08
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08 and 2.09
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -552,3 +558,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   to page box at all, so no "Page x of y" in the page numbers and no data-per-page. tidyPager now reads the page and the last
   page from the list itself (li.active, highest number) and the posts per page from this page's address (-s20 on page 2).
   Checked on midwk2p2: 2.07 0 tidied page bars, 2.08 2.
+2.09: NFL panel: Standings (divisions) and Playoffs (seeds, in the hunt, wild card games if it ended today) tabs.
