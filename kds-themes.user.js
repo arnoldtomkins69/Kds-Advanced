@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.19
+// @version      2.20
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2692,8 +2692,11 @@ function crestTeams(league) {
   const all = load('kdsCrests', {});
   const kept = all[league];
   if (kept && kept.v === 2 && Date.now() - kept.at < 7 * 864e5) return crestMem[league] = Promise.resolve(kept.t);
-  return crestMem[league] = fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + league + '/teams')
-    .then(r => r.ok ? r.json() : null).then(d => {
+  // (2.20: ESPN sends some leagues' plain address without the header that lets a page read it, eng.1 / esp.1 / ger.1 ...,
+  // so the browser threw them away; with ?lang=en&region=gb it always sends it. The plain one is still tried after.)
+  const base = 'https://site.api.espn.com/apis/site/v2/sports/soccer/' + league + '/teams';
+  const get = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)));
+  return crestMem[league] = get(base + '?lang=en&region=gb').catch(() => get(base)).then(d => {
       const teams = (((((d || {}).sports || [])[0] || {}).leagues || [])[0] || {}).teams || [];
       const path = (t, dark) => {
         const l = (t.logos || []).find(x => (x.rel || []).includes('dark') === dark) || (t.logos || [])[0] || {};
@@ -2702,9 +2705,14 @@ function crestTeams(league) {
       const t = teams.map(x => x.team || {}).filter(x => x.id).map(x =>
         [[x.displayName, x.shortDisplayName, x.name, x.location, crestExtra[x.displayName]].filter(Boolean).join('|'),
           path(x, false), path(x, true)]);
-      if (d) { const now = load('kdsCrests', {}); now[league] = { v: 2, at: Date.now(), t }; save('kdsCrests', now); }
+      // (kept for a week; if the phone's storage is full the list is still used for this page)
+      if (t.length) try { const now = load('kdsCrests', {}); now[league] = { v: 2, at: Date.now(), t }; save('kdsCrests', now); } catch (e) {}
       return t;
-    }).catch(() => { delete crestMem[league]; return []; });
+    }).catch(() => {
+      // asked again after a minute, not once per team on the page
+      setTimeout(() => { delete crestMem[league]; }, 60e3);
+      return [];
+    });
 }
 // the crest for a team name (the real name, before word swaps): the best match in its league, else the others
 async function crestFind(name, league) {
@@ -6401,7 +6409,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.19</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.20</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
