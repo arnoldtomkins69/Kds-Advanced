@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.10
+// @version      2.11
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4873,7 +4873,12 @@ function trimAvatars() {
 // ▾ details per game (scores by quarter, leaders, where it's played). Real team logos (the user's choice, blue and all,
 // like the Twitter bird); no team colours
 const sportFeeds = [
-  { id: 'nfl', name: 'NFL', icon: '🏈', path: 'football/nfl', title: /\bNFL\b/i, part: 'Q', round: 'Week', seeds: 7, byes: 1 }
+  { id: 'nfl', name: 'NFL', icon: '🏈', path: 'football/nfl', title: /\bNFL\b/i, part: 'Q', round: 'Week', seeds: 7, byes: 1,
+    level: 3, pairsWord: 'Wild card games if it ended today',
+    legend: 'x playoff place · y wild card · z division · * division + bye · e eliminated' },
+  // the NBA goes a (US) day at a time, standings by conference: 1-6 in the playoffs, 7-10 the play-in
+  { id: 'nba', name: 'NBA', icon: '🏀', path: 'basketball/nba', title: /\bNBA\b|basketball/i, part: 'Q', mode: 'day',
+    seeds: 6, playIn: 10, pairsWord: 'If it ended today', legend: '1-6 playoffs · 7-10 play-in · e eliminated' }
 ];
 const sportState = {};   // feed id -> { data, week, type, at }
 function sportFeed() {
@@ -4884,7 +4889,8 @@ function sportFeed() {
 }
 async function sportFetch(feed, pick) {
   let url = 'https://site.api.espn.com/apis/site/v2/sports/' + feed.path + '/scoreboard';
-  if (pick) url += '?seasontype=' + pick.type + '&week=' + pick.week;
+  if (pick && pick.date) url += '?dates=' + pick.date;
+  else if (pick) url += '?seasontype=' + pick.type + '&week=' + pick.week;
   const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error('ESPN ' + r.status);
   return r.json();
@@ -4892,7 +4898,7 @@ async function sportFetch(feed, pick) {
 // standings: conferences > divisions > teams, from ESPN's standings feed (level=3 gives the divisions; each team
 // also carries its playoff seed in the conference and a clinched / eliminated letter)
 async function sportStandFetch(feed) {
-  const r = await fetch('https://site.api.espn.com/apis/v2/sports/' + feed.path + '/standings?level=3', { cache: 'no-store' });
+  const r = await fetch('https://site.api.espn.com/apis/v2/sports/' + feed.path + '/standings' + (feed.level ? '?level=' + feed.level : ''), { cache: 'no-store' });
   if (!r.ok) throw new Error('ESPN ' + r.status);
   const json = await r.json();
   const team = e => {
@@ -4902,11 +4908,13 @@ async function sportStandFetch(feed) {
     const pick = dark => (logos.find(l => (l.rel || []).includes('dark') === dark) || logos[0] || {}).href || '';
     return { id: t.id, name: t.shortDisplayName || t.name || '?', abbr: t.abbreviation || '', logo: pick(false),
       logoDark: pick(true), rec: S.overall || '', pct: S.winPercent || '', div: S.divisionRecord || '',
-      strk: S.streak || '', diff: S.pointDifferential || '', seed: +S.playoffSeed || 99, clinch: S.clincher || '' };
+      strk: S.streak || '', diff: S.pointDifferential || '', seed: +S.playoffSeed || 99, clinch: S.clincher || '',
+      gb: S.gamesBehind || '', l10: S['Last Ten Games'] || '' };
   };
   return (json.children || []).map(c => ({
     name: c.name || '', abbr: c.abbreviation || '',
-    divs: (c.children || []).map(d => ({ name: d.name || '', abbr: d.abbreviation || '',
+    // (a conference without divisions under it, as the NBA's comes: one table)
+    divs: (c.children && c.children.length ? c.children : [c]).map(d => ({ name: d.name || '', abbr: d.abbreviation || '',
       teams: ((d.standings || {}).entries || []).map(team).sort((a, b) => a.seed - b.seed) }))
   }));
 }
@@ -4968,7 +4976,7 @@ function sportStatus(g, feed) {
   if (g.state === 'post') return [g.detail || 'Final', 'done'];
   if (/half/i.test(g.name + g.detail)) return ['Half time', 'live'];
   if (/end of|end q/i.test(g.detail)) return [g.detail.replace(/^End of (\d)\w* Quarter$/i, 'End ' + feed.part + '$1'), 'live'];
-  const p = g.period > 4 ? 'OT' : feed.part + g.period;
+  const p = g.period > 5 ? (g.period - 4) + 'OT' : g.period > 4 ? 'OT' : feed.part + g.period;
   return [p + (g.clock ? ' ' + g.clock : ''), 'live'];
 }
 // day heading and time of day in the Settings time zone (UK unless another is picked)
@@ -5040,7 +5048,17 @@ function sportDraw(feed) {
   if (cal) st.cal = cal;
   const weeks = cal && cal.entries ? cal.entries.map(e => +e.value) : [];
   const label = cal && cal.entries ? (cal.entries.find(e => +e.value === +week) || {}).label : '';
-  const head = feed.icon + ' ' + feed.name + ' · ' + (label || (week ? feed.round + ' ' + week : 'This week'));
+  // the NBA: ESPN's (US) day, and the days either side
+  const dayMode = feed.mode === 'day';
+  // (a reply for another day doesn't say which day it is: the day asked for)
+  const espnDate = (d.day || {}).date || (st.pick && st.pick.date ? st.pick.date.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '');
+  const dayWord = espnDate ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
+    .format(Date.parse(espnDate + 'T12:00Z')) : '';
+  // (named by the day its games are on here, not ESPN's US day: Tuesday night there is the early hours of Wednesday here)
+  const hereDay = games.length ? sportTime(games[0].start, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const head = feed.icon + ' ' + feed.name + ' · ' + (dayMode ? hereDay || dayWord || 'Today'
+    : label || (week ? feed.round + ' ' + week : 'This week'));
+  const nav = dayMode ? !!espnDate : weeks.length > 0;
   const live = games.filter(g => g.state === 'in').length;
   const shut = !!sportFold(feed.id);
 
@@ -5067,7 +5085,7 @@ function sportDraw(feed) {
   // days that are over are folded while the week still has games to come (tap the day to open)
   const toCome = games.some(g => g.state !== 'post');
   days.forEach(dd => {
-    const key = feed.id + (d.week || {}).number + dd.day;
+    const key = feed.id + ((d.week || {}).number || espnDate) + dd.day;
     dd.key = key;
     dd.shut = sportDays.has(key) ? sportDays.get(key) : toCome && dd.day !== today && dd.games.every(g => g.state === 'post');
   });
@@ -5127,22 +5145,35 @@ function sportDraw(feed) {
   const clinchWord = { x: 'clinched a playoff place', y: 'clinched a wild card', z: 'clinched the division',
     '*': 'clinched the division and the first-round bye', e: 'eliminated' };
   const nameCell = tm => `<span class="tn">${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}<span class="nm">${esc(tm.name)}</span>${tm.clinch ? `<span class="cl" title="${esc(clinchWord[tm.clinch] || '')}">${esc(tm.clinch)}</span>` : ''}</span>`;
-  const legend = `<div class="legend">x playoff place · y wild card · z division · * division + bye · e eliminated</div>`;
+  const legend = `<div class="legend">${esc(feed.legend || '')}</div>`;
   const tables = () => {
     if (!st.stand) return `<div class="none">${st.standError ? 'Standings could not be loaded.' : 'Loading standings…'}</div>`;
+    // NBA: one table per conference with the seeds, games behind and last ten; lines under the playoff and play-in places
+    if (tab === 'table' && feed.playIn) return st.stand.map(c => c.divs.map(dv => `<div class="dy"><span>${esc(dv.name)}</span></div>
+      <table class="st po"><tr class="th"><td></td><td></td><td>W-L</td><td>GB</td><td>L10</td><td>Strk</td></tr>
+      ${dv.teams.map(tm => `<tr class="${tm.clinch === 'e' ? 'out' : ''}${tm.seed === feed.seeds || tm.seed === feed.playIn ? ' cut' : ''}"><td class="sd">${tm.seed < 99 ? tm.seed : ''}</td><td>${nameCell(tm)}</td><td>${esc(tm.rec)}</td><td>${esc(tm.gb)}</td><td>${esc(tm.l10)}</td><td>${esc(tm.strk)}</td></tr>`).join('')}</table>`).join('')).join('') + legend;
     if (tab === 'table') return st.stand.map(c => c.divs.map(dv => `<div class="dy"><span>${esc(dv.name)}</span></div>
       <table class="st"><tr class="th"><td></td><td>W-L</td><td>Pct</td><td>Div</td><td>Strk</td></tr>
       ${dv.teams.map(tm => `<tr class="${tm.clinch === 'e' ? 'out' : ''}"><td>${nameCell(tm)}</td><td>${esc(tm.rec)}</td><td>${esc(tm.pct)}</td><td>${esc(tm.div)}</td><td>${esc(tm.strk)}</td></tr>`).join('')}</table>`).join('')).join('') + legend;
     // Playoffs: the seeds in each conference, then who's still in the hunt, and the wild card games if it ended today
     return st.stand.map(c => {
       const all = [].concat(...c.divs.map(dv => dv.teams)).sort((a, b) => a.seed - b.seed);
-      const n = feed.seeds || 7, inn = all.slice(0, n), rest = all.slice(n);
+      const n = feed.seeds || 7, inn = all.slice(0, feed.playIn || n), rest = all.slice(feed.playIn || n);
       const hunt = rest.filter(tm => tm.clinch !== 'e'), gone = rest.filter(tm => tm.clinch === 'e');
       const divCount = c.divs.length;
-      const role = tm => tm.seed <= (feed.byes || 1) ? 'Bye' : tm.seed <= divCount ? 'Division leader' : 'Wild card';
+      const role = tm => feed.playIn ? (tm.seed <= n ? 'Playoffs' : 'Play-in')
+        : tm.seed <= (feed.byes || 1) ? 'Bye' : tm.seed <= divCount ? 'Division leader' : 'Wild card';
       const line = tm => `<tr><td class="sd">${tm.seed < 99 ? tm.seed : ''}</td><td>${nameCell(tm)}</td><td>${esc(tm.rec)}</td><td class="rl">${esc(role(tm))}</td></tr>`;
       const pairs = [];
-      for (let i = (feed.byes || 1); i < Math.floor((n + (feed.byes || 1)) / 2); i++) {
+      const vs = (lo, hi) => `<div>${esc(lo)} <span class="at">@</span> ${esc(hi)}</div>`;
+      const nm = tm => tm ? tm.seed + ' ' + tm.name : '';
+      if (feed.playIn) {
+        // play-in: 8 @ 7 (the winner is the 7th seed), 10 @ 9 (the winner plays 7-8's loser for 8th); first round 1-8, 2-7, 3-6, 4-5
+        const at = i => all[i];
+        if (at(7) && at(9)) pairs.push('<div class="pl">Play-in</div>', vs(nm(at(7)), nm(at(6))), vs(nm(at(9)), nm(at(8))));
+        if (at(5)) pairs.push('<div class="pl">First round</div>', vs('8th seed', nm(at(0))), vs('7th seed', nm(at(1))),
+          vs(nm(at(5)), nm(at(2))), vs(nm(at(4)), nm(at(3))));
+      } else for (let i = (feed.byes || 1); i < Math.floor((n + (feed.byes || 1)) / 2); i++) {
         const hi = inn[i], lo = inn[n - 1 - i + (feed.byes || 1)];
         if (hi && lo && hi !== lo) pairs.push(`<div>${esc(lo.seed + ' ' + lo.name)} <span class="at">@</span> ${esc(hi.seed + ' ' + hi.name)}</div>`);
       }
@@ -5150,7 +5181,7 @@ function sportDraw(feed) {
         <table class="st po">${inn.map(line).join('')}
         ${hunt.length ? `<tr class="hh"><td colspan="4">In the hunt</td></tr>${hunt.map(tm => `<tr><td class="sd">${tm.seed < 99 ? tm.seed : ''}</td><td>${nameCell(tm)}</td><td>${esc(tm.rec)}</td><td class="rl"></td></tr>`).join('')}` : ''}</table>
         ${gone.length ? `<div class="gone">Eliminated: ${esc(gone.map(tm => tm.name).join(', '))}</div>` : ''}
-        ${pairs.length ? `<div class="sub">Wild card games if it ended today</div><div class="pairs">${pairs.join('')}${inn[0] ? `<div class="bye">${esc(inn[0].seed + ' ' + inn[0].name)}: bye</div>` : ''}</div>` : ''}`;
+        ${pairs.length ? `<div class="sub">${esc(feed.pairsWord)}</div><div class="pairs">${pairs.join('')}${inn[0] && feed.byes ? `<div class="bye">${esc(inn[0].seed + ' ' + inn[0].name)}: bye</div>` : ''}</div>` : ''}`;
     }).join('') + legend;
   };
   const byes = ((d.week || {}).teamsOnBye || []).map(x => x.shortDisplayName || x.abbreviation).filter(Boolean);
@@ -5238,13 +5269,15 @@ function sportDraw(feed) {
     .pairs { padding:2px 10px 8px; font-size:12px; display:flex; flex-direction:column; gap:2px; }
     .pairs .at { opacity:.6; }
     .pairs .bye { opacity:.7; font-size:11px; }
+    .pairs .pl { font-size:10px; opacity:.6; text-transform:uppercase; letter-spacing:.5px; margin-top:4px; }
+    table.st tr.cut td { border-bottom:2px solid ${fx.edge}; }
     .legend { padding:6px 10px; font-size:10px; opacity:.6; border-top:1px solid ${pal.rule}; }
     @media (max-width:420px) { .more { padding-left:10px; } .ko { width:64px; } }`)}</style>
     <div class="sp${shut ? ' shut' : ''}">
       <div class="hd">
         <button class="ttl fold">${esc(head)}${live ? `<span class="tag">${live} LIVE</span>` : ''}</button>
-        ${weeks.length && tab === 'games' ? `<button class="wk prev" ${weeks.indexOf(+week) <= 0 ? 'disabled' : ''} aria-label="Week before">‹</button>
-        <button class="wk next" ${weeks.indexOf(+week) >= weeks.length - 1 ? 'disabled' : ''} aria-label="Week after">›</button>` : ''}
+        ${nav && tab === 'games' ? `<button class="wk prev" ${!dayMode && weeks.indexOf(+week) <= 0 ? 'disabled' : ''} aria-label="Before">‹</button>
+        <button class="wk next" ${!dayMode && weeks.indexOf(+week) >= weeks.length - 1 ? 'disabled' : ''} aria-label="After">›</button>` : ''}
         <button class="ar fold">${shut ? '▸' : '▾'}</button>
       </div>
       <div class="body">
@@ -5253,9 +5286,9 @@ function sportDraw(feed) {
         ${tab !== 'games' ? tables() + `<div class="foot"><span class="upd">${st.standAt ? 'ESPN · ' + sportTime(st.standAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>` : `
         ${days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
           <span class="cnt">${dd.shut ? dd.games.length + (dd.games.length > 1 ? ' games' : ' game') + ' ▸' : '▾'}</span></button>${dd.shut ? '' : dd.games.map(row).join('')}`).join('')
-          || '<div class="none">No games this week.</div>'}
+          || `<div class="none">No games ${dayMode ? 'that day' : 'this week'}.</div>`}
         <div class="foot">${byes.length ? '<span>Bye: ' + esc(byes.join(', ')) + '</span>' : ''}
-          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to this week</button>' : ''}
+          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to ' + (dayMode ? 'today' : 'this week') + '</button>' : ''}
           <span class="upd">${at ? 'ESPN · ' + sportTime(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>`}
       </div>
     </div>`;
@@ -5265,6 +5298,12 @@ function sportDraw(feed) {
     sportDraw(feed);
   });
   const go = step => {
+    if (dayMode) {
+      const day = new Date(Date.parse(espnDate + 'T12:00Z') + step * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+      sportOpen.clear();
+      sportPanel({ date: day });
+      return;
+    }
     const i = weeks.indexOf(+week) + step;
     if (i < 0 || i >= weeks.length) return;
     sportOpen.clear();
@@ -5792,7 +5831,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.10</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.11</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5815,7 +5854,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
-        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL thread (the week's games and live scores)</label>
+        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL and NBA threads (games, live scores, standings)</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
