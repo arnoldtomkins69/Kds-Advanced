@@ -138,6 +138,7 @@ Current version: 1.98. I use Violentmonkey on an Android phone, sometimes with t
   raging (the user agreed the order); each hit moves him one face along (stays on the last), stars count hits, no red tint.
   Since 1.98 The Chairman, The Finance Director and Head of Recruitment too (board[].mood = key into moodSets {ceo, ch, fd, hr},
   five faces each, order agreed with the user); only The Club Secretary and The Non-Exec are still drawn (and take Faces pictures).
+  Full-size originals of all 20 faces: Kds-Test-Pages game-faces/<member>/1-..5-*.png (private).
   1.97 after "throws overshoot, hard to hit" (my test player aiming at heads: 0 of 40 taps hit in 1.96): fans slower (rowV():
   0.2 of the width a second, was 0.3, x1.8 by the end); swipes weaker (two thirds of the screen's height reaches the back row,
   swipeAim()) with a yellow ring + cross showing where it'll land while swiping; aim help (assist()): a landing within 1.4 row
