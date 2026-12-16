@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.21
+// @version      2.22
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2581,9 +2581,10 @@ const isRangers = team =>
 // the forum's :carrot: smiley, always after Rangers / huns / sevco / zombies (posters add one; lists built from
 // the post's writing lose it)
 const carrotUrl = 'https://groups.tapatalk-cdn.com/smilies/58782/1536808142.0932-smiley.gif';
-function teamNodes(raw) {
+// (carrot: only the fixture lists in midweek / weekend threads and their My picks, the user's rule since 2.22)
+function teamNodes(raw, carrot) {
   const name = swapText(raw || '');
-  if (!isRangers(raw || '')) return [name];
+  if (!carrot || !isRangers(raw || '')) return [name];
   const img = document.createElement('img');
   img.src = carrotUrl;
   img.alt = ':carrot:';
@@ -2751,19 +2752,57 @@ function crestImg(raw, league, big) {
   const key = (league || '') + '|' + raw;
   const put = c => {
     if (!c) { img.remove(); return; }
-    img.src = (big && c.big) || c.pic ||
-      'https://a.espncdn.com/combiner/i?img=' + (dark && c.dark || c.logo) + (big ? '&w=120&h=120' : '&w=40&h=40');
     img.dataset.team = c.name || '';
-    img.onerror = () => img.remove();
+    const own = (big && c.big) || c.pic;
+    if (own) { img.src = own; img.onerror = () => img.remove(); return; }
+    const src = 'https://a.espncdn.com/combiner/i?img=' + (dark && c.dark || c.logo) + (big ? '&w=120&h=120' : '&w=40&h=40');
+    if (crestTrimmed[src]) { img.src = crestTrimmed[src]; return; }
+    // ESPN's pictures have uneven see-through space round the crest (one sat higher than Celtic's on the scoreboard):
+    // asked for readable (CORS), the empty edges are cut off, so every crest fills its box and sits centred.
+    // If it can't be read that way, it's shown as it is.
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { if (img.crossOrigin) crestTrim(img, src); };
+    img.onerror = () => {
+      if (!img.crossOrigin) return img.remove();
+      img.removeAttribute('crossorigin');
+      img.src = src + '&kds=1';
+    };
+    img.src = src;
   };
   if (key in crestKnown) { if (!crestKnown[key]) return []; put(crestKnown[key]); return [img]; }
   img.style.visibility = 'hidden';
   crestFind(raw, league).then(c => { crestKnown[key] = c; img.style.visibility = ''; put(c); });
   return [img];
 }
+const crestTrimmed = {};
+function crestTrim(img, src) {
+  try {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const px = cx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (px[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return;
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+    if (cw > w * 0.96 && ch > h * 0.96) { crestTrimmed[src] = src; return; }
+    const out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    out.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch);
+    crestTrimmed[src] = out.toDataURL('image/png');
+    img.removeAttribute('crossorigin');
+    img.onload = null;
+    img.src = crestTrimmed[src];
+  } catch (e) { /* not readable: left as it is */ }
+}
 // the crest and the team's name, the crest kept on the same line as the name's first word
-function crestTeam(raw, league) {
-  const crest = crestImg(raw, league), nodes = teamNodes(raw);
+function crestTeam(raw, league, carrot) {
+  const crest = crestImg(raw, league), nodes = teamNodes(raw, carrot);
   if (!crest.length) return nodes;
   const m = /^(\S+)(.*)$/s.exec(nodes[0]);
   if (!m) return [...crest, ...nodes];
@@ -4018,7 +4057,7 @@ function buildFixtures(box, items) {
     star.setAttribute('aria-label', 'Add to my picks');
     const mid = make('div', 'mt');
     const teamsLine = make('div', 'teams');
-    teamsLine.append(...crestTeam(it.home, espnLeague(comp)), ' v ', ...crestTeam(it.away, espnLeague(comp)));
+    teamsLine.append(...crestTeam(it.home, espnLeague(comp), true), ' v ', ...crestTeam(it.away, espnLeague(comp), true));
     mid.append(teamsLine);
     const tv = make('div', 'tv');
     if (it.rest) tv.append(fxCopy(it.line, it.rest));
@@ -4107,7 +4146,7 @@ function buildFixtures(box, items) {
       const b = make('button', 'pkgo');
       b.type = 'button';
       g.pickTeams = make('span', 'teams');
-      g.pickTeams.append(...crestTeam(g.home, g.league), ' v ', ...crestTeam(g.away, g.league));
+      g.pickTeams.append(...crestTeam(g.home, g.league, true), ' v ', ...crestTeam(g.away, g.league, true));
       b.append(g.pickTeams);
       const shown = koTimes(+g.start, g.time);
       // the posted day, unless the time there already says its own (another day there)
@@ -4241,11 +4280,11 @@ function buildFixtures(box, items) {
         };
         const line = g.row.querySelector('.teams');
         line.textContent = '';
-        line.append(side([...crestTeam(g.home, g.league), ' ' + hs], hs, as), make('span', 'vs', ' v '),
-          side([as + ' ', ...crestTeam(g.away, g.league)], as, hs));
+        line.append(side([...crestTeam(g.home, g.league, true), ' ' + hs], hs, as), make('span', 'vs', ' v '),
+          side([as + ' ', ...crestTeam(g.away, g.league, true)], as, hs));
         if (g.pickTeams) {
           g.pickTeams.textContent = '';
-          g.pickTeams.append(...crestTeam(g.home, g.league), ' ' + hs + ' v ' + as + ' ', ...crestTeam(g.away, g.league));
+          g.pickTeams.append(...crestTeam(g.home, g.league, true), ' ' + hs + ' v ' + as + ' ', ...crestTeam(g.away, g.league, true));
         }
       }
       const st = g.row.querySelector('.st');
@@ -6431,7 +6470,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.21</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.22</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
