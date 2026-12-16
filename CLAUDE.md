@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.84. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.85. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -97,7 +97,8 @@ Current version: 1.84. I use Violentmonkey on an Android phone, sometimes with t
 - Kick-off time zones (1.82, Settings → Posts and threads "Kick-off times in", cfg.koZone: 'uk' default, 'local' = the phone's,
   or an IANA zone from Intl.supportedValuesOf('timeZone')): posted times are always read as UK time (ukMs(), BST included;
   before 1.82 they were read as the phone's time), and fixture rows / My picks show koTimes(): the time there (weekday added
-  when it's another day there) with "(15:00 UK)" under it. Day bars stay the posted UK days.
+  when it's another day there) with "(15:00 UK)" under it. Day bars stay the posted UK days. Since 1.85 a tick
+  "Hide the UK time when showing another time zone" (cfg.koHideUk) leaves that line out.
 - Game details (1.83): a ▾ at the end of every fixture row opens .more under it: competition, HT score, live minute,
   scorers (⚽ surname minute, (pen)/(og)) and red cards (🟥, "(2 yellows)") in two columns (home left, away right),
   and "Match page on BBC Sport ›" (onwardJourneyLink). bbcDay() events now also carry cards, half [h, a], comp, link
@@ -159,7 +160,7 @@ Current version: 1.84. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83 and 1.84
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84 and 1.85
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -417,3 +418,11 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   lose theirs.
 1.84: ▾ game details in the picks reminder too (see What it does). User confirmed live BBC scores and minutes update on the
   phone during games (the live format had only been guessed before).
+1.85: Classic thread top on one line: OPTIONS (its left edge level with ADD REPLY's, measured: inset()) then the sort button on
+  the left, the post count and the pages together on the right (wrapping as one group on long threads), the same inset from the
+  right edge (also the thread bottom, [data-kds-foot]); "( First unread post )" on a small line under it only when there is one.
+  Top and bottom page numbers bigger (13px phones, 12px desktop) with more room between them. Subscribe / Subscribed, Share, the
+  "..." topic tools (TOOLS), Search and Jump to are now 2008-style picture buttons (classic-buttons/t_*.png, drawn from the old
+  buttons' own letters with B, H and J added, outline/shadow rule copied exactly from t_options.gif; icons: yellow bell, the PM
+  envelope, the OPTIONS list, the old toolbar magnifier, the last post arrow); words not known still get the bevel. The open topic
+  search box is a white square Verdana box. Time zones: "Hide the UK time" tick; My picks no longer shows both days ("Wed Thu 03:00").

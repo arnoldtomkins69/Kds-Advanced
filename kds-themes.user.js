@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.84
+// @version      1.85
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -204,6 +204,7 @@ const cfg = Object.assign({
   collapseLong: true,   // fold very long posts with a "Show more" button
   fixtures: true,       // midweek / weekend fixture lists as tidy day-by-day boxes
   koZone: 'uk',         // fixture kick-off times shown in: 'uk' (as posted), 'local' (the phone's) or a place
+  koHideUk: false,      // with another zone picked: leave out the "(15:00 UK)" line
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
@@ -602,6 +603,13 @@ const classicCss = `
 
 // the 2008 board's own button pictures (saved from web.archive.org; copies in classic-buttons/)
 const oldButtons = {
+  // drawn in 2008 style for the thread's own buttons (classic-buttons/t_*.png)
+  subscribe: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGEAAAAZCAYAAAAhd0APAAACSUlEQVR42u1YvUoDQRD+LqRK4CBKIAHrvIJaaKGNYGNnY6M2Ntb6CD6CjdrEQmxsbC1MEX0DsVVJQGIgEKvAWciue+vO/tyeFyH7wUFu5+fm5puZ3UsEdyTC7wgB3nBNYpJMyj/G5UkgIgeUhOo2XiIBAPBwZ28bLvLiVZxcJFckU7vRNmQCGB7vJ1haA3T2AXReAUQ8sx8vAy+HvvazDE5C/+nNy5GvfSABwMCzkgehE7w3ZhLn+6fkfgAAi6tlPNx96wX8EQkBBY4j7cfE9/dAwLRI2Ds7UI6nqDz5JdPh9uQGn8Nxaq1Sq2LzeCslq9SqAEDeq+xN/k0xmPzr4jPp6+KRv5gTl4Se759mImD0Pkqtx/WYv1T/uZdao+4pe51/MTGUjsm/azyUfP1wA3ML8zyPAKJMe4ILAQzs5eN6jEaryddUFaMDZa/zLxPAdBqtJk+ayb9rPLJc9SynPSFvfA7HvGqowEz2rv5FAiq1KpZ3Vrh+t91x8p8lHvmZUyGh0Wqi/9xLjQOxfV07SrZ38c+SwcaCjX/XeFQTgHpmqejqZ62Z9zhy8d9td5TJEJPlG48s15FZWCfIFeHb3q7+xU6J6zGujy5Tpx2drqkbbOPttjvK01GpyHHEkiXPZxu5mGxXezZ+ZJ0snagi3yZe9qyP10E+R9QsuD25Ua6zBMmboyinZLb2bBZTMeQJm3jlI2phJABQVoG4WenklMzW3hRDnrCNl5FQ6BGV2gxt5CbbPHWKeNfwB94/Ax9HIRVT5yAgYMbxBXgiAjXhEm1wAAAAAElFTkSuQmCC',
+  subscribed: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGkAAAAZCAYAAAAyoAD7AAACVklEQVR42u1YvU4CQRD+zlBBcgkaEkiseQW10MLWxo7GRml8A30EH4FGbLAwNja2FFKAb2Bo1UhigIREK5KzIHvurTv7d8d5xX7JJdzOzuy3893OzRHAHhH3O4DH2mGb5Chaln6dS0svVA7Y4E6H9uIFAoBR39zXX85XfAqim+iOVPI0aEEUiOH5aYndQ0Dl7+GG06C1KlhsYPY6TRUwrb8HjVikyct7qkBp/T0MRJqmPAlTf5LW3jiQ6LY75PsIAHYOShj1V/M8/kkkjwKVO+XH1Op7yKOoIp1dn0vLX1Ba/rGp8Hj1gO/5V2KsXK3g6PI4YStXKwBA3sv8dfF1HHTxVfx0803WEnlS/zhENgnvtjtOAi0+F4nxsBbGxCfjj8QYdU/5q+LziaPm6OLb8lHZRRvPU8wzgMDpnWQjEANLTlgLUW824jHZE6cC5a+KLwrE5tSbjTipuvi2fEQ7tZbIszCNw/f8KyYvEjf1t43PC1SuVrB3sh9ftvFd+ACQriUKPHubujUOWaDebGAy/kiUG7482J5I0d8mPkvW5vaWcXxbPrIKUvgWnH+611HubOIPewOpQC7JNC13lNgm+8/tJNk8UablwyY+f9LCWoj7i9tEx6WaqztNpnyHvYGSN7XORp7ljpGSEdPZ+U3Z+rPyJs5xOcmyJJvwla1F8cykBXcB1bkwYrKnjNkpm6k/e/9QHLKEjq9uH3wZZi14biIBkHYuPDGVnbKZ+us4ZAkdX90+RJFyeydR3ZSpXeeb5Zw89lrI7s7DHXG586kovEYeHh6p8AM0NyZISfoQ/AAAAABJRU5ErkJggg==',
+  share: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAAAZCAYAAAB9/QMrAAACIklEQVR42u2YMW7CMBSGf1dMQYpEKySQOnMHBpZkZGFjYaFdegSOwBG6tF1YurEwOgsDV6i6lqpIKCBFgjVdastx7NhACQrKP2E/58X+/PslAShlFLEYE+dwj0JAygQRx8dxIoRchZE4pLf4PREZkv5JoGRAcv4i6I8BqbCOzVeoXNSQ9EEpBSHEGhQhBJRS+L7P88j5iyQOafXxrR3keZ41KAbI87wEnKz8hYEUGnbaBpQMSIQTXoOTZKkWJYIS6xRry4CKDscISSff9xHHMYIgSME5pG5dLSQRAnMV+82cdY2gKscAEo+f6p3KBtRsPMV+u0v0ObUquqNeIubUqgCQaHdHvVQOXb8pvyp+FKRD3cFAmQBF6yjR79ZdzMZTAOAxt+7CqVUT7c0yxO39XWqcqt+UX46LOQ6CRClFEAQHWZS9J+kkQ1h9/iBaR7xtksoNi8k85QRTfrGtu2/FtlifU/vtjk9WNVHV0ZDdwABslqH19WLcqVXRHnSOg/Tw8nQWMI1Wk++ualdVIETH6Ba+mMy112fld+suAKSOGgDcXOqJwdzTaDXRaDX5hOXFszFZLhL7VNdnieXPOuIXgxStI74o03GwWaTJtTqIbMP2213KhReHJE5cLuKX2CwGUFXT+F8l56o9WU8nldqDjnZH81B70OF16fXxOflXSd7qjnrKXTPFCvHt9p9SPUlsYnnrBqXMXxysJpUojIxKlTpRv+9iYePY6kY9AAAAAElFTkSuQmCC',
+  searchButton: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAZCAYAAACmRqkJAAADoElEQVR42u2Z309TZxjHP6elh3pAkkJl7YLCXEaWTeeS3WgWE71RFy4kZsl+xBi2Jbo/YMt2h3rlrReL7mJzLpq4LFlMJl65KKMRCCZTSTZGUSGoFGjtQODA4ZTjjW/TvpxjT+sZbpRv0qTnefo8z3m+7/M873tOFZ4Tx88es6Zmp6jWqjnWdlyhzFBywheuXbDi9+O0bmslHA7Tl7xB780e1EyA9rajSrkRaBVjFIvF6J/u58i+IyiKwhDD+PGTWTLpuPIrZsrgi4+/LAv+sgSesX5ybTX4w03aP2rnnjpK2kzjt/wECaJVrGNGn+HH82d46/D2Vc3cJ8oHAEqFEDwaTbk2fikaYaxykqnFKQJWgKBViaqoNGYaGCBObX1dUf7+z8gSmBh44NpoY2WUBQxUVCpReZUmlKfTwDAMlhSrKH+rgsBUERXjDy1hYqIS4DVlMyjg8/kwDIPkTIqJyXF0n1kWBPqKNdg1v5HUpQS9/d0sKiamaZLJZNB1ne5/+rg9dAtVryibY0xFseQtDJxkdyhI50kfyUNJ/n65CU3VSE+nuTM8xN0/46jh6jUCZexeaOTxwLcc3v8612OjLPT8QqKnjTs1cfRFnaAVJBKsLyvyXBO4a34Tj//6hkMtTVztmuDy7+O88k4LI2EdUAioGhngAUlXQTtOXGQuPZsn00JVtHzdaqvL1cv2TnIn22fFB/L8yte5PlwTuD25jvmHp/hwTyOdsQmuXB8l9PYBhresL2nFxM1PT07nyWs21NBx4iLAMp3QP7qforahLu83TnI737kLZBdfC1Xl+ZWvc+O43kTif/yGNW/Q1ztO142HVL3xXsnkCeTeVKQ5mpXJVSH0keZotiLsqqf7XJctabJvmTw7/5638JZ3D9B7+Sy3785Q/2YLI1tDns6QufRsdrXtkphLz6KFqthxcOeyBRDfRXXY2T5r8WS/8kLY2RdNYKeWgPf3AjDiEWmR5iiJwbE8IkRCTsmKBJ2SkpMv5BvIkie3pdMo8OQc6GXVifYp1MK5ydsl5mRbCN3numzJk0eAZ+dAryBXViGy7SpMVFVicMxVpYvfy7Kfvzqft+v+608iXrWwIFKeSTLR4uNmHhWCaFk5/vP4z77O+vS7z1eMQHFcsUvQbkf1CjsO7qS2oc4xvlt7gO8/O53/PnAlCQRsd00x0J10XkAQUGoMmcAX9tTvNLwL6VYi/n9+Bq4mlPSfyBqW8beGNbwgPAEqrdzZ1tro4gAAAABJRU5ErkJggg==',
+  tools: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEsAAAAZCAYAAAB5CNMWAAAB+0lEQVR42u1YP2vCQBR/ESeFQBRBwdnv4OAncHHr4lJd2m/gR3Dv0C7axaWbi9Clk4NfobjWoiBRCOiaDuUdl8v9eZFUkzQ/CMR7v3u5++V37+IB5CDDInD8P8ydSrG0gvh+NL0sy8qksYp49+q/BSL31l3g93D6CAAAk8EzKbOYL81ALZhYhy9XOlkkUkVS5csCmFi7z28tkXcW3suAoprypVos1+AE3lkUl7lZdpZpslGdlUUUqcSozvrXYuXOurKzFuM5nI8naazklKE76il5fFyXT5Xnkv43d5a396Ttds2Gw8aF1WwJ5+MpxLNrNizG85AQJh7GMX+lWY3U/6Y1q95q/H5arLdscCWnDCWnHBIKY7v1Fry9xyYCAGQe5cXJ+vPCIgrUvy9RLhW6ox60+51Qe7vfYe3iBHiBvb3Hlg2VR8X5eAK7ZkO91WD5IjtrMHmItUiKb0vXjgKuZkttTipP5nJ0E78MLxbrlsDJm1xC5anchOLwyzAVYvFvGwetWnIUHo+Pp3e244l8CgpJEgp3IL72iALw9c3EE4s5XuhAXf9EOQsHKg6sO+rBYjxncf77BwWoNKskHv8cGWc1Wxr7Sw//4i7kxiOcjast8GL8Up4qjhzKc6bDl+Dh37Wh2hWp8bjyUJ+TuJqVdJDO4HMEtMqRI2b8AFEWWKmhKOPmAAAAAElFTkSuQmCC',
+  jumpTo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAAAZCAYAAACrWNlOAAACH0lEQVR42u2ZP2sCMRjGn4jTHQi2CAqd/Q4OfgIR3Lq41Buqewc/goN77aBdXLoJxU/g4FcoXWupIFo4aNfr0oR4l+SS+wdCnuW8e5P45ndP3osnYGV1SSL/x8CiyJZrmX56Dl4sjgx0R24BAAzs6eNoqWQoBnb/9mlp5AH2aB2bqUoWQc6OVWnhzaSxwXxoKSYFCwBBEN2REUIswbRgAcBbjNjn+eDxzNEmzl1PVvj9/gEAOFUXAIzOO+OecgxetH1cHqp+onaqcY3B8jBF5cIErn/wAQCVWgVO1TU6pxOVteFF28sgiPrQfqfdEdvl5uy7dMctmTrWW4xACGFlQFV/85B/8IUTDU+63myctT/txLueerPB2vJ9naobgSoadz1ZZefYhTfDw+t9JD7tzgp5mKmgUsmWOK/OuMdcyavVbwMAtstNZFXQm7F//4J/8Jmzr26us6mx0+6T9g5BVA+TqlKrsAnJAPPXeSAihYGorvPAM314UcfSIyEEg/lQqxyI7nxS0aWqgk/jTtVlQNKKAtVZDdpg47ZWJiUgLrG4eKvfjnVNGKbMmTo3kV/2uibRAhsHTQcqn6DIWXHxJEoKk6/B68lKmZtsNZRRgPgEw3tBvm7J4nyMBx2+Jmpj4kxRX53cRTeQvegu4mku2/LQxFTxcEx0LY1jReOb5B76+U8KcazuRFVxUSztUs8qN/t2q0DZ/7zy5WpldSH6A/PoMnCNMEz5AAAAAElFTkSuQmCC',
   quote: 'data:image/gif;base64,R0lGODlhQAAZANUuAGKdaAAAAP///729vQ0UDZ//qXS6e43ilhclGDVUOCM5Jo3ilTtePgUJBkFpRVCBVXS6fD1iQR4xIDJQNZrVoIeHh43hljBOMzFPNEdzTCg/Ki5KMU9SVyxGLnW6eyE2Iy1JMDpdPiU6JxEbEnS7eyY8KJOTk3S7fDJRNa+vry44RI3hlStFLjQ+TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC4ALAAAAABAABkAAAb/QJdwSCwaj8ikcikMOJ/QKHNKVQYG2Kw2G6h6q9CBYEwuCwbRtHrNbjcLhasAQK8DyGi4fs/v+/9/XS4BFgdyZmZoBwsLFiuLCweSk5GTiwcWkYyWnJ0LggEGHnIAandoBgYQqqkQq6ker6mzrbW0J7OyJKmgdIdXWgFjaHbFxsfIyXa9pWKlFNDQAafTytbXycy/W8Jn1djg4NrOpt7h59fjiInfAAoE8AgR7gQIGO/y9PHz7/Dx/fEc+Griyxkyc3QUNCiDgAWBMRIeChChkOEGBIgkkmEwcFBBRClMVBjJoVpFARowChghMeIYBAtRqkSAAoTEEjYhfpjwoGM1tFJ2WqShI7FDhhASWyYdYxTpmAQAJEJNikCgz49mKgBzUkfiBaJjlIYd8zXqU7MCppbheLUZmToqrnCtM/NeTLErX9odw1EqWgki5rU9VEbr3DoRVBKI+UFxzJRhY/JEq1ZAwMFbsJRsh1hlWAQXy0zIkFh0TwAqOXrmO5hNMgcJLnieADtBAgana98+DQA27t62bf8uRRCdsdrDjVtjpry5cubOo4tr0qa69evYBX3Zzj1JEAA7',
   reply: 'data:image/gif;base64,R0lGODlhXQAZANUnAGKdaAAAAP///w0UDZ//qY3ilnS6e729vTVUOBclGP/8BDtePkFpRXS6fI3ilR4xICM5JgUJBhEbElCBVSU6Jz1iQStFLjJQNTFPNI3hlnW6e4zilkdzTHS7fDpdPig/KnS7eyY8KDBOMyxGLiE2Iy1JMI3hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACcALAAAAABdABkAAAb/wJNwSCwaj8ikcslsKgPQqHTqrFqv1sBhy+1yA9iw2DmNHgTotFpwKLvf8Lh87hYGCPi8VgDo+wFpbXmDhIWGh4iJioRgJwEZBZEFGXtra20mBQ4OkpKcnZwZnJudpaafpZwbqJqskquSjQEGGgYGDQ17f7tsAQ22uLa0v8LFt8DGHcLEBiDIwsq3xMzHxs+yuwCVloEB2d/g4eLj5LvY5mfhveXs7e7i53/baVFobe/4+ezxfrryCt7W6RtIUJ6dbPPQBABoz9s3CAMSMAAAcUDEChQtXtxV0WICDB0jhvwIUWKfkiAjTuzDj2W6fwHvfRuARgQAmmkSWMCJJgFG/z880UgIKoDoUDQI+uB8gDMpy4PoFEoBKOVhhJ47hQrFKaHnyptomKJZSoLCUpxN+yQYe1XAgn5Q5aVbqKCu3boOdwUVK4DvWaRA2Y4dqxNt27QAKqxNc2ECXEcIzwiYQjVKNghtt4ZFuxmw0jV80ZhdM1qAUwAecI5w/DhvP8l8WFYGR7Roz8O30bz9LKBr76UUsgoIgWBBajQl/iBuHdnSQijh/toW0LZ028aB+3IuOuCo6eweJy5/ChmdlzbQwy3+sHgxmguK1WD3s779msW7AbjXrZ+/wfLywDEOA8VxQOACBCJQnGMJLrjLgQYW16CEDvYx4QIMVshcQRx26BtOSx6GKOKGI5Yooix0pKjiiiyqOMaLMMZIRBAAOw==',
   topic: 'data:image/gif;base64,R0lGODlhXQAZANUvAGKdaP///wAAAA0UDZ//qY3ilnS6e729vRclGDVUODtePnS6fCM5JkFpRY3ilVCBVQUJBj1iQR4xIDpdPixGLoeHhxEbEiU6Jyg/KjFPNEdzTI3hlnS7fE9SVyY8KHW6ezBOMzJQNYziljhbPCE2I5OTky1JMC44RDNTNzQ+THS7eytELStFLq+vr43hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC8ALAAAAABdABkAAAb/wJdwSCwaj8ikcslsKgXQqHTqrFqvVsFhy+1yBdiw2DmNHgLotDpwKLvf8Lh87hYKCPi8NgDo+wFpbXmDhIWGh4iJioRgLwIbBZEFG3tra20uBQ4OkpKcnZwbnJudpaafpZwiqJqskquSjQIGHwYGCwt7f7tsAgu2uLa0v8LFt8DGHMLEBirIwsq3xMzHxs+yuwCVloEC2d/g4eLj5LvY5mfhveXs7e7i53/b3Ovv9vfl8X664PX4/wD32ck2j1ubPwwGDECQkKFChQ4RZGg4cWEDPwkfLowAIOPGjholNuToEcFFbQPR8el30M+ANC8DxISJRkJMm2gS+EFgaQUD/whqELCYicZCzAs/1Sjoo4/pmTUtSlSY2sGbyzRAZdYkgYGnzKwDsi7t08BETA8okgboWvRmzJgIslJIoOAB05Ty0v1JUeYPUTRvEYyY8DcNBbt+cwKISUEDYcCAwUIOcNgc3n1P1VTQ0sbq1TVElxZWvCumzpgg+rxdc2F1gNSWHRHM7OeEFijZXGsNIOECR6+WxiYOoNOrSMkBPNB9HMACGgQTYnvGbGkz7txFacpcONgtmsqlFUfwGhZNa9KL0ZAgb/GubHReDlSd/scr2wDA0Sy171V4ff19jKdGCAIGIJxXBOY3VlPawBFOA3RpAKECECZgYV0ATCghXYjtMi9hhxVymKGIZIkYIoYovRfQiiy2w2CLMMboHn0y1siiLHTkqOOOPOo4xo9ABklEEAA7',
@@ -698,13 +706,41 @@ document.addEventListener('click', e => {
   }, ms));
   }, true);
 
-// the thread's own buttons (Subscribe, Share, the "..." tools, Search, Jump to) as small bevelled 2008 buttons,
+// the thread's own buttons (Subscribe, Share, the "..." tools, Search, Jump to) as 2008-style picture buttons
+// (or small bevelled ones when the word isn't known),
 // at the top of threads and in the box under Fast Reply
 function classicThreadButtons() {
   document.querySelectorAll('.action-bar.topic-action-bar, [data-kds-tail]').forEach(barEl => {
     barEl.querySelectorAll('a.watch-topic-link, .dropdown-container > span.button, button.button-search, ' +
         ':scope span.button.dropdown-trigger').forEach(b => {
-      if (b.dataset.kdsPic || b.closest('kds-pager, .pagination, .dropdown, .dropdown-contents')) return;
+      if (b.closest('kds-pager, .pagination, .dropdown, .dropdown-contents')) return;
+      // a 2008-style picture where there is one for the button's word (the word stays, hidden)
+      const words = b.textContent.trim();
+      const pic = b.matches('a.watch-topic-link') ? (/subscribed|unsubscribe/i.test(words) ? 'subscribed' : 'subscribe')
+        : b.matches('button.button-search') ? 'searchButton'
+        : /^share$/i.test(words) ? 'share'
+        : /^jump to/i.test(words) ? 'jumpTo'
+        : b.closest('.dropdown-container') && (!words || /^topic tools$/i.test(words) ||
+            b.querySelector('.fa-ellipsis-h, .fa-ellipsis-v')) ? 'tools' : '';
+      if (pic) {
+        // the search button's box: no white square behind the picture
+        if (pic === 'searchButton') {
+          [b.closest('.search-box'), b.closest('fieldset')].forEach(el => el && set(el, { 'background-color': 'transparent',
+            'background-image': 'none', border: '0', 'box-shadow': 'none', 'max-width': '100%' }));
+          const field = b.closest('fieldset');
+          if (field) set(field, { display: 'flex', 'align-items': 'center', gap: '4px' });
+          const input = field && field.querySelector('input[type="search"]');
+          if (input) set(input, { 'background-color': '#fff', border: '1px solid #999', 'border-radius': '0',
+            height: '23px', 'box-sizing': 'border-box', 'font-family': 'Verdana, sans-serif', 'font-size': '11px',
+            padding: '2px 4px', width: '100px', 'min-width': '0', flex: '0 1 100px', 'box-shadow': 'none',
+            color: '#000', '-webkit-text-fill-color': '#000' });
+        }
+        const img = oldPicture(b, oldButtons[pic], words || 'Topic tools');
+        if (img.src !== oldButtons[pic]) img.src = oldButtons[pic];
+        set(b, { margin: '2px 6px 2px 0', 'vertical-align': 'middle' });
+        return;
+      }
+      if (b.dataset.kdsPic) return;
       bevelButton(b);
       set(b, { display: 'inline-flex', 'align-items': 'center', 'justify-content': 'center', gap: '4px',
                width: 'auto', 'min-width': '0', height: 'auto', padding: '3px 8px', 'line-height': '16px',
@@ -1641,14 +1677,12 @@ function classicTopicOptions() {
     e.preventDefault();
     box.style.setProperty('display', box.style.display === 'none' ? 'block' : 'none', 'important');
   });
-  // the button sits to the left of "Pages:", as in 2008; the options open underneath
-  // first line: OPTIONS on the left; the post count and the sort button on the right
-  // second line, right above the posts: First unread post on the left, the pages on the right
+  // one line: OPTIONS and the sort button on the left, the post count and the pages on the right
+  // (First unread post, when there is one, on a small line under it); the options open underneath
   const line = document.createElement('div');
-  set(line, { display: 'flex', 'align-items': 'center', gap: '8px', width: '100%' });
+  set(line, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '4px 8px', width: '100%' });
   const lower = document.createElement('div');
-  set(lower, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '2px 10px', width: '100%',
-               'margin-top': '4px' });
+  set(lower, { display: 'flex', 'align-items': 'center', width: '100%', 'margin-top': '2px' });
   pager.before(wrap);
   wrap.append(line, box, lower);
   pager.dataset.kdsTop = '1';
@@ -1657,7 +1691,7 @@ function classicTopicOptions() {
   total.textContent = shadow ? shadow.querySelector('.total').textContent : '';
   set(total, { 'margin-left': 'auto', 'font-size': '11px', 'font-family': 'Verdana, sans-serif',
                'white-space': 'nowrap' });
-  line.append(button, total);
+  line.append(button);
   const first = shadow && shadow.querySelector('.info a');
   if (first && first.href) {
     const unread = document.createElement('a');
@@ -1665,14 +1699,27 @@ function classicTopicOptions() {
     unread.textContent = '( ' + first.textContent.trim() + ' )';
     set(unread, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'white-space': 'nowrap' });
     lower.appendChild(unread);
-  }
-  lower.appendChild(pager);
-  set(pager, { flex: '0 1 auto', margin: '0 0 0 auto', width: 'auto', 'min-width': '0' });
-  set(wrap, { width: '100%', margin: '4px 0' });
+  } else set(lower, { display: 'none' });
+  set(pager, { flex: '0 1 auto', margin: '0', width: 'auto', 'min-width': '0' });
+  set(wrap, { width: '100%', margin: '4px 0', 'box-sizing': 'border-box' });
+  // OPTIONS starts where ADD REPLY above it starts, and the pages end as far in from the right
+  const inset = () => {
+    const add = document.querySelector('.topic-action-bar a.specialbutton, .topic-action-bar [data-kds-pic]');
+    if (!add || !wrap.isConnected) return;
+    const pad = Math.round(add.getBoundingClientRect().left - wrap.getBoundingClientRect().left);
+    if (pad < 0 || pad > 60) return;
+    set(wrap, { 'padding-left': pad + 'px', 'padding-right': pad + 'px' });
+    const foot = document.querySelector('[data-kds-foot]');
+    if (foot) set(foot, { 'padding-left': pad + 'px', 'padding-right': pad + 'px', 'box-sizing': 'border-box' });
+  };
+  requestAnimationFrame(inset);
+  setTimeout(inset, 800);
+  setTimeout(inset, 2500);
+  addEventListener('resize', inset);
   // the pages sit right above the first post
   const firstPost = document.querySelector('div.post');
   if (firstPost) set(firstPost, { 'margin-top': '6px' });
-  // the sort button at the end of the first line, instead of sitting alone under it
+  // the sort button straight after OPTIONS, instead of sitting alone under the line
   const sort = document.querySelector('form.topic-display-options-form');
   if (sort) {
     line.appendChild(sort);
@@ -1681,6 +1728,12 @@ function classicTopicOptions() {
       'min-height': '0', height: 'auto', padding: '2px 4px', 'background-color': 'transparent',
       border: '0', 'box-shadow': 'none' }));
   }
+  // the post count and the pages stay together on the right (on a line of their own if they must)
+  const right = document.createElement('div');
+  set(right, { display: 'flex', 'align-items': 'center', gap: '8px', 'margin-left': 'auto', 'flex-wrap': 'nowrap' });
+  set(total, { 'margin-left': '0' });
+  right.append(total, pager);
+  line.append(right);
   // the strip it came from: no space left over
   const lane = wrap.closest('.topic-pagination-bar');
   if (lane) [lane, ...lane.querySelectorAll('.topic-pagination-lane')].forEach(el =>
@@ -3798,7 +3851,9 @@ function buildFixtures(box, items) {
       g.pickTeams = make('span', 'teams', g.label);
       b.append(g.pickTeams);
       const shown = koTimes(+g.start, g.time);
-      const when = make('span', 'when', g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ' + shown[0] +
+      // the posted day, unless the time there already says its own (another day there)
+      const postedDay = /^[A-Z][a-z]{2} /.test(shown[0]) ? '' : g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ';
+      const when = make('span', 'when', postedDay + shown[0] +
         (shown[1] ? ' ' + shown[1] : ''));
       when.append(make('span', 'st'));
       b.append(when);
@@ -4069,7 +4124,7 @@ function koTimes(ms, ukText) {
     ukDay = day('Europe/London');
   } catch (e) { return [ukText, '']; }
   if (there === ukText && thereDay === ukDay) return [ukText, ''];
-  return [(thereDay !== ukDay ? thereDay + ' ' : '') + there, '(' + ukText + ' UK)'];
+  return [(thereDay !== ukDay ? thereDay + ' ' : '') + there, cfg.koHideUk ? '' : '(' + ukText + ' UK)'];
 }
 
 // "in 2h 9m" / "Live now" / "Finished" for a kick-off time
@@ -4966,11 +5021,11 @@ function tidyPager() {
         :host([data-kds-bottom]) .line { justify-content:flex-end; }
         :host([data-kds-bottom]) .row { text-align:right; white-space:nowrap; }
         @media (max-width: 499px) {
-          :host([data-kds-bottom]) .row a, :host([data-kds-bottom]) .row span { font-size:11px; padding:6px 2px; }
+          :host([data-kds-bottom]) .row a, :host([data-kds-bottom]) .row span { font-size:13px; padding:6px 5px; }
         }
         @media (max-width: 499px) {
           :host([data-kds-top]) .lead { display:none; }
-          :host([data-kds-top]) .row a, :host([data-kds-top]) .row span { font-size:11px; padding:6px 2px; }
+          :host([data-kds-top]) .row a, :host([data-kds-top]) .row span { font-size:13px; padding:6px 5px; }
         }
         .info { font:11px Verdana, sans-serif; margin:0 0 0 auto; gap:8px; }
         .info a::before { content:"( "; } .info a::after { content:" )"; }
@@ -4979,11 +5034,17 @@ function tidyPager() {
         .row a, .row span { flex:none; display:inline; padding:6px 3px; border:0;
           border-radius:0; background:none; color:#000; -webkit-text-fill-color:#000;
           font:12px Verdana, sans-serif; text-decoration:underline; }
+        :host([data-kds-top]) .row a, :host([data-kds-top]) .row span,
+        :host([data-kds-bottom]) .row a, :host([data-kds-bottom]) .row span { font-size:13px; padding:6px 5px; }
+        :host([data-kds-top]) .row .lead, :host([data-kds-bottom]) .row .lead { padding-left:0; }
+        :host([data-kds-top]) .row > :last-child, :host([data-kds-bottom]) .row > :last-child { padding-right:0; }
         .row .on { background:none; font-weight:bold; text-decoration:none;
           color:#000; -webkit-text-fill-color:#000; }
         .row .lead { text-decoration:none; padding-left:0; }
         .row .gap { text-decoration:none; }
-        @media (min-width: 900px) { .row, .row a, .row span { font-size:11px; } }` : ''}
+        @media (min-width: 900px) { .row, .row a, .row span { font-size:11px; }
+          :host([data-kds-top]) .row a, :host([data-kds-top]) .row span,
+          :host([data-kds-bottom]) .row a, :host([data-kds-bottom]) .row span { font-size:12px; } }` : ''}
       </style>
       ${current === 'Classic' ? '<div class="line"><div class="row"></div><div class="info"><a></a><span class="total"></span></div></div>'
         : '<div class="info"><a></a><span class="total"></span></div><div class="row"></div>'}`);
@@ -5210,7 +5271,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.84</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.85</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5232,6 +5293,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
+        <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
@@ -5291,7 +5353,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'koHideUk'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
