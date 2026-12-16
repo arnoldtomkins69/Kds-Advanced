@@ -1,4 +1,4 @@
-# Handoff (16 Dec 2026, version 2.06)
+# Handoff (16 Dec 2026, version 2.07)
 
 Read CLAUDE.md first: it has the rules, what the script does, what the real forum's HTML looks
 like, and notes on every version. This file is about where things stand and how to carry on.

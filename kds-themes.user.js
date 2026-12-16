@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.06
+// @version      2.07
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5045,7 +5045,7 @@ function sportDraw(feed) {
     const lost = g.state === 'post' && !won && +tm.score !== +other.score;
     return `<div class="tm${won ? ' won' : ''}${lost ? ' lost' : ''}">
       ${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}
-      <span class="nm">${esc(tm.name)}${g.poss && g.poss === tm.id ? ' <span class="ball' + (g.red ? ' red' : '') + '">●</span>' : ''}</span>
+      <span class="nm">${esc(tm.name)}${tm === g.away ? ' <span class="at">@</span>' : ''}${g.poss && g.poss === tm.id ? ' <span class="ball' + (g.red ? ' red' : '') + '">●</span>' : ''}</span>
       <span class="rec">${esc(tm.rec)}</span>
       <span class="sc">${showScore ? esc(tm.score) : ''}</span></div>`;
   };
@@ -5116,6 +5116,7 @@ function sportDraw(feed) {
     .fin { font-weight:bold; font-size:11px; opacity:.75; }
     .teams { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
     .tm { display:flex; align-items:baseline; gap:6px; }
+    .tm .at { opacity:.6; font-weight:normal; }
     .tm .lg { width:20px; height:20px; flex:none; align-self:center; object-fit:contain; }
     .tm .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .tm .rec { font-size:10px; opacity:.6; }
@@ -5353,10 +5354,22 @@ function tidyPager() {
   const sample = [...document.querySelectorAll('a[href]')].find(a =>
     /^\d+$/.test(a.textContent.trim()) && Number(a.textContent) > 1 &&
     key(new URL(a.href)) === hereKey() && offset(new URL(a.href)) > 0);
-  if (!sample) return;
-  const perPage = offset(new URL(sample.href)) / (Number(sample.textContent) - 1);
-  const address = n => sample.href.split('#')[0]
-    .replace(/(-s|[?&]start=)\d+/, (all, start) => start + (n - 1) * perPage);
+  // on the last page of a short thread (page 2 of 2) the only link is to page 1: then the posts per page come
+  // from the forum's "Jump to page" box (data-per-page) and the addresses from page 1's link
+  const one = !sample && [...document.querySelectorAll('a[href]')].find(a =>
+    a.textContent.trim() === '1' && key(new URL(a.href)) === hereKey());
+  const jump = document.querySelector('input[data-per-page]');
+  if (!sample && !(one && jump && +jump.dataset.perPage > 0)) return;
+  const perPage = sample ? offset(new URL(sample.href)) / (Number(sample.textContent) - 1) : +jump.dataset.perPage;
+  const address = n => {
+    if (sample) return sample.href.split('#')[0]
+      .replace(/(-s|[?&]start=)\d+/, (all, start) => start + (n - 1) * perPage);
+    const first = one.href.split('#')[0];
+    if (n === 1) return first;
+    if (/(-s|[?&]start=)\d+/.test(first)) return first.replace(/(-s|[?&]start=)\d+/, (all, start) => start + (n - 1) * perPage);
+    if (/\.html$/.test(first)) return first.replace(/\.html$/, '-s' + (n - 1) * perPage + '.html');
+    return first + (first.includes('?') ? '&' : '?') + 'start=' + (n - 1) * perPage;
+  };
 
   const unread = leaf.find(e => e.tagName === 'A' && /^first unread post$/i.test(e.textContent.trim()));
   const counts = leaf.filter(e => !e.children.length && /^\s*[\d,]+\s+posts\s*$/i.test(e.textContent));
@@ -5667,7 +5680,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.06</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.07</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
