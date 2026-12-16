@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.23
+// @version      2.24
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2562,15 +2562,27 @@ function highlightWords() {
 // ---------- Scoreboard ----------
 const matchTitle = /^\s*(.*?)\s+v\s+(.*?)\s*[-–—]\s*(live|post)[ -]match thread(.*)$/i;
 const tidy = text => text.replace(/\s+/g, ' ').trim();
+// (2.24) older titles put the score between the names: "Celtic 0-1 huns: Post-match shouting into the void".
+// Those are rewritten into the usual form ("Celtic v huns - Post Match Thread || FT: 0-1"), '' if not a match title
+const oldMatchTitle = /^(.*?\S)\s+(\d+)\s*[-–]\s*(\d+)\s+(.*?)\s*[:|–—-]+\s*(?:[^:|]*?\s)?(post|live)[ -]?match\b(.*)$/i;
+function asMatch(text) {
+  text = tidy(text || '');
+  if (matchTitle.test(text)) return text;
+  const m = text.match(oldMatchTitle);
+  if (!m || /\d/.test(m[1].slice(-1))) return '';
+  const post = /^post$/i.test(m[5]);
+  return m[1] + ' v ' + m[4] + ' - ' + (post ? 'Post' : 'Live') + ' Match Thread || ' +
+    (post ? 'FT: ' : '') + m[2] + '-' + m[3];
+}
 
 // the biggest piece of text on the page that reads like a match title
 function findMatchTitle() {
   const size = e => parseFloat(getComputedStyle(e).fontSize);
   // the forum's own title bar first (it's only about 17px on a phone)
   const bar = document.querySelector('h2.topic-title');
-  if (bar && bar.offsetHeight && matchTitle.test(tidy(bar.textContent))) return bar;
+  if (bar && bar.offsetHeight && asMatch(bar.textContent)) return bar;
   return [...document.querySelectorAll('h1, h2, h3, h4, a, div, span')]
-    .filter(e => e.textContent.length < 300 && matchTitle.test(tidy(e.textContent)) &&
+    .filter(e => e.textContent.length < 300 && asMatch(e.textContent) &&
                  e.offsetHeight && size(e) >= 18)   // not the hidden copy inside post #1
     .sort((a, b) => size(b) - size(a) || a.textContent.length - b.textContent.length)[0];
 }
@@ -2847,7 +2859,7 @@ function scoreboard(fresh) {
   const heading = findMatchTitle();
   if (!heading) return;
   // fresh: a newer title read in the background (live scores), which replaces the board
-  const parts = (fresh || tidy(heading.textContent)).match(matchTitle);
+  const parts = (fresh || asMatch(heading.textContent)).match(matchTitle);
   if (!parts) return;
   document.querySelectorAll('kds-score').forEach(old => old.remove());
   const [, home, away, kind, rest] = parts;
@@ -2884,6 +2896,7 @@ function scoreboard(fresh) {
       .team { font-size:16px; font-weight:bold; text-transform:uppercase; min-width:0; overflow-wrap:anywhere; }
       .row:not(.names) .team { align-self:start; }
       .team .crest { display:block; width:40px; height:40px; object-fit:contain; margin:0 auto 6px; }
+      .team .crest[data-kds-carrot] { image-rendering:pixelated; image-rendering:crisp-edges; image-rendering:pixelated; }
       .team .nocrest { display:block; height:46px; }
       .score { font:bold 34px monospace; background:#000; color:#ffd966;
         padding:4px 10px; border-radius:8px; white-space:nowrap; }
@@ -2932,6 +2945,14 @@ function scoreboard(fresh) {
       carrot.title = ':carrot:';
       carrot.dataset.kdsCarrot = 'crest';
       carrot.addEventListener('error', () => { const gap = document.createElement('span'); gap.className = 'nocrest'; carrot.replaceWith(gap); });
+      // (2.24) the smiley is small pixel art: blown up a whole number of times with hard edges it stays sharp
+      carrot.addEventListener('load', () => {
+        const w = carrot.naturalWidth, h = carrot.naturalHeight;
+        if (!w || !h) return;
+        const k = Math.max(1, Math.round(40 / Math.max(w, h)));
+        const gap = (40 - h * k) / 2;
+        carrot.style.cssText = `width:${w * k}px;height:${h * k}px;margin:${gap}px auto ${6 + gap}px`;
+      });
       q(at).append(carrot);
     } else if (cfg.crests) {
       const gap = document.createElement('span');
@@ -3230,7 +3251,7 @@ function liveScore() {
   if (cfg.board === 'off' || !threadId) return;
   const heading = findMatchTitle();
   if (!heading) return;
-  let last = tidy(heading.textContent);
+  let last = asMatch(heading.textContent);
   const over = text => {
     const m = text.match(matchTitle);
     return !m || /^post$/i.test(m[3]) || /\b(FT|AET)\b/i.test(m[4]);
@@ -3275,12 +3296,13 @@ function liveScore() {
         { credentials: 'include', cache: 'no-store' })).text();
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const bar = doc.querySelector('h2.topic-title');
-      const text = tidy(bar ? bar.textContent : '');
-      if (!matchTitle.test(text) || text === last) return;
+      const raw = tidy(bar ? bar.textContent : '');
+      const text = asMatch(raw);
+      if (!text || text === last) return;
       last = text;
       // the page's own title follows too
       const link = document.querySelector('h2.topic-title a');
-      if (link) link.textContent = swapText(text);
+      if (link) link.textContent = swapText(raw);
       scoreboard(text);
       const board = document.querySelector('kds-score');
       if (board) board.shadowRoot.querySelector('.board').classList.add('flash');
@@ -6506,7 +6528,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.23</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.24</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
