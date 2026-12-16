@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.03
+// @version      2.04
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.03</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.04</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5884,7 +5884,8 @@ function openGame() {
       'data:image/webp;base64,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'
     ]
   };
-  for (const k in moodSets) moodSets[k] = moodSets[k].map(u => { const i = new Image(); i.src = u; i.cut = true; return i; });
+  // decoded straight away, so a face doesn't blink the first time it's shown
+  for (const k in moodSets) moodSets[k] = moodSets[k].map(u => { const i = new Image(); i.src = u; i.cut = true; if (i.decode) i.decode().catch(() => {}); return i; });
   let boardHits = board.map(() => 0);
   // Five hits and a board member is sacked. The first four come out; once they're all gone the sub boss
   // (The Non-Exec: quicker, ducks quicker), then the boss (The Club Secretary: quicker again).
@@ -5941,6 +5942,7 @@ function openGame() {
   }
 
   // ---- sizes ----
+  let resizeDue = 0;
   let W = 0, H = 0, U = 0, handY = 0, scale = 1, standTop = 0, standBottom = 0, rows = [];
   function fit() {
     const vv = window.visualViewport;
@@ -5950,12 +5952,22 @@ function openGame() {
     const box = { left: (vv ? vv.offsetLeft : 0) + 'px', top: (vv ? vv.offsetTop : 0) + 'px',
       width: vw + 'px', height: vh + 'px', fontSize: 16 * k + 'px' };
     for (const p in box) if (wrap.style[p] !== box[p]) wrap.style[p] = box[p];
+    // The canvas's pixels are only remade (which blanks it) here, just before a frame is drawn, and for
+    // small changes (the address bar sliding, the width wobbling by a pixel) only once the size has
+    // settled: in between, the old canvas is stretched a touch. Remaking it every frame was the flicker.
+    if (resizeDue && performance.now() >= resizeDue) {
+      resizeDue = 0;
+      canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+    }
     if (Math.abs(vw - W) < 1 && Math.abs(vh - H) < 1) return;
-    // the address bar coming and going only changes the height a little: keep the fans where they are
-    const keep = rows.length && Math.abs(vw - W) < 1;
+    // the address bar coming and going (or the width changing by a little): keep the fans where they are
+    const keep = rows.length && Math.abs(vw - W) < Math.max(W * 0.15, 1);
     W = vw; H = vh;
     scale = Math.min(2, Math.max(1, (devicePixelRatio || 1) / k));
-    canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+    const tw = Math.round(W * scale), th = Math.round(H * scale);
+    if (!canvas.width || Math.abs(canvas.width - tw) > tw * 0.06 || Math.abs(canvas.height - th) > th * 0.15) {
+      canvas.width = tw; canvas.height = th; resizeDue = 0;
+    } else if (canvas.width !== tw || canvas.height !== th) resizeDue = performance.now() + 300;
     U = Math.min(W / 22, H / 30);
     standTop = U * 3.2;
     // the thrower's hand near the bottom, the advertising board above it
@@ -6107,7 +6119,7 @@ function openGame() {
       card.innerHTML = `<h2>Full time!</h2><div class="big">${score}</div>
         <p>${hits} hits from ${throws} throws${throws ? ' (' + Math.round(hits / throws * 100) + '%)' : ''}</p>
         <p>${isBest ? '🏆 New best!' : 'Best: <b>' + b + '</b>'}</p>
-        ${boardHits.some(n => n) ? '<p><b>The board</b>' + (sacked(boss) ? ' 🏆 The battle is over, the rebels have won!' : '') + '<br>' + board.filter(m => boardHits[m.id])
+        ${boardHits.some(n => n) ? '<p><b>The board</b>' + (sacked(boss) ? ' The battle is over, the rebels have won!' : '') + '<br>' + board.filter(m => boardHits[m.id])
           .map(m => m.title + ': ' + (sacked(m) ? 'sacked' : boardHits[m.id] + (boardHits[m.id] > 1 ? ' hits' : ' hit'))).join('<br>') + '</p>' : ''}
         <button class="go">Play again</button><button class="plain shut">Close</button>`;
     }
@@ -6256,10 +6268,10 @@ function openGame() {
   function sackedOne(m, now) {
     const left = board.filter(b => !b.rank && !sacked(b)).length;
     extra += m.rank === 'boss' ? 0 : m.rank === 'sub' ? 10 : 5;
-    if (m === boss) banner = { text: 'The battle is over,', sub: 'the rebels have won! 🏆', t: now, c: '#ffd54a', d: 4, big: true };
-    else if (m === sub) banner = { text: m.title + ' sacked! +10s', sub: 'Here comes the boss: ' + boss.title, t: now, c: '#ff6b5e' };
-    else if (!left) banner = { text: 'The board has been cleared', sub: "but they've brought Lawwell back", t: now, c: '#ffd54a', d: 3.5, big: true };
-    else banner = { text: m.title + ' sacked! +5s', sub: left + ' to go', t: now, c: '#fff' };
+    if (m === boss) banner = { text: 'The battle is over,', sub: 'the rebels have won!', t: now, d: 4, big: true };
+    else if (m === sub) banner = { text: m.title + ' sacked! +10s', sub: 'Here comes the boss: ' + boss.title, t: now };
+    else if (!left) banner = { text: 'The board has been cleared, but...', sub: "they've brought Lawwell back!!", t: now, d: 3.5, big: true };
+    else banner = { text: m.title + ' sacked! +5s', sub: left + ' to go', t: now };
     // a boss due on comes straight on, at the end of the middle row
     const next = boardUp()[0];
     if (next && next.rank) {
@@ -6570,7 +6582,8 @@ function openGame() {
   }
 
   function draw(now) {
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    // from the canvas's real size, so a canvas not yet remade after a small resize is just stretched
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     // roof and floodlights
     ctx.fillStyle = '#232523'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#2f322f'; ctx.fillRect(0, 0, W, standTop);
@@ -6667,16 +6680,17 @@ function openGame() {
     if (banner && now - banner.t < (banner.d || 2.2)) {
       const age = now - banner.t, by = standTop + (standBottom - standTop) * 0.42;
       ctx.globalAlpha = Math.min(1, ((banner.d || 2.2) - age) * 2);
-      ctx.fillStyle = '#0009'; ctx.fillRect(0, by - U * 1.7, W, U * 3.4);
+      const big = Math.min(U * 1.3, W / 18), gap = banner.big ? Math.max(U * 0.65, big * 0.62) : U * 0.65;
+      ctx.fillStyle = '#0009'; ctx.fillRect(0, by - gap - U * 1.05, W, gap * 2 + U * 2.1);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       // the words made smaller if they'd run off a narrow screen
       const fit = (txt, size, bold) => { ctx.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
         const w = ctx.measureText(txt).width; if (w > W * 0.94) ctx.font = (bold ? 'bold ' : '') + size * W * 0.94 / w + 'px sans-serif'; };
-      fit(banner.text, Math.min(U * 1.3, W / 18), true); ctx.fillStyle = banner.c;
-      ctx.fillText(banner.text, W / 2, by - U * 0.55);
+      fit(banner.text, Math.min(U * 1.3, W / 18), true); ctx.fillStyle = '#3fd46b';
+      ctx.fillText(banner.text, W / 2, by - gap);
       // the big ones (board cleared, the battle won) in two lines the same size
-      fit(banner.sub, banner.big ? Math.min(U * 1.3, W / 18) : Math.min(U * 0.95, W / 24), banner.big); ctx.fillStyle = banner.big ? banner.c : '#fff';
-      ctx.fillText(banner.sub, W / 2, by + U * 0.75);
+      fit(banner.sub, banner.big ? Math.min(U * 1.3, W / 18) : Math.min(U * 0.95, W / 24), banner.big); ctx.fillStyle = banner.big ? '#3fd46b' : '#a8ecb8';
+      ctx.fillText(banner.sub, W / 2, by + gap);
       ctx.globalAlpha = 1;
     }
   }
