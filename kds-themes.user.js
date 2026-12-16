@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.07
+// @version      2.08
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5347,8 +5347,13 @@ function tidyPager() {
   const leaf = [...document.querySelectorAll('body *')];
   const info = leaf.map(e => e.textContent.length < 60 &&
     e.textContent.match(/Page\s+(\d+)\s+of\s+(\d+)/i)).find(Boolean);
-  if (!info) return;
-  const page = Number(info[1]), last = Number(info[2]);
+  // short threads have no "Page 2 of 2" in the page numbers (no Jump to page box): read the list itself
+  const active = document.querySelector('.pagination li.active > span');
+  const listed = [...document.querySelectorAll('.pagination li > a, .pagination li.active > span')]
+    .map(e => /^\d+$/.test(e.textContent.trim()) ? Number(e.textContent) : 0).filter(Boolean);
+  if (!info && !(active && listed.length)) return;
+  const page = info ? Number(info[1]) : parseInt(active.textContent, 10);
+  const last = info ? Number(info[2]) : Math.max(...listed);
 
   // work out the address of any page from one of the site's own page links
   const sample = [...document.querySelectorAll('a[href]')].find(a =>
@@ -5358,9 +5363,12 @@ function tidyPager() {
   // from the forum's "Jump to page" box (data-per-page) and the addresses from page 1's link
   const one = !sample && [...document.querySelectorAll('a[href]')].find(a =>
     a.textContent.trim() === '1' && key(new URL(a.href)) === hereKey());
+  // (or, with no Jump to page box either, from this page's own address: -s20 on page 2 is 20 a page)
   const jump = document.querySelector('input[data-per-page]');
-  if (!sample && !(one && jump && +jump.dataset.perPage > 0)) return;
-  const perPage = sample ? offset(new URL(sample.href)) / (Number(sample.textContent) - 1) : +jump.dataset.perPage;
+  const fromHere = page > 1 && /(?:-s|[?&]start=)\d+/.test(location.href) ? offset(location) / (page - 1) : 0;
+  const perPage = sample ? offset(new URL(sample.href)) / (Number(sample.textContent) - 1)
+    : jump && +jump.dataset.perPage > 0 ? +jump.dataset.perPage : fromHere;
+  if (!sample && !(one && perPage > 0)) return;
   const address = n => {
     if (sample) return sample.href.split('#')[0]
       .replace(/(-s|[?&]start=)\d+/, (all, start) => start + (n - 1) * perPage);
@@ -5680,7 +5688,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.07</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.08</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
