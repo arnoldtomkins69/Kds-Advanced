@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.81
+// @version      1.82
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -203,6 +203,7 @@ const cfg = Object.assign({
   lastRead: true,       // offer a way back to where I got to in a thread
   collapseLong: true,   // fold very long posts with a "Show more" button
   fixtures: true,       // midweek / weekend fixture lists as tidy day-by-day boxes
+  koZone: 'uk',         // fixture kick-off times shown in: 'uk' (as posted), 'local' (the phone's) or a place
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
@@ -3503,6 +3504,7 @@ function buildFixtures(box, items) {
     .tv img { max-height:18px; vertical-align:middle; }
     .ko { text-align:right; white-space:nowrap; }
     .ko b { display:block; font-size:14px; }
+    .ko .uk { display:block; font-size:11px; opacity:.65; }
     .st { display:block; font-size:10px; margin-top:2px; opacity:.8; }
     a.st { color:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; padding:2px 0; }
     a.st.live { text-decoration:none; }
@@ -3624,10 +3626,14 @@ function buildFixtures(box, items) {
     const look = make('a', 'st');
     look.target = '_blank';
     look.rel = 'noopener';
-    ko.append(make('b', '', it.time), look);
+    // the posters write UK times: read as UK time wherever the phone is, shown in the zone picked in Settings
+    const start = new Date(ukMs(day.date, it.h, it.min));
+    const shown = koTimes(+start, it.time);
+    ko.append(make('b', '', shown[0]));
+    if (shown[1]) ko.append(make('span', 'uk', shown[1]));
+    ko.append(look);
     row.append(star, mid, ko);
     body.append(row);
-    const start = new Date(day.date); start.setHours(it.h, it.min, 0, 0);
     const game = { row, star, key, start, day, group, label: swapText(it.home) + ' v ' + swapText(it.away), time: it.time,
       teams: it.home + ' v ' + it.away,   // real names for the searches, not swapped
       home: it.home, away: it.away, league: espnLeague(comp) };
@@ -3682,7 +3688,9 @@ function buildFixtures(box, items) {
       b.type = 'button';
       g.pickTeams = make('span', 'teams', g.label);
       b.append(g.pickTeams);
-      const when = make('span', 'when', g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ' + g.time);
+      const shown = koTimes(+g.start, g.time);
+      const when = make('span', 'when', g.day.head.querySelector('.dn').textContent.replace(/\s.*$/, '') + ' ' + shown[0] +
+        (shown[1] ? ' ' + shown[1] : ''));
       when.append(make('span', 'st'));
       b.append(when);
       b.addEventListener('click', () => jump(g));
@@ -3835,6 +3843,39 @@ function buildFixtures(box, items) {
   set(box, { display: 'none' });
   box.before(host);
   if (location.hash === '#kdsPicks') setTimeout(() => host.scrollIntoView({ block: 'start' }), 900);
+}
+
+// a UK wall-clock time (the day's date, hours, minutes) as a moment, British Summer Time included
+function ukMs(date, h, min) {
+  const want = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), h, min);
+  const offset = ms => {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hourCycle: 'h23',
+        year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+        .formatToParts(ms).map(x => [x.type, x.value]));
+      return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - ms;
+    } catch (e) { return -new Date(ms).getTimezoneOffset() * 6e4; }
+  };
+  let ms = want - offset(want);
+  ms = want - offset(ms);   // once more, for the hours around the clocks changing
+  return ms;
+}
+
+// a kick-off in the zone picked in Settings: [shown time, "(20:00 UK)" or ''];
+// the weekday is added when the game falls on another day there
+function koTimes(ms, ukText) {
+  const zone = cfg.koZone || 'uk';
+  if (zone === 'uk') return [ukText, ''];
+  const opts = z => Object.assign({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, z === 'local' ? {} : { timeZone: z });
+  let there, thereDay, ukDay;
+  try {
+    there = new Intl.DateTimeFormat('en-GB', opts(zone)).format(ms);
+    const day = z => new Intl.DateTimeFormat('en-GB', Object.assign({ weekday: 'short' }, z ? { timeZone: z } : {})).format(ms);
+    thereDay = day(zone === 'local' ? '' : zone);
+    ukDay = day('Europe/London');
+  } catch (e) { return [ukText, '']; }
+  if (there === ukText && thereDay === ukDay) return [ukText, ''];
+  return [(thereDay !== ukDay ? thereDay + ' ' : '') + there, '(' + ukText + ' UK)'];
 }
 
 // "in 2h 9m" / "Live now" / "Finished" for a kick-off time
@@ -4933,7 +4974,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.81</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.82</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -4954,6 +4995,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
         <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
+        <label>Kick-off times in <select id="koZone"></select></label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
@@ -5011,7 +5053,7 @@ function openSettings() {
     </div></div>`;
 
   const q = id => root.getElementById(id);
-  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo'];
+  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
     'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
@@ -5020,6 +5062,20 @@ function openSettings() {
     o.textContent = words;
     q('night').appendChild(o);
   });
+  // kick-off time zones: UK, the phone's own, then every place the phone knows (Europe/Paris shown as "Europe: Paris")
+  let zones = [];
+  try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) { zones = []; }
+  if (!zones.length) zones = ['Europe/Dublin', 'Europe/Paris', 'Europe/Madrid', 'America/New_York', 'America/Chicago',
+    'America/Los_Angeles', 'America/Toronto', 'Australia/Sydney', 'Australia/Perth', 'Asia/Dubai', 'Asia/Tokyo'];
+  if (cfg.koZone && !['uk', 'local'].includes(cfg.koZone) && !zones.includes(cfg.koZone)) zones.unshift(cfg.koZone);
+  [['uk', 'UK time (as posted)'], ['local', 'This phone\'s time zone'],
+   ...zones.filter(z => z !== 'Europe/London').map(z => [z, z.replace('/', ': ').replace(/_/g, ' ').replace(/\//g, ' - ')])]
+    .forEach(([value, words]) => {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = words;
+      q('koZone').appendChild(o);
+    });
   fields.forEach(k => q(k).value = cfg[k]);
   ticks.forEach(k => q(k).checked = cfg[k]);
 
