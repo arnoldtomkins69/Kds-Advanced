@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.96. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.97. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -136,6 +136,11 @@ Current version: 1.96. I use Violentmonkey on an Android phone, sometimes with t
   Since 1.96 The Chief Executive (board[1].mood) always uses five built-in cut-out faces sent by the user (moodImgs, WebP
   180px tall, ~7KB each, in the script as data: addresses), least bothered to most: grin, taken aback, eyebrow raised, sulking,
   raging (the user agreed the order); each hit moves him one face along (stays on the last), stars count hits, no red tint.
+  1.97 after "throws overshoot, hard to hit" (my test player aiming at heads: 0 of 40 taps hit in 1.96): fans slower (rowV():
+  0.2 of the width a second, was 0.3, x1.8 by the end); swipes weaker (two thirds of the screen's height reaches the back row,
+  swipeAim()) with a yellow ring + cross showing where it'll land while swiping; aim help (assist()): a landing within 1.4 row
+  radii of an away fan / board member / ref (any row, not ducking) goes to where they'll be on landing; never onto Celtic fans
+  or stewards. Test player now: taps 38/40, swipes 26/40 (swipe length off by up to 10%).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -187,7 +192,7 @@ Current version: 1.96. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95 and 1.96
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96 and 1.97
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -478,3 +483,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 1.94: Stand Shy board members who show damage the more they're hit; pictures can go on them instead of the away fans.
 1.95: Stand Shy: pictures on board members show damage as a red tint and a star per hit (user's idea).
 1.96: Stand Shy: The Chief Executive gets the user's five faces, changing with each hit.
+1.97: Stand Shy easier to hit: slower fans, weaker swipes with an aiming ring, aim help that leads moving targets.

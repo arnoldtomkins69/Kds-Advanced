@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.96
+// @version      1.97
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.96</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.97</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5968,7 +5968,7 @@ function openGame() {
     const b = best();
     if (!end) {
       card.innerHTML = `<h2>🍫 Stand Shy</h2>
-        <p>Tap where to throw, or swipe up with your finger: it flies the way you swipe, further the longer the swipe. Hit the away fans before they duck behind the seats. The back rows are worth more.</p>
+        <p>Tap where to throw, or swipe up with your finger: it flies the way you swipe, further the longer the swipe (the ring shows where). Hit the away fans before they duck behind the seats. The back rows are worth more.</p>
         <div class="key">
           <div><span class="dot" style="background:#e8731c"></span>Away fans: 10 to 30</div>
           <div><span class="dot" style="background:repeating-linear-gradient(#018749 0 3px,#fff 3px 6px)"></span>Celtic fans: −15</div>
@@ -6003,12 +6003,33 @@ function openGame() {
     const box = canvas.getBoundingClientRect();
     return { x: (e.clientX - box.left) * W / box.width, y: (e.clientY - box.top) * H / box.height };
   };
+  // how fast a row's fans go: across about a fifth of the screen a second to start with, quicker as the
+  // round goes on (they used to go a third: too quick to hit)
+  function rowV(row) {
+    const t = Math.min(elapsed, roundTime) / roundTime;
+    return Math.max(W, U * 22) * 0.2 * row.speed * (1 + t * 0.8) * row.dir * (playing ? 1 : 0.5);
+  }
+  // A little help aiming: a throw landing near an away fan, a board member or the ref (in any row) goes to
+  // where they'll be when it lands. Never onto Celtic fans or stewards: those are only hit by a bad throw.
+  function assist(tx, ty, kind) {
+    const time = items[kind].time, now = performance.now() / 1000;
+    let best = null, bestD = Infinity;
+    for (const row of rows) for (const fan of row.fans) {
+      if (fan.hit || fan.gone || fan.duck > 0.3 || fan.x === undefined) continue;
+      if (fan.kind === 'home' || fan.kind === 'steward') continue;
+      const g = fanGeom(row, fan, now), d = Math.hypot(g.hx - tx, (g.hy + g.r * 0.4 - ty) * 0.8);
+      if (d < row.r * 1.4 && d < bestD) { bestD = d; best = { row, fan, g }; }
+    }
+    if (!best) return { tx, ty };
+    return { tx: best.g.hx + rowV(best.row) * time, ty: best.g.hy + best.g.r * 0.3 };
+  }
   function throwAt(tx, ty) {
     if (!playing || elapsed >= roundTime) return;
     const now = performance.now();
     if (now - lastThrow < 200 || shots.length >= 4) return;
     lastThrow = now;
     throws++;
+    ({ tx, ty } = assist(tx, ty, item));
     const ox = W / 2 + (tx - W / 2) * 0.2, oy = handY - U * 0.5;
     shots.push({ ox, oy, tx, ty: Math.max(standTop, ty), t: 0, kind: item, spin: Math.random() < 0.5 ? 1 : -1 });
   }
@@ -6025,21 +6046,33 @@ function openGame() {
     const p = at(e);
     trail.push({ x: p.x, y: p.y, t: performance.now() / 1000 });
     if (trail.length > 40) trail.shift();
+    aimRing = swipeAim(p);
   });
+  // where a swipe would land: from the hand in the swipe's direction, further the longer the swipe
+  // (two thirds of the screen's height reaches the back row; half the screen overshot it)
+  function swipeAim(p) {
+    const dx = p.x - swipe.x, dy = p.y - swipe.y, len = Math.hypot(dx, dy);
+    if (len < 15 || dy > -len * 0.2) return null;
+    const ox = W / 2, oy = handY - U * 0.5, dist = len * 1.5 * (standBottom - standTop + U * 4) / H;
+    let tx = ox + dx / len * dist, ty = oy + dy / len * dist;
+    // a throw past the back row hits the back row's wall top
+    if (ty < standTop) { tx = ox + (tx - ox) * (oy - standTop) / (oy - ty); ty = standTop; }
+    return { tx, ty };
+  }
+  let aimRing = null;
   const finish = e => {
     if (!swipe || e.pointerId !== swipe.id) return;
-    const p = at(e), dx = p.x - swipe.x, dy = p.y - swipe.y, len = Math.hypot(dx, dy);
-    swipe = null;
+    const p = at(e), len = Math.hypot(p.x - swipe.x, p.y - swipe.y);
+    const aim = swipeAim(p);
+    swipe = null; aimRing = null;
     if (len < 15) {
       // a tap: straight there
       if (p.y <= standBottom + U) throwAt(p.x, p.y);
       return;
     }
-    if (dy > -len * 0.2) return;     // not upwards
-    const ox = W / 2, oy = handY - U * 0.5, dist = len * 2 * (standBottom - standTop + U * 4) / H;
-    let tx = ox + dx / len * dist, ty = oy + dy / len * dist;
-    // a throw past the back row hits the back row's wall top; a short one lands on the grass
-    if (ty < standTop) { tx = ox + (tx - ox) * (oy - standTop) / (oy - ty); ty = standTop; }
+    if (!aim) return;     // not upwards
+    let { tx, ty } = aim;
+    // a short one lands on the grass
     if (ty > standBottom) {
       throws++; combo = 0;
       wallSplats.push({ x: tx, y: Math.min(ty, H - U * 3), c: items[item].splat, t: performance.now() / 1000, r: U * 0.8, grass: true });
@@ -6048,7 +6081,7 @@ function openGame() {
     throwAt(tx, ty);
   };
   canvas.addEventListener('pointerup', finish);
-  canvas.addEventListener('pointercancel', () => { swipe = null; });
+  canvas.addEventListener('pointercancel', () => { swipe = null; aimRing = null; });
 
   function rowAt(y) { return rows.find(r => y >= r.y && y < r.y + r.h); }
   const wallTopOf = row => row.y + row.h * 0.74;
@@ -6438,6 +6471,14 @@ function openGame() {
       }
       ctx.globalAlpha = 1;
     }
+    // where the swipe would land
+    if (aimRing) {
+      ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = Math.max(2, U * 0.15); ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(aimRing.tx, aimRing.ty, U * 0.8, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(aimRing.tx - U * 1.2, aimRing.ty); ctx.lineTo(aimRing.tx + U * 1.2, aimRing.ty);
+      ctx.moveTo(aimRing.tx, aimRing.ty - U * 1.2); ctx.lineTo(aimRing.tx, aimRing.ty + U * 1.2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     // the thrower's arm holding the next one
     const hx = W / 2, hy = handY, ready = playing && shots.length < 4;
     ctx.fillStyle = '#018749'; rr(hx - U * 1.1, hy + U * 0.6, U * 2.2, U * 4, U * 0.6); ctx.fill();
@@ -6485,10 +6526,8 @@ function openGame() {
   function step(dt, now) {
     if (playing) elapsed += dt;
     const t = Math.min(elapsed, roundTime) / roundTime;
-    const faster = 1 + t * 0.9;
     for (const row of rows) {
-      // across about a third of the screen a second to start with, quicker as the round goes on
-      const v = Math.max(W, U * 22) * 0.3 * row.speed * faster * row.dir * (playing ? 1 : 0.5);
+      const v = rowV(row);
       for (const fan of row.fans) {
         fan.x += v * dt;
         if (row.dir > 0 ? fan.x > W + row.r * 3 : fan.x < -row.r * 3) { enter(row, fan, false); continue; }
