@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.16
+// @version      2.17
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4887,7 +4887,9 @@ const sportFeeds = [
       p: "clinched the Presidents' Trophy", e: 'eliminated' },
     legend: "x playoff place · y division · z conference · p Presidents' Trophy · e eliminated" },
   // F1: one Grand Prix weekend at a time (‹ › along ESPN's calendar), drivers' and constructors' championships
-  { id: 'f1', name: 'F1', icon: '🏁', path: 'racing/f1', title: /\bF1\b|\bFormula (1|One)\b/i, mode: 'race' }
+  { id: 'f1', name: 'F1', icon: '🏁', path: 'racing/f1', title: /\bF1\b|\bFormula (1|One)\b/i, mode: 'race' },
+  // tennis: the men's (ATP) and women's (WTA) feeds together, a day at a time; Grand Slams come in both
+  { id: 'tennis', name: 'Tennis', icon: '🎾', path: 'tennis/atp', paths: ['tennis/atp', 'tennis/wta'], title: /\btennis\b|\bATP\b|\bWTA\b/i, mode: 'tennis' }
 ];
 const sportState = {};   // feed id -> { data, week, type, at }
 // only threads in the Sport forum (f19, or a forum under it): a thread elsewhere with "NFL" or "F1" in its title is left alone
@@ -4918,6 +4920,20 @@ async function sportFetch(feed, pick) {
   // day by day (the NBA): ESPN files games by the US day, so one US evening is two days here (Tuesday night there runs
   // into Wednesday morning here). A day here is put together from ESPN's day before, that day and the day after,
   // keeping the games that start on it in the shown time zone.
+  // tennis: every tournament on that day from both tours (each reply holds all of a tournament's matches)
+  if (feed.mode === 'tennis') {
+    const day = pick && pick.date || sportYmd(Date.now());
+    const replies = await Promise.all(feed.paths.map(path => sportFetch({ path }, { date: day }).catch(() => null)));
+    if (replies.every(r => !r)) throw new Error('ESPN');
+    const seen = new Set(), events = [];
+    replies.forEach((r, i) => (r && r.events || []).forEach(ev => {
+      if (seen.has(ev.id)) return;
+      seen.add(ev.id);
+      ev.kdsTour = i ? 'WTA' : 'ATP';
+      events.push(ev);
+    }));
+    return { events, kdsDay: day };
+  }
   if (feed.mode === 'day') {
     const day = pick && pick.date || sportYmd(Date.now());
     const replies = await Promise.all([-1, 0, 1].map(n => sportFetch({ path: feed.path }, { date: ymdStep(day, n) })
@@ -4941,6 +4957,7 @@ async function sportFetch(feed, pick) {
 // also carries its playoff seed in the conference and a clinched / eliminated letter)
 async function sportStandFetch(feed) {
   if (feed.mode === 'race') return f1StandFetch(feed);
+  if (feed.mode === 'tennis') return tennisRankFetch(feed);
   const r = await fetch('https://site.api.espn.com/apis/v2/sports/' + feed.path + '/standings' + (feed.level ? '?level=' + feed.level : ''), { cache: 'no-store' });
   if (!r.ok) throw new Error('ESPN ' + r.status);
   const json = await r.json();
@@ -5013,6 +5030,26 @@ async function f1StandFetch(feed) {
   const kids = json.children || [];
   return { f1: true, drivers: list(kids.find(c => /driver/i.test(c.name || '')) || kids[0]),
     teams: list(kids.find(c => /constructor|team/i.test(c.name || '')) || kids[1]) };
+}
+// every tennis match in a reply (for the live count)
+function tennisMatches(d) {
+  return [].concat(...(d.events || []).map(ev => [].concat(...(ev.groupings || []).map(g => (g.competitions || [])
+    .map(c => ({ state: ((c.status || {}).type || {}).state || 'pre' }))))));
+}
+// tennis rankings: men's and women's, from each tour's rankings feed
+async function tennisRankFetch(feed) {
+  const one = async path => {
+    const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/' + path + '/rankings', { cache: 'no-store' });
+    if (!r.ok) throw new Error('ESPN ' + r.status);
+    const rk = ((await r.json()).rankings || [])[0] || {};
+    return { update: rk.update, list: (rk.ranks || []).slice(0, 100).map(x => ({ pos: x.current, prev: x.previous,
+      pts: x.points != null ? Math.round(x.points).toLocaleString('en-GB') : '', trend: x.trend || '',
+      name: (x.athlete || {}).displayName || '?', flag: typeof (x.athlete || {}).flag === 'string' ? x.athlete.flag : ((x.athlete || {}).flag || {}).href || '',
+      country: (x.athlete || {}).flagAltText || (x.athlete || {}).citizenshipCountry || '' })) };
+  };
+  const [atp, wta] = await Promise.all(feed.paths.map(p => one(p).catch(() => null)));
+  if (!atp && !wta) throw new Error('ESPN');
+  return { tennis: true, ATP: atp, WTA: wta };
 }
 async function sportStandings(feed, force) {
   const st = sportState[feed.id] = sportState[feed.id] || {};
@@ -5122,24 +5159,27 @@ async function sportPanel(pick) {
   sportBusy = false;
   if (!st.data) return;
   sportDraw(feed);
-  if (sportTab(feed.id) !== 'games') sportStandings(feed);
+  if (/^(table|playoffs)$/.test(sportTab(feed.id))) sportStandings(feed);
   // again in a minute while a game is on or about to start (not while the page is hidden), else in 15
   clearTimeout(sportTimer);
-  const games = feed.mode === 'race' ? [].concat(...(st.data.events || []).map(ev => (ev.competitions || []).map(c => ({
+  const games = feed.mode === 'tennis' ? [].concat(...(st.data.events || []).map(ev => [].concat(...(ev.groupings || [])
+    .map(g => (g.competitions || []).map(c => ({ state: ((c.status || {}).type || {}).state || 'pre', start: Date.parse(c.date) }))))))
+    : feed.mode === 'race' ? [].concat(...(st.data.events || []).map(ev => (ev.competitions || []).map(c => ({
     state: ((c.status || {}).type || {}).state || 'pre', start: Date.parse(c.date) })))) : (st.data.events || []).map(sportGame);
   const soon = games.some(g => g.state === 'in' || (g.state === 'pre' && g.start - Date.now() < 15 * 6e4 &&
     Date.now() - g.start < 6 * 36e5));
   sportTimer = setTimeout(function again() {
     if (document.hidden) { sportTimer = setTimeout(again, 5000); return; }
     sportPanel();
-  }, soon ? 60e3 : 15 * 6e4);
+  // (tennis replies hold whole tournaments, ~170KB each from both tours: every 2 minutes while live)
+  }, soon ? (feed.mode === 'tennis' ? 120e3 : 60e3) : 15 * 6e4);
 }
 function sportDraw(feed) {
   const st = sportState[feed.id];
   const d = st.data;
-  const race = feed.mode === 'race';
+  const race = feed.mode === 'race', tennis = feed.mode === 'tennis';
   const ev = race ? (d.events || [])[0] : null;
-  const games = race ? [] : (d.events || []).map(sportGame).sort((a, b) => a.start - b.start || (a.home.name > b.home.name ? 1 : -1));
+  const games = race || tennis ? [] : (d.events || []).map(sportGame).sort((a, b) => a.start - b.start || (a.home.name > b.home.name ? 1 : -1));
   const t = themes[current];
   const dark = current === 'Midnight' || current === 'Black';
   const old = oldLook(), classic = current === 'Classic';
@@ -5166,7 +5206,7 @@ function sportDraw(feed) {
   // the NBA: the day in the shown time zone (sportFetch), and the days either side
   const dayMode = feed.mode === 'day';
   // (a reply for another day doesn't say which day it is: the day asked for)
-  const espnDate = d.kdsDay ? d.kdsDay.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
+  const espnDate = d.kdsDay && tennis ? d.kdsDay.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : d.kdsDay ? d.kdsDay.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
   const dayWord = espnDate ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
     .format(Date.parse(espnDate + 'T12:00Z')) : '';
   // F1: where this Grand Prix is in ESPN's calendar
@@ -5185,12 +5225,13 @@ function sportDraw(feed) {
           flag: ((x.athlete || {}).flag || {}).href || '', country: ((x.athlete || {}).flag || {}).alt || '' })),
       tv: [].concat(...(c.broadcasts || []).map(b => b.names || [])).join(', ') };
   }) : [];
-  const head = feed.icon + ' ' + feed.name + ' · ' + (race ? (ev ? gpName(ev.name).replace(/Grand Prix/, 'GP') : 'No race') : dayMode ? dayWord || 'Today'
+  const head = feed.icon + ' ' + feed.name + ' · ' + (tennis ? dayWord || 'Today' : race ? (ev ? gpName(ev.name).replace(/Grand Prix/, 'GP') : 'No race') : dayMode ? dayWord || 'Today'
     : label || (week ? feed.round + ' ' + week : 'This week'));
-  const nav = race ? rcal.length > 0 : dayMode ? !!espnDate : weeks.length > 0;
-  const prevOff = race ? rIdx <= 0 : !dayMode && weeks.indexOf(+week) <= 0;
-  const nextOff = race ? rIdx < 0 || rIdx >= rcal.length - 1 : !dayMode && weeks.indexOf(+week) >= weeks.length - 1;
-  const live = race ? sessions.filter(x => x.state === 'in').length : games.filter(g => g.state === 'in').length;
+  const nav = tennis ? !!espnDate : race ? rcal.length > 0 : dayMode ? !!espnDate : weeks.length > 0;
+  const prevOff = race ? rIdx <= 0 : !dayMode && !tennis && weeks.indexOf(+week) <= 0;
+  const nextOff = race ? rIdx < 0 || rIdx >= rcal.length - 1 : !dayMode && !tennis && weeks.indexOf(+week) >= weeks.length - 1;
+  const tMatches = tennis ? tennisMatches(d) : [];
+  const live = tennis ? tMatches.filter(m => m.state === 'in').length : race ? sessions.filter(x => x.state === 'in').length : games.filter(g => g.state === 'in').length;
   const shut = !!sportFold(feed.id);
 
   let host = document.querySelector('kds-sport');
@@ -5327,7 +5368,100 @@ function sportDraw(feed) {
         ${open ? `<tr class="rr"><td></td><td colspan="3">${x.rounds.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v === '-' ? '0' : v)}</span>`).join(' ')}</td></tr>` : ''}`;
       }).join('')}</table>`;
   };
+  // ---- tennis ----
+  // the tournament and event (Men's Singles ...) picked with the chips; the biggest tournament and singles to start with
+  const tEvents = tennis ? (d.events || []) : [];
+  const tSize = e => (e.major ? 1e6 : 0) + ((e.groupings || []).find(g => /singles/i.test(g.grouping.displayName)) || { competitions: [] }).competitions
+    .filter(c => sportYmd(Date.parse(c.date)) === (d.kdsDay || '')).length * 100 + (e.groupings || []).reduce((n, g) => n + g.competitions.length, 0) / 1e3;
+  const tEv = tennis ? tEvents.find(e => e.id === st.tEv) || tEvents.slice().sort((a, b) => tSize(b) - tSize(a))[0] : null;
+  const tGroups = tEv ? (tEv.groupings || []).filter(g => (g.competitions || []).length) : [];
+  const tGrp = tGroups.find(g => g.grouping.displayName === st.tGrp) || tGroups.find(g => /men's singles/i.test(g.grouping.displayName) && !/women/i.test(g.grouping.displayName))
+    || tGroups.find(g => /singles/i.test(g.grouping.displayName)) || tGroups[0];
+  const chips = (list, attr, on) => list.length > 1 ? `<div class="chips">${list.map(([k, w]) =>
+    `<button class="chip${k === on ? ' on' : ''}" data-${attr}="${esc(k)}">${esc(w)}</button>`).join('')}</div>` : '';
+  const tPicker = () => chips(tEvents.map(e => [e.id, e.shortName || e.name]), 'tev', tEv && tEv.id) +
+    chips(tGroups.map(g => [g.grouping.displayName, g.grouping.displayName.replace(/Singles/, 'singles').replace(/Doubles/, 'doubles')]), 'tgrp', tGrp && tGrp.grouping.displayName);
+  const sideName = x => x.athlete ? [x.athlete] : ((x.roster || {}).athletes || []);
+  const tSide = (c, x, other) => {
+    const who = sideName(x);
+    // (short names when there are more than three sets, so the names keep room)
+    const short = who.length > 1 || Math.max((x.linescores || []).length, ((other || {}).linescores || []).length) > 3;
+    const won = c.state === 'post' && x.winner, lost = c.state === 'post' && other && other.winner;
+    const sets = (x.linescores || []).map((l, i) => {
+      const o = ((other || {}).linescores || [])[i] || {};
+      const tb = l.tiebreak != null && o.tiebreak != null && !l.winner ? `<sup>${esc(l.tiebreak)}</sup>` : '';
+      return `<span class="set${l.winner ? ' w' : ''}">${esc(l.value != null ? Math.round(l.value) : '')}${tb}</span>`;
+    }).join('');
+    const rank = (x.curatedRank || {}).current;
+    return `<div class="tm${won ? ' won' : ''}${lost ? ' lost' : ''}"><span class="nm">${who.map(a =>
+      flagImg({ flag: (a.flag || {}).href, country: (a.flag || {}).alt }) + esc(short ? a.shortName || a.displayName : a.displayName || a.shortName || '?')).join(' / ') || 'TBC'}${rank && rank < 999 && !short ? ` <span class="rk">${esc(rank)}</span>` : ''}</span>
+      <span class="sets">${sets}</span></div>`;
+  };
+  const tRow = c => {
+    const [a, b] = [c.away || c.cs[0] || {}, c.home || c.cs[1] || {}];
+    const [time, uk] = koTimes(c.start, sportTime(c.start, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London' }));
+    const off = /cancel|postpon|walkover|retired|w\/o/i.test(c.detail) && c.state !== 'in';
+    const ko = c.state === 'in' ? `<span class="pill">${c.period ? 'Set ' + esc(c.period) : 'Live'}</span>`
+      : c.state === 'post' ? `<span class="fin">${esc(c.detail && c.detail !== 'Final' ? c.detail : 'Final')}</span>`
+      : off ? `<span class="fin">${esc(c.detail)}</span>`
+      : `<span class="t">${c.timeValid === false ? 'TBC' : esc(time)}</span>${uk && c.timeValid !== false ? `<span class="uk">${esc(uk)}</span>` : ''}`;
+    const open = sportOpen.has(c.id);
+    const note = ((c.notes || [])[0] || {}).text || '';
+    const tv = [].concat(...(c.broadcasts || []).map(x => x.names || [])).join(', ');
+    return `<div class="g tn-m${c.state === 'in' ? ' on' : ''}${open ? ' open' : ''}" data-id="${esc(c.id)}">
+      <button class="line"><div class="ko">${ko}</div><div class="teams">${tSide(c, a, b)}${tSide(c, b, a)}</div><span class="ar">${open ? '▴' : '▾'}</span></button>
+      <div class="more">${open ? [c.round, (c.venue || {}).court, note, tv && 'US TV: ' + tv].filter(Boolean).map(x => `<div class="where">${esc(x)}</div>`).join('') : ''}</div></div>`;
+  };
+  const tComps = g => (g ? g.competitions || [] : []).map(c => {
+    const cs = (c.competitors || []).slice().sort((x, y) => (x.order || 0) - (y.order || 0));
+    const type = (c.status || {}).type || {};
+    return { id: 't' + c.id, start: Date.parse(c.date), timeValid: c.timeValid, cs, away: null, home: null,
+      state: type.state || 'pre', detail: type.shortDetail || type.detail || '', period: (c.status || {}).period,
+      round: (c.round || {}).displayName || '', venue: c.venue, notes: c.notes, broadcasts: c.broadcasts };
+  });
+  // Matches: that day's, round by round (qualifying left out unless it's all there is), live first within a round
+  const tennisDay = () => {
+    if (!tEvents.length) return '<div class="none">No tournaments that day.</div>';
+    const all = tComps(tGrp).filter(c => sportYmd(c.start) === d.kdsDay);
+    const main = all.filter(c => !/qualif/i.test(c.round));
+    const list = (main.length ? main : all).sort((a, b) => a.start - b.start);
+    const rounds = [];
+    list.forEach(c => { let r = rounds.find(x => x.name === c.round); if (!r) rounds.push(r = { name: c.round, cs: [] }); r.cs.push(c); });
+    const where = tEv ? [((tEv.venue || {}).displayName || ''), tEv.major ? 'Grand Slam' : ''].filter(Boolean).join(' · ') : '';
+    return tPicker() + `<div class="gp"><b>${esc(tEv ? tEv.name : '')}</b>${where ? `<div class="where">${esc(where)}</div>` : ''}</div>` +
+      (rounds.map(r => `<div class="dy"><span>${esc(r.name)}</span><span class="cnt">${r.cs.length}</span></div>` +
+        r.cs.sort((a, b) => (b.state === 'in') - (a.state === 'in') || a.start - b.start).map(tRow).join('')).join('')
+        || '<div class="none">No matches that day.</div>');
+  };
+  // Draw: one round at a time (chips), every match in it
+  const tennisDrawView = () => {
+    const all = tComps(tGrp);
+    const names = [];
+    all.forEach(c => { if (!names.includes(c.round)) names.push(c.round); });
+    const main = names.filter(n => !/qualif/i.test(n));
+    const list = main.length ? main : names;
+    const short = n => n.replace(/^Round (\d)$/, 'R$1').replace(/^Quarterfinal$/, 'QF').replace(/^Semifinal$/, 'SF').replace(/^Final$/, 'F')
+      .replace(/^Round Robin$/, 'RR').replace(/^Group Stage$/, 'Groups');
+    // the latest round that has started, else the first
+    const begun = list.filter(n => all.some(c => c.round === n && c.state !== 'pre'));
+    const rd = list.includes(st.tRound) ? st.tRound : begun[begun.length - 1] || list[0];
+    const cs = all.filter(c => c.round === rd).sort((a, b) => a.start - b.start);
+    return tPicker() + chips(list.map(n => [n, short(n)]), 'trd', rd) + `<div class="dy"><span>${esc(rd || '')}</span><span class="cnt">${cs.length}</span></div>` +
+      (cs.map(tRow).join('') || '<div class="none">No draw yet.</div>');
+  };
+  // Rankings: the top 100 of either tour, with the move since last week
+  const tennisRanks = () => {
+    if (!st.stand || !st.stand.tennis) return `<div class="none">${st.standError ? 'Rankings could not be loaded.' : 'Loading rankings…'}</div>`;
+    const tour = st.tTour === 'WTA' ? 'WTA' : 'ATP', r = st.stand[tour];
+    if (!r) return chips([['ATP', 'Men (ATP)'], ['WTA', 'Women (WTA)']], 'ttour', tour) + '<div class="none">Could not be loaded.</div>';
+    return chips([['ATP', 'Men (ATP)'], ['WTA', 'Women (WTA)']], 'ttour', tour) +
+      `<table class="st po"><tr class="th"><td></td><td></td><td>Pts</td><td></td></tr>${r.list.map(x => {
+        const mv = x.prev && x.pos ? x.prev - x.pos : 0;
+        return `<tr><td class="sd">${esc(x.pos)}</td><td><span class="tn">${flagImg(x)}<span class="nm">${esc(x.name)}</span></span></td><td>${esc(x.pts)}</td><td class="mv${mv > 0 ? ' up' : mv < 0 ? ' dn' : ''}">${mv > 0 ? '▲' + mv : mv < 0 ? '▼' + -mv : '–'}</td></tr>`;
+      }).join('')}</table>` + (r.update ? `<div class="legend">Rankings of ${esc(sportTime(Date.parse(r.update), { day: 'numeric', month: 'short', year: 'numeric' }))}</div>` : '');
+  };
   const tables = () => {
+    if (tennis) return tab === 'draw' ? tennisDrawView() : tennisRanks();
     if (race && st.stand && st.stand.f1) return f1Table(tab === 'table' ? st.stand.drivers : st.stand.teams, tab === 'table' ? "Drivers' championship" : "Constructors' championship");
     if (!st.stand) return `<div class="none">${st.standError ? 'Standings could not be loaded.' : 'Loading standings…'}</div>`;
     // NHL: each division by points, with games played, W-L-OT, points, last ten and streak
@@ -5483,6 +5617,20 @@ function sportDraw(feed) {
     .pairs .bye { opacity:.7; font-size:11px; }
     .pairs .pl { font-size:10px; opacity:.6; text-transform:uppercase; letter-spacing:.5px; margin-top:4px; }
     table.st tr.cut td { border-bottom:2px solid ${fx.edge}; }
+    .chips { display:flex; gap:5px; padding:6px 10px; overflow-x:auto; border-top:1px solid ${pal.rule}; scrollbar-width:none; }
+    .chip { flex:none; font-size:11px; padding:3px 9px; border:1px solid ${pal.rule}; border-radius:${classic ? '0' : '12px'};
+      max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .chip.on { background:${fx.live}; color:${fx.liveText}; border-color:transparent; font-weight:bold; }
+    .tm .sets { display:flex; gap:11px; padding-right:7px; font-variant-numeric:tabular-nums; }
+    .tm .set { width:12px; text-align:center; opacity:.75; position:relative; }
+    .tm .set.w { font-weight:bold; opacity:1; }
+    .tm .set sup { position:absolute; left:100%; top:-3px; font-size:8px; line-height:1; font-weight:normal; }
+    .tn-m .ko { width:56px; }
+    .tn-m .more { padding-left:76px; }
+    .tm .rk { font-size:10px; opacity:.55; font-weight:normal; }
+    td.mv { font-size:10px; opacity:.7; }
+    td.mv.up { color:${fx.edge}; opacity:1; }
+    td.mv.dn { color:${dark ? '#f87171' : '#c0392b'}; opacity:1; }
     .gp { padding:7px 10px; border-top:1px solid ${pal.rule}; }
     .gp .rd { margin-left:8px; font-size:11px; opacity:.65; }
     .sn { font-weight:bold; }
@@ -5509,15 +5657,15 @@ function sportDraw(feed) {
         <button class="ar fold">${shut ? '▸' : '▾'}</button>
       </div>
       <div class="body">
-        <div class="tabs">${(race ? [['games', 'Weekend'], ['table', 'Drivers'], ['playoffs', 'Teams']]
+        <div class="tabs">${(tennis ? [['games', 'Matches'], ['draw', 'Draw'], ['table', 'Rankings']] : race ? [['games', 'Weekend'], ['table', 'Drivers'], ['playoffs', 'Teams']]
           : [['games', 'Games'], ['table', 'Standings'], ['playoffs', 'Playoffs']]).map(([k, w]) =>
           `<button class="tab${tab === k ? ' on' : ''}" data-tab="${k}">${w}</button>`).join('')}</div>
-        ${tab !== 'games' ? tables() + `<div class="foot"><span class="upd">${st.standAt ? 'ESPN · ' + sportTime(st.standAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>` : `
-        ${race ? weekend() : days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
+        ${tab !== 'games' ? tables() + `<div class="foot"><span class="upd">${(tennis && tab === 'draw' ? st.at : st.standAt) ? 'ESPN · ' + sportTime(tennis && tab === 'draw' ? st.at : st.standAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>` : `
+        ${tennis ? tennisDay() : race ? weekend() : days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
           <span class="cnt">${dd.shut ? dd.games.length + (dd.games.length > 1 ? ' games' : ' game') + ' ▸' : '▾'}</span></button>${dd.shut ? '' : dd.games.map(row).join('')}`).join('')
           || `<div class="none">No games ${dayMode ? 'that day' : 'this week'}.</div>`}
         <div class="foot">${byes.length ? '<span>Bye: ' + esc(byes.join(', ')) + '</span>' : ''}
-          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to ' + (race ? 'the latest race' : dayMode ? 'today' : 'this week') + '</button>' : ''}
+          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to ' + (race ? 'the latest race' : dayMode || tennis ? 'today' : 'this week') + '</button>' : ''}
           <span class="upd">${at ? 'ESPN · ' + sportTime(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>`}
       </div>
     </div>`;
@@ -5535,7 +5683,7 @@ function sportDraw(feed) {
       sportPanel({ date: new Date(next.startDate).toISOString().slice(0, 10).replace(/-/g, '') });
       return;
     }
-    if (dayMode) {
+    if (dayMode || tennis) {
       const day = new Date(Date.parse(espnDate + 'T12:00Z') + step * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
       sportOpen.clear();
       sportPanel({ date: day });
@@ -5557,11 +5705,19 @@ function sportDraw(feed) {
   root.querySelectorAll('.tab').forEach(b => b.onclick = () => {
     sportTab(feed.id, b.dataset.tab);
     sportDraw(feed);
-    if (b.dataset.tab !== 'games') sportStandings(feed);
+    if (/^(table|playoffs)$/.test(b.dataset.tab)) sportStandings(feed);
   });
   root.querySelectorAll('button.dy').forEach(b => b.onclick = () => {
     const dd = days.find(x => x.key === b.dataset.key);
     if (dd) sportDays.set(dd.key, !dd.shut);
+    sportDraw(feed);
+  });
+  root.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+    if (b.dataset.tev) { st.tEv = b.dataset.tev; st.tGrp = null; st.tRound = null; }
+    if (b.dataset.tgrp) { st.tGrp = b.dataset.tgrp; st.tRound = null; }
+    if (b.dataset.trd) st.tRound = b.dataset.trd;
+    if (b.dataset.ttour) st.tTour = b.dataset.ttour;
+    sportOpen.clear();
     sportDraw(feed);
   });
   root.querySelectorAll('tr[data-open]').forEach(b => b.onclick = () => {
@@ -6073,7 +6229,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.16</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.17</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -6096,7 +6252,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
-        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA, NHL and F1 threads in Sport (games, live scores, standings)</label>
+        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA, NHL, F1 and tennis threads in Sport (games, live scores, standings)</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>

@@ -34,9 +34,9 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
     if (u.hostname === 'site.api.espn.com') {
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);
       // other sports (games panel): <sport>-<league>_now.json, or _w<week>.json for another week
-      const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/(scoreboard|standings)/);
+      const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/(scoreboard|standings|rankings)/);
       const dir = process.env.ESPN_DIR || '/home/user/kds-test-pages/espn';
-      const f = o ? dir + '/' + o[1] + '-' + o[2] + '_' + (o[3] === 'standings' ? 'standings' : u.searchParams.get('week') ? 'w' + u.searchParams.get('week')
+      const f = o ? dir + '/' + o[1] + '-' + o[2] + '_' + (o[3] !== 'scoreboard' ? o[3] : u.searchParams.get('week') ? 'w' + u.searchParams.get('week')
           : u.searchParams.get('dates') ? 'd' + u.searchParams.get('dates') : 'now') + '.json'
         : dir + '/' + (m ? m[1] : 'x') + '_' + u.searchParams.get('dates') + '.json';
       return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
