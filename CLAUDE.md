@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.26. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.27. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -32,7 +32,7 @@ Current version: 2.26. I use Violentmonkey on an Android phone, sometimes with t
   Line-ups & stats (2.26, moreStart / moreParse / moreDraw): a "▾ Line-ups & stats" button at the bottom of the scoreboard opens
   Stats (possession, shots, on target, corners, saves, passes, pass accuracy, fouls, cards, offsides; split bars, Celtic's side
   green, the bigger number gold) and Line-ups (both teams with formation, XI goalkeeper -> defence -> midfield -> attacking mids ->
-  forwards, ⚽ goals with pen/og, boxed A assists (didAssist), 🟨🟥, ▼ off / ▲ on minutes, used subs then unused faded), venue + crowd.
+  forwards, ⚽ goals with pen/og, assists (didAssist) as a drawn football boot (bootSvg, 2.27; the boot emoji is blue on Android), 🟨🟥, ▼ off / ▲ on minutes, used subs then unused faded; since 2.27 one grid with rows names / XIs / subs so both Subs headings are level), venue + crowd.
   From ESPN's summary https://site.api.espn.com/apis/site/v2/sports/soccer/<league>/summary?event=<id> (CORS *, ~30KB gzipped;
   rosters[] with formation, roster[] jersey / starter / position / formationPlace / subbedIn / plays[] {clock, scoringPlay,
   didScore / didAssist, penaltyKick, ownGoal, yellowCard, redCard, substitution}; boxscore.teams[].statistics; gameInfo venue,
@@ -339,7 +339,7 @@ Current version: 2.26. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25 and 2.26
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26 and 2.27
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -673,3 +673,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.25: :lolhuns: only when Celtic beat them; scoreboards for "Celtic vs huns: Match Thread" and "Post Match Atrocity" titles.
 2.26: line-ups and match stats under the match thread scoreboard (▾ Line-ups & stats); finished threads started after midnight
   (post-match threads) now find the game too (the day before is tried).
+2.27: line-ups: both teams' Subs start level; assists shown with a football boot.

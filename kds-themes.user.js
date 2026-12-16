@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.26
+// @version      2.27
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3259,6 +3259,12 @@ function espnBoard(found, home, away, titleNames) {
 // cards and subs, and the team stats. The game is looked for in Celtic's competitions on ESPN even when the score
 // itself came from the BBC (the BBC feed has no line-ups). Open / tab kept in localStorage kdsScoreMore {open, tab}
 const scoreMore = { game: null, sum: null, at: 0, look: 0, busy: false };
+// an assist: a little football boot (drawn: the boot emoji is blue on Android)
+const bootSvg = '<svg class="boot" viewBox="0 0 20 14" width="15" height="11" aria-label="assist"><path fill="#e6efe9" ' +
+  'd="M3 1h5l1 4c2 1 5 1.6 8 2.2 1.6.3 2.5 1.5 2.5 2.8v.8H1.2C.6 10.8.3 10 .6 9.2L3 1z"/><path fill="#3fd46b" ' +
+  'd="M8.4 3.2l1.2 1.6M6.9 3.6l1.3 1.7"/><path stroke="#0b0f0c" stroke-width=".9" d="M5 6.5l6.5 1.4"/>' +
+  '<g fill="#e6efe9"><rect x="2" y="11" width="1.8" height="2.2" rx=".5"/><rect x="6" y="11" width="1.8" height="2.2" rx=".5"/>' +
+  '<rect x="11" y="11" width="1.8" height="2.2" rx=".5"/><rect x="15.5" y="11" width="1.8" height="2.2" rx=".5"/></g></svg>';
 const moreState = () => Object.assign({ open: false, tab: 'stats' }, load('kdsScoreMore', {}));
 const moreEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function moreParse(d, g) {
@@ -3333,7 +3339,7 @@ function moreDraw(root) {
   const line = pos => /^G/.test(pos) ? 0 : /B$|^CD|^CB|^SW/.test(pos) ? 1 : /^F|^CF|^ST/.test(pos) ? 4 : /^AM|^LW$|^RW$/.test(pos) ? 3 : 2;
   const marks = p => p.plays.map(x => {
     if (x.goal) return `<span class="mk">⚽${moreEsc(x.min)}${x.pen ? ' pen' : ''}${x.og ? ' og' : ''}</span>`;
-    if (x.assist) return `<span class="mk"><b class="as">A</b>${moreEsc(x.min)}</span>`;
+    if (x.assist) return `<span class="mk" title="Assist">${bootSvg}${moreEsc(x.min)}</span>`;
     if (x.r) return `<span class="mk">🟥${moreEsc(x.min)}</span>`;
     if (x.y) return `<span class="mk">🟨${moreEsc(x.min)}</span>`;
     if (x.sub) return p.start ? `<span class="mk off">▼${moreEsc(x.min)}</span>` : `<span class="mk on">▲${moreEsc(x.min)}</span>`;
@@ -3341,17 +3347,23 @@ function moreDraw(root) {
   }).join('');
   const person = p => `<div class="pl${!p.start && !p.on ? ' bench' : ''}"><span class="no">${moreEsc(p.n)}</span>` +
     `<span class="nm">${moreEsc(swapText(p.name))}${marks(p)}</span></div>`;
-  const team = t => {
-    const xi = t.players.filter(p => p.start).sort((a, b) => line(a.pos) - line(b.pos) || a.place - b.place);
-    const subs = t.players.filter(p => !p.start).sort((a, b) => (b.on - a.on));
-    return `<div class="tm"><div class="th">${moreEsc(swapText(t.name))}${t.formation ? ' <span>' + moreEsc(t.formation) + '</span>' : ''}</div>` +
-      xi.map(person).join('') + (subs.length ? '<div class="subs">Subs</div>' + subs.map(person).join('') : '') + '</div>';
+  // (2.27) one grid for both teams, a row each for the names, the XIs and the subs, so both Subs headings sit level
+  const lineups = () => {
+    const parts = [sum.home, sum.away].map(t => ({
+      head: `<div class="th">${moreEsc(swapText(t.name))}${t.formation ? ' <span>' + moreEsc(t.formation) + '</span>' : ''}</div>`,
+      xi: t.players.filter(p => p.start).sort((a, b) => line(a.pos) - line(b.pos) || a.place - b.place),
+      subs: t.players.filter(p => !p.start).sort((a, b) => (b.on - a.on))
+    }));
+    const anySubs = parts.some(x => x.subs.length);
+    return parts.map(x => x.head).join('') +
+      parts.map(x => `<div>${x.xi.map(person).join('')}</div>`).join('') +
+      (anySubs ? parts.map(x => `<div>${x.subs.length ? '<div class="subs">Subs</div>' + x.subs.map(person).join('') : ''}</div>`).join('') : '');
   };
   box.innerHTML = `<button class="mtog">${st.open ? '▴' : '▾'} ${hasLineups && hasStats ? 'Line-ups &amp; stats' : hasLineups ? 'Line-ups' : 'Stats'}</button>` +
     (st.open ? `<div class="mbody">` +
       (hasStats && hasLineups ? `<div class="mtabs"><button data-t="stats"${tab === 'stats' ? ' class="on"' : ''}>Stats</button>` +
         `<button data-t="lineups"${tab === 'lineups' ? ' class="on"' : ''}>Line-ups</button></div>` : '') +
-      (tab === 'stats' ? `<div class="stats">${statRows()}</div>` : `<div class="lineups">${team(sum.home)}${team(sum.away)}</div>`) +
+      (tab === 'stats' ? `<div class="stats">${statRows()}</div>` : `<div class="lineups">${lineups()}</div>`) +
       (sum.venue || sum.crowd ? `<div class="mfoot">${moreEsc(sum.venue)}${sum.venue && sum.crowd ? ' · ' : ''}${sum.crowd ? 'Crowd ' + sum.crowd : ''}</div>` : '') +
       `</div>` : '');
   box.querySelector('.mtog').addEventListener('click', () => {
@@ -3381,7 +3393,7 @@ const moreCss = `
       .sbar { display:flex; gap:3px; height:5px; margin-top:3px; }
       .sbar i { display:block; height:100%; border-radius:3px; min-width:2px; }
       .sbar .g1 { background:#3fd46b; } .sbar .g2 { background:#8a918c; }
-      .lineups { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+      .lineups { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:12px; align-items:start; }
       .th { font-size:12px; font-weight:bold; color:#fff; text-transform:uppercase; border-bottom:1px solid #2f5a3c;
         padding-bottom:3px; margin-bottom:4px; overflow-wrap:anywhere; }
       .th span { font-weight:normal; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
@@ -3390,8 +3402,7 @@ const moreCss = `
       .pl .nm { min-width:0; overflow-wrap:anywhere; }
       .pl.bench { opacity:.55; }
       .mk { white-space:nowrap; font-size:11px; margin-left:5px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; }
-      .mk .as { display:inline-block; font:bold 9px sans-serif; border:1px solid #9fb8a7; border-radius:3px; padding:0 2px;
-        margin-right:2px; vertical-align:1px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; }
+      .mk .boot { vertical-align:-1px; margin-right:2px; }
       .mk.off { color:#ff8a80; -webkit-text-fill-color:#ff8a80; }
       .mk.on { color:#7ee29b; -webkit-text-fill-color:#7ee29b; }
       .subs { font-size:11px; font-weight:bold; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin:8px 0 2px; text-transform:uppercase; }
@@ -6729,7 +6740,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.26</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.27</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
