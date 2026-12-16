@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.89
+// @version      1.90
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -598,6 +598,18 @@ const classicCss = `
     body .postbody .content [data-kds-qhead] { font-size:11px !important; }
     body h2, body h3, body h2 *, body h3 * { font-size:11px !important; }
     body h2, body h3 { padding:8px 5px !important; }
+  }
+  /* home page forum rows on wider screens: the name and description take the free room
+     (the forum's float layout left them 124px), Topics / Replies / Last Post at set widths */
+  @media (min-width: 700px) {
+    ul.topiclist:is(.forums, .forumsheader) dl { display:flex !important; }
+    ul.topiclist:is(.forums, .forumsheader) dl > dt { flex:1 1 auto !important; width:auto !important;
+      min-width:0 !important; margin-right:0 !important; float:none !important; }
+    ul.topiclist:is(.forums, .forumsheader) dl > dt .list-inner { margin-right:0 !important; padding-right:12px !important; }
+    ul.topiclist:is(.forums, .forumsheader) dl > dd.topics,
+    ul.topiclist:is(.forums, .forumsheader) dl > dd.posts { flex:0 0 80px !important; width:80px !important; float:none !important; }
+    ul.topiclist:is(.forums, .forumsheader) dl > dd.lastpost { flex:0 0 260px !important; width:260px !important;
+      float:none !important; box-sizing:border-box !important; padding-left:14px !important; }
   }
 `;
 
@@ -1760,7 +1772,11 @@ function classicTopicOptions() {
   // the strip it came from: no space left over
   const lane = wrap.closest('.topic-pagination-bar');
   if (lane) [lane, ...lane.querySelectorAll('.topic-pagination-lane')].forEach(el =>
-    set(el, { margin: '0', padding: '0', 'min-height': '0', height: 'auto' }));
+    set(el, { margin: '0', padding: '0', 'min-height': '0', height: 'auto', width: 'auto', 'max-width': 'none',
+              float: 'none', flex: '1 1 auto' }));
+  // (on desktop the forum keeps that bar narrower than the posts, so the pages stopped short of the right)
+  for (let el = wrap.parentElement; el && el !== lane && lane && lane.contains(el); el = el.parentElement)
+    set(el, { width: '100%', 'max-width': 'none' });
   // "Replies: 1067  Page 1 of 54  Subscribed" as one small line of text above
   document.querySelectorAll('.topic-overview-meta').forEach(meta => {
     set(meta, { display: 'block', margin: '4px 0', padding: '0', gap: '0', 'line-height': '1.6' });
@@ -5322,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.89</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.90</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

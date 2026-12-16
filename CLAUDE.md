@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 1.89. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 1.90. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -164,7 +164,7 @@ Current version: 1.89. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88 and 1.89
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89 and 1.90
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -443,3 +443,7 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   (the 2008 pictures' button runs from row 3 to 23, mine were 2 to 22, so they sat higher than ADD REPLY).
 1.89: :carrot: after Rangers / huns / sevco / zombies in fixture lists, My picks, the picks reminder and the scoreboard (see What it
   does). Checked on wkend1: "Hibernian 1 v 3 sevco 🥕", Cove Rangers (shown "Cove Sevco" by the user's word swap) left alone.
+1.90: Classic desktop: thread top's page numbers reach the right (the forum's .topic-pagination-bar is ~908px wide on desktop,
+  narrower than the posts: it and everything between it and the OPTIONS line now width 100% / auto). Home page forum rows
+  (ul.topiclist.forums / .forumsheader, 700px and wider): dl flex, dt flex 1 with no float margin (the forum's -538px margin
+  left descriptions 124px wide), Topics / Replies 80px, Last Post 260px, 12px gap after the description.
