@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      1.80
+// @version      1.81
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -507,11 +507,11 @@ const classicCss = `
   /* the New Poll arrow beside NEW TOPIC: the forum draws it white, unseen on the grey */
   .newtopic-button-container .caret::after, .specialbutton .caret::after
     { border-top-color:#003000 !important; }
-  /* members list: lime avatar column, the lighter box full height, lime line between members,
+  /* members list: lime avatar column, the lighter box full height, white line between members (across the column too),
      rank on its own line, flag top right, PM picture bottom right */
   ul.member-card-list li.member-row { display:flex !important; align-items:stretch !important; padding:0 !important;
     margin:0 !important; gap:0 !important; position:relative !important; background:#aed9a7 !important;
-    border:0 !important; border-bottom:3px solid #aed9a7 !important; min-height:0 !important; }
+    border:0 !important; border-bottom:2px solid #fff !important; min-height:0 !important; }
   ul.member-card-list li.member-row:last-child { border-bottom:0 !important; }
   ul.member-card-list li.member-row > .avatar-box { flex:0 0 auto !important; align-self:center !important;
     margin:0 12px !important; background:transparent !important; }
@@ -576,6 +576,11 @@ const classicCss = `
     { text-decoration:none !important; }
   body h2 a:not(.button):not(#x), body h3 a:not(.button):not(#x) { text-decoration:none !important; }
   body h2, body h3, body h2 *, body h3 * { font-size:16px !important; }
+  /* phones: as wide as the banner, no white strips down the sides */
+  @media (max-width: 899px) {
+    body { padding-left:0 !important; padding-right:0 !important; }
+    #inner-wrap { margin-left:6px !important; margin-right:6px !important; }
+  }
   @media (min-width: 900px) {
     body { max-width:1180px !important; margin:10px auto !important;
       border:1px solid #1e3a1e !important; padding-left:6px !important;
@@ -1188,13 +1193,16 @@ function classicBottom() {
       if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
       set(a, { color: '#fff', '-webkit-text-fill-color': '#fff', 'font-weight': 'bold', 'font-size': '10px',
         'text-decoration': 'none', padding: '0 5px', 'line-height': '18px', 'white-space': 'nowrap',
-        'border-right': i < items.length - 1 ? '1px solid #fff' : '0', display: 'inline-block' });
+        'border-right': i < items.length - 1 ? '1px solid #fff' : '0', display: 'inline-block',
+        // each line shared out evenly, no big gap at the end of the last one
+        'flex-grow': '1', 'text-align': 'center' });
       a.addEventListener('pointerenter', () => set(a, { 'background-color': '#000' }));
       a.addEventListener('pointerleave', () => set(a, { 'background-color': 'transparent' }));
       strip.appendChild(a);
     });
     set(strip, { 'background-color': '#629d68', border: '1px solid #000', padding: '3px 2px',
-                 margin: '0 0 10px', 'line-height': '18px' });
+                 margin: '0 0 10px', 'line-height': '18px', display: 'flex', 'flex-wrap': 'wrap',
+                 'align-items': 'center' });
     return strip;
   };
   const forums = bar([['All', '/'],
@@ -1976,6 +1984,9 @@ function classicCompactPosts() {
       av.querySelectorAll('*').forEach(el => set(el, { display: 'block', width: '100%', height: '100%',
         'background-size': 'cover', 'background-position': 'center', position: 'static', margin: '0',
         padding: '0', 'border-radius': '0', border: '0', outline: '0', 'box-shadow': 'none' }));
+      // the plain green trim, as on avatars everywhere else
+      const face = [...av.querySelectorAll('*')].reverse().find(el => !el.children.length) || av;
+      set(face, { outline: '2px solid #018749', 'outline-offset': '-2px' });
       author.prepend(av);
     }
     // "Older than dirt · 22K posts · 19,197 likes" beside the name
@@ -2250,7 +2261,20 @@ function classicSidebar() {
         list.before(row);
         row.append(sideIcon(oldButtons.user, 12, 13), list);
         set(list, { flex: '1', 'min-width': '0' });
+        row.dataset.kdsEdge = '1';
       }
+    }
+    // outbound links: the bird and the links on one wrapped line, not a line each
+    const icons = block.querySelector('.outbound-links-icons'), links = block.querySelector('.outbound-links-list');
+    if (icons && links) {
+      links.querySelectorAll('p.other-outbound-links').forEach(p => {
+        icons.appendChild(p);
+        set(p, { margin: '0', padding: '0', height: 'auto', 'min-height': '0', display: 'inline-flex',
+                 'align-items': 'center', gap: '4px' });
+      });
+      set(icons, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '6px 14px',
+                   margin: '0' });
+      set(links, { display: 'none' });
     }
     set(block, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
                  padding: '0', 'background-color': '#fff' });
@@ -2259,6 +2283,16 @@ function classicSidebar() {
     if (inner) {
       set(inner, { padding: '0' });
       [...inner.children].forEach(el => { if (el !== title) set(el, { padding: '6px' }); });
+    }
+    // the lime icon columns (who's online, statistics) run from the bar to the bottom edge
+    const edge = row => {
+      for (let e = row; e && e !== block; e = e.parentElement)
+        set(e, { padding: '0', margin: '0', 'align-items': 'stretch' });
+    };
+    const online = block.querySelector('[data-kds-edge]');
+    if (online) {
+      edge(online);
+      [...online.children].slice(1).forEach(el => set(el, { padding: '6px' }));
     }
     set(title, { 'background-color': '#629d68', 'background-image': 'none', color: '#fff',
                  '-webkit-text-fill-color': '#fff', 'font-weight': 'bold', 'letter-spacing': '1px',
@@ -2300,6 +2334,7 @@ function classicSidebar() {
     set(row, { display: 'flex', 'align-items': 'center', gap: '1px', 'background-color': '#fff' });
     stats.after(row);
     set(stats, { display: 'none' });
+    edge(row);
   });
 }
 
@@ -2817,9 +2852,9 @@ async function matchDay() {
 
 // ---------- Reactions shown with the forum's own smilies ----------
 const reactionKinds = { '👍': 'like', '❤': 'love', '😄': 'haha', '🤗': 'hug',
-                        '😮': 'wow', '😢': 'sad', '😡': 'angry' };
+                        '😮': 'wow', '😢': 'sad', '😡': 'angry', '👎': 'dislike' };
 const reactionNames = { like: '👍 Like', love: '❤️ Love', haha: '😄 Haha', hug: '🤗 Hug',
-                        wow: '😮 Wow', sad: '😢 Sad', angry: '😡 Angry' };
+                        wow: '😮 Wow', sad: '😢 Sad', angry: '😡 Angry', dislike: '👎 Dislike' };
 // first smiley code that exists on the forum is used, unless you pick one in Settings
 const reactionGuesses = {
   like: [':thumbsup:', ':thumbup:', ':up:'],
@@ -2829,7 +2864,10 @@ const reactionGuesses = {
   wow: [':shock:', ':shocked:', ':eek:', ':o', ':ohmy:', ':wow:', ':surprised:'],
   sad: [':cry:', ':sad:', ':(', ':greet:', ':crying:', ':tears:'],
   angry: [':mad:', ':angry:', ':rant:', ':x', ':evil:', ':furious:'],
+  dislike: [':thumbsdown:', ':thumbdown:', ':thumbsdn:', ':down:', ':no:', ':nono:', ':booo:', ':boo:'],
 };
+// smilies drawn small inside their picture, shown a size up
+const bigSmilies = [':wub:', ':thumbsup:', ':there:'];
 
 // the forum's smilies, { ':lol:': 'https://...gif' }, kept for a week
 function smileyList() {
@@ -2868,17 +2906,35 @@ function fetchSmilies(force) {
   return smileyFetch;
 }
 
-function reactionSmiley(kind, list) {
+function reactionCode(kind, list) {
   const picked = (cfg.reactionPicks || {})[kind];
   if (picked === 'emoji') return '';
-  if (picked && list[picked]) return list[picked];
-  const code = (reactionGuesses[kind] || []).find(c => list[c]);
+  if (picked && list[picked]) return picked;
+  return (reactionGuesses[kind] || []).find(c => list[c]) || '';
+}
+function reactionSmiley(kind, list) {
+  const code = reactionCode(kind, list);
   return code ? list[code] : '';
+}
+
+// the boxes round the "x likes this post" lines and the reaction counts taken away (every theme)
+function reactionBoxes() {
+  document.querySelectorAll('.like-count .box, .reaction-summary, .reaction-summary-list > *').forEach(b => {
+    if (b.dataset.kdsNobox) return;
+    b.dataset.kdsNobox = '1';
+    set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
+             'border-radius': '0', 'padding-left': '0', 'padding-right': '6px' });
+  });
+  // the forum's own dislike thumb is blue: green until a smiley replaces it
+  document.querySelectorAll('.award-icon.dislike').forEach(i => {
+    if (!i.dataset.kdsSmiley) set(i, { filter: 'hue-rotate(-75deg)' });
+  });
 }
 
 // The forum's own code fills these spans with the emoji (and refills them if they're
 // emptied), so the emoji is left in place, made invisible, and the smiley drawn behind it.
 function reactionSmilies() {
+  reactionBoxes();
   if (!cfg.oldReactions) return;
   const list = smileyList();
   if (!Object.keys(list).length) {
@@ -2892,12 +2948,21 @@ function reactionSmilies() {
     const char = span.textContent.trim().replace(/\uFE0F/g, '');
     const kind = reactionKinds[char] || span.dataset.reactionEmoji;
     if (!reactionNames[kind]) return;
-    const src = reactionSmiley(kind, list);
+    drawSmiley(span, kind, list);
+  });
+  // the "x dislikes this post" line's thumb (a picture, not an emoji)
+  document.querySelectorAll('.award-icon.dislike').forEach(i => drawSmiley(i, 'dislike', list));
+}
+
+function drawSmiley(span, kind, list) {
+    const code = reactionCode(kind, list), src = code ? list[code] : '';
     if (!src || span.dataset.kdsSmiley === src) return;
     span.dataset.kdsSmiley = src;
     span.title = reactionNames[kind].replace(/^\S+\s/, '');
     // a real box, so it can't shrink to nothing once the emoji text is made size 0
-    const px = span.classList.contains('reaction-picker-emoji') ? '34px' : '20px';
+    // (a size up for the smilies that are small inside their picture)
+    const base = span.classList.contains('reaction-picker-emoji') ? 34 : 20;
+    const px = Math.round(base * (bigSmilies.includes(code) ? 1.35 : 1)) + 'px';
     set(span, { display: 'inline-block', width: px, height: px, 'line-height': px,
                 'vertical-align': 'middle', overflow: 'hidden', opacity: '1', visibility: 'visible',
                 'flex': '0 0 ' + px });
@@ -2905,8 +2970,7 @@ function reactionSmilies() {
                 'background-position': 'center', 'background-size': 'contain',
                 'background-color': 'transparent', 'font-size': '0', color: 'transparent',
                 '-webkit-text-fill-color': 'transparent', 'text-shadow': 'none',
-                'min-width': '20px', 'min-height': '20px' });
-  });
+                'min-width': '20px', 'min-height': '20px', filter: 'none' });
 }
 
 // ---------- My pinned topics ----------
@@ -4869,7 +4933,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 1.80</span></div>
+      <div class="head"><b>Settings</b><span>Version 1.81</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5457,6 +5521,10 @@ fixes.textContent = `
   .search-box input.search { min-width:0 !important; flex:1 1 auto !important; width:auto !important;
     font-family:inherit !important; }
   .search-box input.search::placeholder { font-family:inherit !important; }
+  /* the logo in the forum's top bar: no box round it and no switcher arrow (tapping it only reloaded) */
+  #navbar_home .logo-pic-box, #navbar_home .logo-pic-box.showTTIDForums-bg { border:0 !important;
+    box-shadow:none !important; background-color:transparent !important; }
+  #navbar_home .logo-pic-box .topbar-switcher-chevron { display:none !important; }
 `;
 // the forum's top bar (logo, search, account picture) can go: the banner takes you home,
 // the search is in each forum, and ☰ has an Account button for the forum's account panel
