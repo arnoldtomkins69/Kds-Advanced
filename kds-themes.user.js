@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.17
+// @version      2.18
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -203,6 +203,7 @@ const cfg = Object.assign({
   lastRead: true,       // offer a way back to where I got to in a thread
   collapseLong: true,   // fold very long posts with a "Show more" button
   fixtures: true,       // midweek / weekend fixture lists as tidy day-by-day boxes
+  crests: true,         // club crests (ESPN) beside the teams in fixture lists and my picks
   koZone: 'uk',         // fixture kick-off times shown in: 'uk' (as posted), 'local' (the phone's) or a place
   koHideUk: false,      // with another zone picked: leave out the "(15:00 UK)" line
   sportPanels: true,    // the week's games (ESPN) at the top of the NFL thread
@@ -2592,6 +2593,75 @@ function teamNodes(raw) {
   return [name, img];
 }
 
+// club crests (blue allowed, the user's choice) from ESPN's team list for each league: one small reply per league
+// (1-4KB), kept a week in localStorage kdsCrests; a team is looked for in its heading's league first, then these
+const crestLeagues = ['sco.1', 'sco.2', 'sco.3', 'sco.4', 'sco.cis', 'sco.tennents', 'eng.1', 'eng.2', 'eng.3', 'eng.4',
+  'eng.5', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'ned.1', 'por.1'];
+const crestMem = {}, crestKnown = {};
+function crestTeams(league) {
+  if (crestMem[league]) return crestMem[league];
+  const all = load('kdsCrests', {});
+  const kept = all[league];
+  if (kept && Date.now() - kept.at < 7 * 864e5) return crestMem[league] = Promise.resolve(kept.t);
+  return crestMem[league] = fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + league + '/teams')
+    .then(r => r.ok ? r.json() : null).then(d => {
+      const teams = (((((d || {}).sports || [])[0] || {}).leagues || [])[0] || {}).teams || [];
+      const path = (t, dark) => {
+        const l = (t.logos || []).find(x => (x.rel || []).includes('dark') === dark) || (t.logos || [])[0] || {};
+        return ((l.href || '').match(/^https:\/\/a\.espncdn\.com(\/i\/[^?]+\.png)$/) || [])[1] || '';
+      };
+      const t = teams.map(x => x.team || {}).filter(x => x.id).map(x =>
+        [[x.displayName, x.shortDisplayName, x.name, x.location].filter(Boolean).join('|'), path(x, false), path(x, true)]);
+      if (d) { const now = load('kdsCrests', {}); now[league] = { at: Date.now(), t }; save('kdsCrests', now); }
+      return t;
+    }).catch(() => { delete crestMem[league]; return []; });
+}
+// the crest for a team name (the real name, before word swaps): the best match in its league, else the others
+async function crestFind(name, league) {
+  const leagues = [...new Set([league, ...crestLeagues].filter(l => l && l !== 'all'))];
+  const lists = await Promise.all(leagues.map(crestTeams));
+  let best = null;
+  lists.forEach((list, i) => list.forEach(([names, logo, dark]) => {
+    // (a loose match, "Hull" for "Hull City", only in the heading's own league; elsewhere every word must match,
+    // so the A-League's "Newcastle Jets" doesn't get Newcastle United's crest)
+    const own = i === 0 && league && league !== 'all';
+    const like = teamLike(name, { names: names.split('|') }) + (own ? 0.01 : 0);
+    if (like >= (own ? 0.75 : 1) && logo && (!best || like > best.like)) best = { like, logo, dark, name: names.split('|')[0] };
+  }));
+  return best;
+}
+// a crest picture for a team, filled in once found (and straight away when already known); nothing if none
+function crestImg(raw, league) {
+  if (!cfg.crests || !raw) return [];
+  const img = document.createElement('img');
+  img.className = 'crest';
+  img.alt = '';
+  const dark = current === 'Midnight' || current === 'Black';
+  const key = (league || '') + '|' + raw;
+  const put = c => {
+    if (!c) { img.remove(); return; }
+    img.src = 'https://a.espncdn.com/combiner/i?img=' + (dark && c.dark || c.logo) + '&w=40&h=40';
+    img.dataset.team = c.name || '';
+    img.onerror = () => img.remove();
+  };
+  if (key in crestKnown) { if (!crestKnown[key]) return []; put(crestKnown[key]); return [img]; }
+  img.style.visibility = 'hidden';
+  crestFind(raw, league).then(c => { crestKnown[key] = c; img.style.visibility = ''; put(c); });
+  return [img];
+}
+// the crest and the team's name, the crest kept on the same line as the name's first word
+function crestTeam(raw, league) {
+  const crest = crestImg(raw, league), nodes = teamNodes(raw);
+  if (!crest.length) return nodes;
+  const m = /^(\S+)(.*)$/s.exec(nodes[0]);
+  if (!m) return [...crest, ...nodes];
+  const glue = document.createElement('span');
+  glue.style.whiteSpace = 'nowrap';
+  glue.append(crest[0], m[1]);
+  return [glue, m[2], ...nodes.slice(1)];
+}
+const crestCss = '.crest { width:16px; height:16px; object-fit:contain; vertical-align:-3px; margin-right:4px; display:inline-block; }';
+
 function addEmote(box) {
   const show = src => {
     const img = document.createElement('img');
@@ -3699,6 +3769,7 @@ function buildFixtures(box, items) {
     .m.done .teams .win { opacity:.85; }
     .m.done .teams .lose, .m.done .teams .vs { opacity:.5; }
     .teams { font-size:13px; }
+    ${crestCss}
     .tv { margin-top:3px; font-size:11px; line-height:1.7; }
     .tv:empty { display:none; }
     .tv img { max-height:18px; vertical-align:middle; }
@@ -3817,7 +3888,7 @@ function buildFixtures(box, items) {
     star.setAttribute('aria-label', 'Add to my picks');
     const mid = make('div', 'mt');
     const teamsLine = make('div', 'teams');
-    teamsLine.append(...teamNodes(it.home), ' v ', ...teamNodes(it.away));
+    teamsLine.append(...crestTeam(it.home, espnLeague(comp)), ' v ', ...crestTeam(it.away, espnLeague(comp)));
     mid.append(teamsLine);
     const tv = make('div', 'tv');
     if (it.rest) tv.append(fxCopy(it.line, it.rest));
@@ -3906,7 +3977,7 @@ function buildFixtures(box, items) {
       const b = make('button', 'pkgo');
       b.type = 'button';
       g.pickTeams = make('span', 'teams');
-      g.pickTeams.append(...teamNodes(g.home), ' v ', ...teamNodes(g.away));
+      g.pickTeams.append(...crestTeam(g.home, g.league), ' v ', ...crestTeam(g.away, g.league));
       b.append(g.pickTeams);
       const shown = koTimes(+g.start, g.time);
       // the posted day, unless the time there already says its own (another day there)
@@ -4040,11 +4111,11 @@ function buildFixtures(box, items) {
         };
         const line = g.row.querySelector('.teams');
         line.textContent = '';
-        line.append(side([...teamNodes(g.home), ' ' + hs], hs, as), make('span', 'vs', ' v '),
-          side([as + ' ', ...teamNodes(g.away)], as, hs));
+        line.append(side([...crestTeam(g.home, g.league), ' ' + hs], hs, as), make('span', 'vs', ' v '),
+          side([as + ' ', ...crestTeam(g.away, g.league)], as, hs));
         if (g.pickTeams) {
           g.pickTeams.textContent = '';
-          g.pickTeams.append(...teamNodes(g.home), ' ' + hs + ' v ' + as + ' ', ...teamNodes(g.away));
+          g.pickTeams.append(...crestTeam(g.home, g.league), ' ' + hs + ' v ' + as + ' ', ...crestTeam(g.away, g.league));
         }
       }
       const st = g.row.querySelector('.st');
@@ -4362,6 +4433,7 @@ function picksReminder(test) {
     .row + .row, .cp + .row, .row + .cp { border-top:1px solid ${rule}; }
     a { flex:1; display:flex; align-items:center; gap:8px; color:inherit; text-decoration:none; min-width:0; }
     .mid { flex:1; min-width:0; }
+    ${crestCss}
     .who { display:block; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .bet { display:block; font-size:11px; margin-top:1px; }
     .st { margin-left:auto; white-space:nowrap; font-size:11px; }
@@ -4424,8 +4496,8 @@ function picksReminder(test) {
       const mid = make('span', 'mid');
       const home = swapText(p.home || ''), away = swapText(p.away || '');
       const who = make('span', 'who');
-      if (p.home && p.away) who.append(...teamNodes(p.home), has ? ' ' + p.words[2] + ' v ' + p.words[3] + ' ' : ' v ',
-        ...teamNodes(p.away));
+      if (p.home && p.away) who.append(...crestTeam(p.home, p.league), has ? ' ' + p.words[2] + ' v ' + p.words[3] + ' ' : ' v ',
+        ...crestTeam(p.away, p.league));
       else who.textContent = swapText(p.label || '');
       mid.append(who);
       if (p.bet) {
@@ -6229,7 +6301,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.17</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.18</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -6250,6 +6322,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="noTapatalk"> Remove "Sent from Tapatalk" text</label>
         <label class="check"><input type="checkbox" id="collapseLong"> Fold very long posts (tap "Show more")</label>
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
+        <label class="check"><input type="checkbox" id="crests"> Club crests beside the teams in fixture lists</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
         <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA, NHL, F1 and tennis threads in Sport (games, live scores, standings)</label>
@@ -6312,7 +6385,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'koHideUk', 'sportPanels'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;

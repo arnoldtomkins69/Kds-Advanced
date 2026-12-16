@@ -2,12 +2,12 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.17. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.18. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
 - Always give me or commit the whole script, never pieces to paste in. Editing on a phone is a pain.
-- No theme may contain blue. Exceptions I asked for: the old Twitter bird in Classic keeps its real blue, the NFL games panel shows the teams' real logos, the F1 panel shows drivers' flags and the team badges, and the tennis panel shows players' flags.
+- No theme may contain blue. Exceptions I asked for: the old Twitter bird in Classic keeps its real blue, the NFL games panel shows the teams' real logos, the F1 panel shows drivers' flags and the team badges, the tennis panel shows players' flags, and fixture lists show club crests.
 - On every change, bump `@version` and the "Version x" label in the settings panel.
 - Put install/update links in their own fenced code block (```), not inline, so the app
   shows a copy button.
@@ -245,6 +245,13 @@ Current version: 2.17. I use Violentmonkey on an Android phone, sometimes with t
   points, athlete.flag as a string), Men (ATP) / Women (WTA) chips, ▲▼ moves. Live format (Set n pill, no point score
   seen) guessed: no matches since Dec. Saved replies espn/tennis-atp_d20260710, tennis-wta_d20260710 (Wimbledon semi
   day), _rankings (render.js serves .../rankings as <sport>-<league>_rankings.json).
+- Club crests (2.18, setting crests in Posts and threads, on by default): a 16px crest before each team in fixture rows,
+  My picks and the picks reminder (crestTeam(): crest glued to the name's first word). From ESPN's team lists
+  site/v2/sports/soccer/<league>/teams (crestLeagues: Scottish 1-4 and cups, English 1-5, Europe's three, the big five
+  others), kept a week in localStorage kdsCrests; the heading's league first (loose match), then the rest (every word must
+  match, so "Newcastle Jets" doesn't get Newcastle United's). Pictures via ESPN's resizer, dark logos on Midnight/Black.
+  ESPN has no crests for some lower teams (East Kilbride, Clyde, Elgin, Spartans): no picture there. Saved lists:
+  Kds-Test-Pages espn/teams/<league>.json (render.js serves soccer/<league>/teams).
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -296,7 +303,7 @@ Current version: 2.17. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16 and 2.17
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17 and 2.18
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -618,3 +625,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.15: F1 panel: drivers' flags and the user's team badges.
 2.16: F1 team badges smaller and evened out (same area each, so wide ones don't look bigger).
 2.17: tennis panel in the tennis thread: the day's matches, the draw round by round, ATP / WTA rankings.
+2.18: club crests beside the teams in fixture lists, My picks and the picks reminder.

@@ -32,6 +32,13 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="22" fill="#888"/></svg>' });
     // ESPN score feeds: saved real replies in Kds-Test-Pages/espn/<league>_<date>.json (ESPN_DIR), else no games
     if (u.hostname === 'site.api.espn.com') {
+      // league team lists (club crests): Kds-Test-Pages/espn/teams/<league>.json
+      const tl = u.pathname.match(/soccer\/([^/]+)\/teams$/);
+      if (tl) {
+        const f = (process.env.ESPN_DIR || '/home/user/kds-test-pages/espn') + '/teams/' + tl[1] + '.json';
+        return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+          body: fs.existsSync(f) ? fs.readFileSync(f) : '{}' });
+      }
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);
       // other sports (games panel): <sport>-<league>_now.json, or _w<week>.json for another week
       const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/(scoreboard|standings|rankings)/);
