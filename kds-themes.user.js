@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.02
+// @version      2.03
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5338,7 +5338,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.02</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.03</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5661,34 +5661,27 @@ function openGame() {
     </style>
     <div class="wrap">
       <canvas></canvas>
-      <div class="items">
-        <button data-item="bar" class="on">🍫 Mars bar<small>points ×1</small></button>
-        <button data-item="pie">🥧 Pie<small>big · ×0.75</small></button>
-        <button data-item="cup">☕ Bovril<small>small · ×1.5</small></button>
-      </div>
       <button class="x" title="Close">✕</button>
       <div class="menu"><div class="card"></div></div>
       <input type="file" accept="image/*" multiple>
     </div>`;
   const wrap = root.querySelector('.wrap'), canvas = root.querySelector('canvas'),
         menu = root.querySelector('.menu'), card = root.querySelector('.card'),
-        fileInput = root.querySelector('input[type=file]'), itemBar = root.querySelector('.items');
+        fileInput = root.querySelector('input[type=file]');
   const ctx = canvas.getContext('2d');
   document.body.appendChild(host);
   const oldOverflow = document.documentElement.style.overflow;
   document.documentElement.style.setProperty('overflow', 'hidden', 'important');
 
+  // since 2.03 there's no choosing: every throw is the same, it just goes Mars bar, pie, Bovril, Mars bar...
   const items = {
     bar: { time: 0.4, reach: 1, points: 1, splat: '#4a2a14' },
-    pie: { time: 0.52, reach: 1.35, points: 0.75, splat: '#d9a441' },
-    cup: { time: 0.32, reach: 0.8, points: 1.5, splat: '#5b3316' }
+    pie: { time: 0.4, reach: 1, points: 1, splat: '#d9a441' },
+    cup: { time: 0.4, reach: 1, points: 1, splat: '#5b3316' }
   };
+  const itemOrder = ['bar', 'pie', 'cup'];
   let item = 'bar';
-  root.querySelectorAll('[data-item]').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    item = b.dataset.item;
-    root.querySelectorAll('[data-item]').forEach(o => o.classList.toggle('on', o === b));
-  });
+  const nextItem = () => { item = itemOrder[(itemOrder.indexOf(item) + 1) % itemOrder.length]; };
 
   // ---- my pictures for faces ----
   let faceUrls = load('kdsGameFaces', []);
@@ -5965,8 +5958,8 @@ function openGame() {
     canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
     U = Math.min(W / 22, H / 30);
     standTop = U * 3.2;
-    // the thrower's hand sits just above the item buttons, the advertising board above it
-    handY = H - itemBar.offsetHeight - 8 * k - U * 1.4;
+    // the thrower's hand near the bottom, the advertising board above it
+    handY = H - 8 * k - U * 2.6;
     standBottom = handY - U * 4.4;
     layout(keep);
   }
@@ -6114,7 +6107,7 @@ function openGame() {
       card.innerHTML = `<h2>Full time!</h2><div class="big">${score}</div>
         <p>${hits} hits from ${throws} throws${throws ? ' (' + Math.round(hits / throws * 100) + '%)' : ''}</p>
         <p>${isBest ? '🏆 New best!' : 'Best: <b>' + b + '</b>'}</p>
-        ${boardHits.some(n => n) ? '<p><b>The board</b>' + (sacked(boss) ? ' 🏆 all sacked!' : '') + '<br>' + board.filter(m => boardHits[m.id])
+        ${boardHits.some(n => n) ? '<p><b>The board</b>' + (sacked(boss) ? ' 🏆 The battle is over, the rebels have won!' : '') + '<br>' + board.filter(m => boardHits[m.id])
           .map(m => m.title + ': ' + (sacked(m) ? 'sacked' : boardHits[m.id] + (boardHits[m.id] > 1 ? ' hits' : ' hit'))).join('<br>') + '</p>' : ''}
         <button class="go">Play again</button><button class="plain shut">Close</button>`;
     }
@@ -6160,6 +6153,7 @@ function openGame() {
     ({ tx, ty } = assist(tx, ty, item));
     const ox = W / 2 + (tx - W / 2) * 0.2, oy = handY - U * 0.5;
     shots.push({ ox, oy, tx, ty: Math.max(standTop, ty), t: 0, kind: item, spin: Math.random() < 0.5 ? 1 : -1 });
+    nextItem();
   }
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault();
@@ -6204,6 +6198,7 @@ function openGame() {
     if (ty > standBottom) {
       throws++; combo = 0;
       wallSplats.push({ x: tx, y: Math.min(ty, H - U * 3), c: items[item].splat, t: performance.now() / 1000, r: U * 0.8, grass: true });
+      nextItem();
       return;
     }
     throwAt(tx, ty);
@@ -6261,10 +6256,10 @@ function openGame() {
   function sackedOne(m, now) {
     const left = board.filter(b => !b.rank && !sacked(b)).length;
     extra += m.rank === 'boss' ? 0 : m.rank === 'sub' ? 10 : 5;
-    if (m === boss) banner = { text: 'The whole board is sacked!', sub: '🏆 +200', t: now, c: '#ffd54a' };
+    if (m === boss) banner = { text: 'The battle is over,', sub: 'the rebels have won! 🏆', t: now, c: '#ffd54a', d: 4, big: true };
     else if (m === sub) banner = { text: m.title + ' sacked! +10s', sub: 'Here comes the boss: ' + boss.title, t: now, c: '#ff6b5e' };
-    else if (!left) banner = { text: sub.title + ' is back as chairman!', sub: m.title + ' sacked! +5s', t: now, c: '#ffd54a', d: 3.2 };
-    else banner = { text: m.title + ' sacked! +5s', sub: left + ' to go, then the bosses', t: now, c: '#fff' };
+    else if (!left) banner = { text: 'The board has been cleared', sub: "but they've brought Lawwell back", t: now, c: '#ffd54a', d: 3.5, big: true };
+    else banner = { text: m.title + ' sacked! +5s', sub: left + ' to go', t: now, c: '#fff' };
     // a boss due on comes straight on, at the end of the middle row
     const next = boardUp()[0];
     if (next && next.rank) {
@@ -6605,7 +6600,7 @@ function openGame() {
     // advertising board (its words slide along) and grass
     ctx.fillStyle = '#018749'; ctx.fillRect(0, standBottom, W, U * 1.6);
     ctx.fillStyle = '#fff'; ctx.font = 'bold ' + U * 0.95 + 'px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    const words = 'KERRYDALE STREET  ·  HAIL HAIL  ·  ', ww = ctx.measureText(words).width;
+    const words = 'SACK THE BOARD  ·  ', ww = ctx.measureText(words).width;
     for (let bx = -((now * U * 2) % ww); bx < W; bx += ww) ctx.fillText(words, bx, standBottom + U * 0.82);
     const grass = standBottom + U * 1.6;
     for (let k = 0; k < 8; k++) {
@@ -6651,7 +6646,8 @@ function openGame() {
     ctx.font = 'bold ' + U * 0.9 + 'px sans-serif'; ctx.lineWidth = U * 0.25; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
     for (const p of pops) {
       const age = now - p.t, half = Math.min(W / 2, ctx.measureText(p.text).width / 2 + U * 0.4);
-      const px = Math.min(W - half, Math.max(half, p.x)), py = p.y - age * U * 2;
+      // kept below the score line at the top
+      const px = Math.min(W - half, Math.max(half, p.x)), py = Math.max(U * 3, p.y) - age * U * 2 * (p.y > U * 4 ? 1 : 0.3);
       ctx.globalAlpha = Math.max(0, 1 - age / 1.1);
       ctx.strokeText(p.text, px, py);
       ctx.fillStyle = p.c; ctx.fillText(p.text, px, py);
@@ -6678,7 +6674,8 @@ function openGame() {
         const w = ctx.measureText(txt).width; if (w > W * 0.94) ctx.font = (bold ? 'bold ' : '') + size * W * 0.94 / w + 'px sans-serif'; };
       fit(banner.text, Math.min(U * 1.3, W / 18), true); ctx.fillStyle = banner.c;
       ctx.fillText(banner.text, W / 2, by - U * 0.55);
-      fit(banner.sub, Math.min(U * 0.95, W / 24), false); ctx.fillStyle = '#fff';
+      // the big ones (board cleared, the battle won) in two lines the same size
+      fit(banner.sub, banner.big ? Math.min(U * 1.3, W / 18) : Math.min(U * 0.95, W / 24), banner.big); ctx.fillStyle = banner.big ? banner.c : '#fff';
       ctx.fillText(banner.sub, W / 2, by + U * 0.75);
       ctx.globalAlpha = 1;
     }
