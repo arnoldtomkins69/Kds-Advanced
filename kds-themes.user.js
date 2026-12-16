@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.13
+// @version      2.14
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -4885,11 +4885,21 @@ const sportFeeds = [
     level: 3, hockey: true, pairsWord: 'First round if it ended today',
     clinch: { x: 'clinched a playoff place', y: 'clinched the division', z: 'clinched the conference',
       p: "clinched the Presidents' Trophy", e: 'eliminated' },
-    legend: "x playoff place · y division · z conference · p Presidents' Trophy · e eliminated" }
+    legend: "x playoff place · y division · z conference · p Presidents' Trophy · e eliminated" },
+  // F1: one Grand Prix weekend at a time (‹ › along ESPN's calendar), drivers' and constructors' championships
+  { id: 'f1', name: 'F1', icon: '🏁', path: 'racing/f1', title: /\bF1\b|\bFormula (1|One)\b/i, mode: 'race' }
 ];
 const sportState = {};   // feed id -> { data, week, type, at }
+// only threads in the Sport forum (f19, or a forum under it): a thread elsewhere with "NFL" or "F1" in its title is left alone
+function inSportForum() {
+  const crumbs = [...document.querySelectorAll('.breadcrumbs .crumb[data-forum-id], .crumb[data-forum-id]')].map(c => c.dataset.forumId);
+  if (crumbs.length) return crumbs.includes('19');
+  const f = document.querySelector('input[name="forum_id"]');
+  if (f) return f.value === '19';
+  return /\bsport-f19\b|[?&]f=19\b/.test(location.href) || !!document.querySelector('.breadcrumbs a[href*="sport-f19"]');
+}
 function sportFeed() {
-  if (!cfg.sportPanels || !threadId) return null;
+  if (!cfg.sportPanels || !threadId || !inSportForum()) return null;
   const bar = document.querySelector('h2.topic-title');
   const title = tidy((bar || document.querySelector('title') || {}).textContent || '');
   return sportFeeds.find(f => f.title.test(title)) || null;
@@ -4930,6 +4940,7 @@ async function sportFetch(feed, pick) {
 // standings: conferences > divisions > teams, from ESPN's standings feed (level=3 gives the divisions; each team
 // also carries its playoff seed in the conference and a clinched / eliminated letter)
 async function sportStandFetch(feed) {
+  if (feed.mode === 'race') return f1StandFetch(feed);
   const r = await fetch('https://site.api.espn.com/apis/v2/sports/' + feed.path + '/standings' + (feed.level ? '?level=' + feed.level : ''), { cache: 'no-store' });
   if (!r.ok) throw new Error('ESPN ' + r.status);
   const json = await r.json();
@@ -4949,6 +4960,26 @@ async function sportStandFetch(feed) {
     divs: (c.children && c.children.length ? c.children : [c]).map(d => ({ name: d.name || '', abbr: d.abbreviation || '',
       teams: ((d.standings || {}).entries || []).map(team).sort((a, b) => a.seed - b.seed) }))
   }));
+}
+// F1: drivers' and constructors' tables, each with the points from every round (stats named AUS, CHN ...; ' ' = not run)
+async function f1StandFetch(feed) {
+  const r = await fetch('https://site.api.espn.com/apis/v2/sports/' + feed.path + '/standings', { cache: 'no-store' });
+  if (!r.ok) throw new Error('ESPN ' + r.status);
+  const json = await r.json();
+  const list = c => ((c && c.standings || {}).entries || []).map(e => {
+    const who = e.athlete || e.team || {}, rounds = [];
+    let pos = 99, pts = '';
+    (e.stats || []).forEach(x => {
+      const v = x.displayValue != null ? String(x.displayValue) : '';
+      if (x.name === 'rank') pos = +v || 99;
+      else if (x.name === 'championshipPts' || x.name === 'points') pts = v;
+      else if (x.name !== 'overall' && /^[A-Z]{2,4}$/.test(x.name) && v.trim()) rounds.push([x.name, v]);
+    });
+    return { id: who.id, name: who.displayName || who.name || '?', pos, pts, rounds };
+  }).sort((a, b) => a.pos - b.pos);
+  const kids = json.children || [];
+  return { f1: true, drivers: list(kids.find(c => /driver/i.test(c.name || '')) || kids[0]),
+    teams: list(kids.find(c => /constructor|team/i.test(c.name || '')) || kids[1]) };
 }
 async function sportStandings(feed, force) {
   const st = sportState[feed.id] = sportState[feed.id] || {};
@@ -5016,6 +5047,10 @@ function sportStatus(g, feed) {
   const p = sportPeriod(feed, g.period, g.playoff);
   return [p + (g.clock ? ' ' + g.clock : ''), 'live'];
 }
+// a Grand Prix without its sponsor ("Etihad Airways Abu Dhabi Grand Prix" -> "Abu Dhabi Grand Prix")
+function gpName(n) {
+  return String(n || '').replace(/^(Qatar Airways|Heineken|Aramco|Gulf Air|STC|Crypto\.com|Lenovo|MSC Cruises|Pirelli|Moët & Chandon|AWS|TAG Heuer|Singapore Airlines|Etihad Airways|Louis Vuitton|Rolex|Formula 1|Emirates|Aramco|Grand Prix de|Santander)\s+/i, '');
+}
 // the name of a period: Q3 / P2, then OT, 2OT ... (the NHL's regular season: OT then a shootout, SO)
 function sportPeriod(feed, n, playoff) {
   const reg = feed.periods || 4;
@@ -5057,7 +5092,8 @@ async function sportPanel(pick) {
   if (sportTab(feed.id) !== 'games') sportStandings(feed);
   // again in a minute while a game is on or about to start (not while the page is hidden), else in 15
   clearTimeout(sportTimer);
-  const games = (st.data.events || []).map(sportGame);
+  const games = feed.mode === 'race' ? [].concat(...(st.data.events || []).map(ev => (ev.competitions || []).map(c => ({
+    state: ((c.status || {}).type || {}).state || 'pre', start: Date.parse(c.date) })))) : (st.data.events || []).map(sportGame);
   const soon = games.some(g => g.state === 'in' || (g.state === 'pre' && g.start - Date.now() < 15 * 6e4 &&
     Date.now() - g.start < 6 * 36e5));
   sportTimer = setTimeout(function again() {
@@ -5068,7 +5104,9 @@ async function sportPanel(pick) {
 function sportDraw(feed) {
   const st = sportState[feed.id];
   const d = st.data;
-  const games = (d.events || []).map(sportGame).sort((a, b) => a.start - b.start || (a.home.name > b.home.name ? 1 : -1));
+  const race = feed.mode === 'race';
+  const ev = race ? (d.events || [])[0] : null;
+  const games = race ? [] : (d.events || []).map(sportGame).sort((a, b) => a.start - b.start || (a.home.name > b.home.name ? 1 : -1));
   const t = themes[current];
   const dark = current === 'Midnight' || current === 'Black';
   const old = oldLook(), classic = current === 'Classic';
@@ -5098,10 +5136,27 @@ function sportDraw(feed) {
   const espnDate = d.kdsDay ? d.kdsDay.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
   const dayWord = espnDate ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
     .format(Date.parse(espnDate + 'T12:00Z')) : '';
-  const head = feed.icon + ' ' + feed.name + ' · ' + (dayMode ? dayWord || 'Today'
+  // F1: where this Grand Prix is in ESPN's calendar
+  const rcal = race ? ((d.leagues || [])[0] || {}).calendar || st.rcal || [] : [];
+  if (race && rcal.length) st.rcal = rcal;
+  const evId = ev ? String(ev.id) : '';
+  const found = evId ? rcal.findIndex(c => ((c.event || {}).$ref || '').includes('/events/' + evId + '?') || ((c.event || {}).$ref || '').endsWith('/events/' + evId)) : -1;
+  // (a round ESPN gives nothing for: the round asked for, so ‹ › still work)
+  const rIdx = found >= 0 ? found : st.pick && st.goIdx != null ? st.goIdx : -1;
+  const sessions = ev ? (ev.competitions || []).map(c => {
+    const type = ((c.status || {}).type || {});
+    return { id: 'f1' + c.id, start: Date.parse(c.date), kind: (c.type || {}).abbreviation || '', state: type.state || 'pre',
+      name: type.name || '', detail: type.detail || '', lap: (c.status || {}).period,
+      order: (c.competitors || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99))
+        .map(x => ({ pos: x.order, name: ((x.athlete || {}).displayName || (x.athlete || {}).shortName || '?') })),
+      tv: [].concat(...(c.broadcasts || []).map(b => b.names || [])).join(', ') };
+  }) : [];
+  const head = feed.icon + ' ' + feed.name + ' · ' + (race ? (ev ? gpName(ev.name).replace(/Grand Prix/, 'GP') : 'No race') : dayMode ? dayWord || 'Today'
     : label || (week ? feed.round + ' ' + week : 'This week'));
-  const nav = dayMode ? !!espnDate : weeks.length > 0;
-  const live = games.filter(g => g.state === 'in').length;
+  const nav = race ? rcal.length > 0 : dayMode ? !!espnDate : weeks.length > 0;
+  const prevOff = race ? rIdx <= 0 : !dayMode && weeks.indexOf(+week) <= 0;
+  const nextOff = race ? rIdx < 0 || rIdx >= rcal.length - 1 : !dayMode && weeks.indexOf(+week) >= weeks.length - 1;
+  const live = race ? sessions.filter(x => x.state === 'in').length : games.filter(g => g.state === 'in').length;
   const shut = !!sportFold(feed.id);
 
   let host = document.querySelector('kds-sport');
@@ -5190,7 +5245,53 @@ function sportDraw(feed) {
     '*': 'clinched the division and the first-round bye', e: 'eliminated' };
   const nameCell = tm => `<span class="tn">${logo(tm) ? `<img class="lg" src="${esc(logo(tm))}" data-full="${esc(dark && tm.logoDark || tm.logo)}" alt="" loading="lazy">` : '<span class="lg"></span>'}<span class="nm">${esc(tm.name)}</span>${tm.clinch ? `<span class="cl" title="${esc((feed.clinch || clinchWord)[tm.clinch] || '')}">${esc(tm.clinch)}</span>` : ''}</span>`;
   const legend = `<div class="legend">${esc(feed.legend || '')}</div>`;
+  // F1 weekend: the Grand Prix, then each session by day with its time, top three (▾ the full order)
+  const surname = n => String(n).replace(/^.*\s(?=\S+$)/, '');
+  const weekend = () => {
+    if (!ev) return '<div class="none">No race found.</div>';
+    const c = ev.circuit || {}, addr = c.address || {};
+    const where = [c.fullName, [addr.city, addr.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    const top = `<div class="gp"><b>${esc(gpName(ev.name))}</b>${rIdx >= 0 ? `<span class="rd">Round ${rIdx + 1} of ${rcal.length}</span>` : ''}
+      ${where ? `<div class="where">${esc(where)}</div>` : ''}</div>`;
+    const word = { FP1: 'Practice 1', FP2: 'Practice 2', FP3: 'Practice 3', Qual: 'Qualifying', SS: 'Sprint qualifying',
+      SQ: 'Sprint qualifying', SR: 'Sprint', Race: 'Race' };
+    let lastDay = '';
+    return top + sessions.map(x => {
+      const day = sportTime(x.start, { weekday: 'short', day: 'numeric', month: 'short' });
+      const bar = day !== lastDay ? `<div class="dy"><span>${esc(day)}${day === today ? '<span class="tag">Today</span>' : ''}</span></div>` : '';
+      lastDay = day;
+      const off = /cancel|postpon/i.test(x.name + x.detail);
+      const [time, uk] = koTimes(x.start, sportTime(x.start, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London' }));
+      const isRace = /^(Race|SR)$/.test(x.kind);
+      const ko = off ? `<span class="fin">${esc(x.detail || 'Cancelled')}</span>`
+        : x.state === 'in' ? `<span class="pill">${isRace && x.lap ? 'Lap ' + esc(x.lap) : 'Live'}</span>`
+        : x.state === 'post' ? `<span class="fin">${esc(time)}</span>${uk ? `<span class="uk">${esc(uk)}</span>` : ''}`
+        : `<span class="t">${esc(time)}</span>${uk ? `<span class="uk">${esc(uk)}</span>` : ''}<span class="in">${esc(fxStatus(x.start)[0].replace(/Live now|Finished/, 'Soon'))}</span>`;
+      const three = x.order.slice(0, 3).map(o => `<span class="p${o.pos === 1 && x.state === 'post' ? ' won' : ''}"><b>${esc(o.pos)}</b> ${esc(surname(o.name))}</span>`).join('');
+      const open = sportOpen.has(x.id) && x.order.length;
+      const more = open ? `<ol class="ord">${x.order.map(o => `<li><b>${esc(o.pos)}</b> ${esc(o.name)}</li>`).join('')}</ol>
+        ${isRace && x.state === 'post' && x.lap ? `<div class="where">${esc(x.lap)} laps</div>` : ''}
+        ${x.tv ? `<div class="where">US TV: ${esc(x.tv)}</div>` : ''}` : '';
+      return bar + `<div class="g${x.state === 'in' ? ' on' : ''}${open ? ' open' : ''}" data-id="${esc(x.id)}">
+        <button class="line"><div class="ko">${ko}</div>
+          <div class="teams"><div class="sn">${esc(word[x.kind] || x.kind)}</div>${three ? `<div class="three">${three}</div>` : ''}</div>
+          <span class="ar">${x.order.length ? (open ? '▴' : '▾') : ''}</span></button>
+        <div class="more">${more}</div></div>`;
+    }).join('') + (((ev.links || []).find(l => (l.rel || []).includes('summary')) || {}).href
+      ? `<div class="gp"><a class="espn" href="${esc(ev.links.find(l => (l.rel || []).includes('summary')).href)}" target="_blank" rel="noopener">Race page on ESPN ›</a></div>` : '');
+  };
+  // F1 tables: position, name, points and the gap to the leader; tap a row for the points round by round
+  const f1Table = (list, what) => {
+    const lead = +(list[0] || {}).pts || 0;
+    return `<div class="dy"><span>${esc(what)}</span></div><table class="st po"><tr class="th"><td></td><td></td><td>Pts</td><td>Gap</td></tr>
+      ${list.map(x => {
+        const key = 'f1t' + what[0] + x.id, open = sportOpen.has(key);
+        return `<tr class="tap" data-open="${esc(key)}"><td class="sd">${x.pos < 99 ? x.pos : ''}</td><td>${esc(x.name)} <span class="ar">${open ? '▴' : '▾'}</span></td><td><b>${esc(x.pts)}</b></td><td>${x.pos > 1 && lead ? '−' + (lead - (+x.pts || 0)) : ''}</td></tr>
+        ${open ? `<tr class="rr"><td></td><td colspan="3">${x.rounds.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v === '-' ? '0' : v)}</span>`).join(' ')}</td></tr>` : ''}`;
+      }).join('')}</table>`;
+  };
   const tables = () => {
+    if (race && st.stand && st.stand.f1) return f1Table(tab === 'table' ? st.stand.drivers : st.stand.teams, tab === 'table' ? "Drivers' championship" : "Constructors' championship");
     if (!st.stand) return `<div class="none">${st.standError ? 'Standings could not be loaded.' : 'Loading standings…'}</div>`;
     // NHL: each division by points, with games played, W-L-OT, points, last ten and streak
     if (tab === 'table' && feed.hockey) return st.stand.map(c => c.divs.map(dv => `<div class="dy"><span>${esc(dv.name)}</span></div>
@@ -5345,24 +5446,38 @@ function sportDraw(feed) {
     .pairs .bye { opacity:.7; font-size:11px; }
     .pairs .pl { font-size:10px; opacity:.6; text-transform:uppercase; letter-spacing:.5px; margin-top:4px; }
     table.st tr.cut td { border-bottom:2px solid ${fx.edge}; }
+    .gp { padding:7px 10px; border-top:1px solid ${pal.rule}; }
+    .gp .rd { margin-left:8px; font-size:11px; opacity:.65; }
+    .sn { font-weight:bold; }
+    .three { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:12px; opacity:.85; }
+    .three .p b { color:${pal.accent}; }
+    ol.ord { list-style:none; margin:0 0 6px; padding:0; columns:2; column-gap:14px; font-size:12px; }
+    ol.ord li { break-inside:avoid; padding:1px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    ol.ord b { display:inline-block; min-width:20px; color:${pal.accent}; }
+    table.st tr.tap { cursor:pointer; }
+    table.st tr.tap .ar { font-size:9px; opacity:.5; }
+    table.st tr.rr td { text-align:left; white-space:normal; font-size:11px; opacity:.8; border-top:0; padding-top:0; }
+    table.st tr.rr span { display:inline-block; margin:0 8px 2px 0; }
+    table.st tr.rr b { opacity:.7; font-weight:normal; }
     .legend { padding:6px 10px; font-size:10px; opacity:.6; border-top:1px solid ${pal.rule}; }
     @media (max-width:420px) { .more { padding-left:10px; } .ko { width:64px; } }`)}</style>
     <div class="sp${shut ? ' shut' : ''}">
       <div class="hd">
         <button class="ttl fold">${esc(head)}${live ? `<span class="tag">${live} LIVE</span>` : ''}</button>
-        ${nav && tab === 'games' ? `<button class="wk prev" ${!dayMode && weeks.indexOf(+week) <= 0 ? 'disabled' : ''} aria-label="Before">‹</button>
-        <button class="wk next" ${!dayMode && weeks.indexOf(+week) >= weeks.length - 1 ? 'disabled' : ''} aria-label="After">›</button>` : ''}
+        ${nav && tab === 'games' ? `<button class="wk prev" ${prevOff ? 'disabled' : ''} aria-label="Before">‹</button>
+        <button class="wk next" ${nextOff ? 'disabled' : ''} aria-label="After">›</button>` : ''}
         <button class="ar fold">${shut ? '▸' : '▾'}</button>
       </div>
       <div class="body">
-        <div class="tabs">${[['games', 'Games'], ['table', 'Standings'], ['playoffs', 'Playoffs']].map(([k, w]) =>
+        <div class="tabs">${(race ? [['games', 'Weekend'], ['table', 'Drivers'], ['playoffs', 'Teams']]
+          : [['games', 'Games'], ['table', 'Standings'], ['playoffs', 'Playoffs']]).map(([k, w]) =>
           `<button class="tab${tab === k ? ' on' : ''}" data-tab="${k}">${w}</button>`).join('')}</div>
         ${tab !== 'games' ? tables() + `<div class="foot"><span class="upd">${st.standAt ? 'ESPN · ' + sportTime(st.standAt, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>` : `
-        ${days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
+        ${race ? weekend() : days.map(dd => `<button class="dy" data-key="${esc(dd.key)}"><span>${esc(dd.day)}${dd.day === today ? '<span class="tag">Today</span>' : ''}</span>
           <span class="cnt">${dd.shut ? dd.games.length + (dd.games.length > 1 ? ' games' : ' game') + ' ▸' : '▾'}</span></button>${dd.shut ? '' : dd.games.map(row).join('')}`).join('')
           || `<div class="none">No games ${dayMode ? 'that day' : 'this week'}.</div>`}
         <div class="foot">${byes.length ? '<span>Bye: ' + esc(byes.join(', ')) + '</span>' : ''}
-          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to ' + (dayMode ? 'today' : 'this week') + '</button>' : ''}
+          ${st.pick ? '<button class="now" style="text-decoration:underline">Back to ' + (race ? 'the latest race' : dayMode ? 'today' : 'this week') + '</button>' : ''}
           <span class="upd">${at ? 'ESPN · ' + sportTime(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''}</span></div>`}
       </div>
     </div>`;
@@ -5372,6 +5487,14 @@ function sportDraw(feed) {
     sportDraw(feed);
   });
   const go = step => {
+    if (race) {
+      const next = rcal[rIdx + step];
+      if (rIdx < 0 || !next) return;
+      sportOpen.clear();
+      st.goIdx = rIdx + step;
+      sportPanel({ date: new Date(next.startDate).toISOString().slice(0, 10).replace(/-/g, '') });
+      return;
+    }
     if (dayMode) {
       const day = new Date(Date.parse(espnDate + 'T12:00Z') + step * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
       sportOpen.clear();
@@ -5399,6 +5522,11 @@ function sportDraw(feed) {
   root.querySelectorAll('button.dy').forEach(b => b.onclick = () => {
     const dd = days.find(x => x.key === b.dataset.key);
     if (dd) sportDays.set(dd.key, !dd.shut);
+    sportDraw(feed);
+  });
+  root.querySelectorAll('tr[data-open]').forEach(b => b.onclick = () => {
+    const id = b.dataset.open;
+    if (sportOpen.has(id)) sportOpen.delete(id); else sportOpen.add(id);
     sportDraw(feed);
   });
   root.querySelectorAll('.g .line').forEach(b => b.onclick = () => {
@@ -5905,7 +6033,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.13</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.14</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -5928,7 +6056,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="fixtures"> Tidy fixture lists in midweek / weekend threads (days, live status, my picks)</label>
         <label>Kick-off times in <select id="koZone"></select></label>
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
-        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA and NHL threads (games, live scores, standings)</label>
+        <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA, NHL and F1 threads in Sport (games, live scores, standings)</label>
         <button id="testPicks">Test picks reminder</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
