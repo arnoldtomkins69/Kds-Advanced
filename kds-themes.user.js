@@ -2879,9 +2879,9 @@ function scoreboard(fresh) {
         #018749 0 24px, #fff 24px 48px); }
       .status { margin-top:8px; font-size:12px; font-weight:bold;
         letter-spacing:2px; color:#ffd966; }
-      .row { display:grid; grid-template-columns:1fr auto 1fr;
+      .row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
         gap:8px; align-items:center; padding:8px 10px; }
-      .team { font-size:16px; font-weight:bold; text-transform:uppercase; }
+      .team { font-size:16px; font-weight:bold; text-transform:uppercase; min-width:0; overflow-wrap:anywhere; }
       .row:not(.names) .team { align-self:start; }
       .team .crest { display:block; width:40px; height:40px; object-fit:contain; margin:0 auto 6px; }
       .team .nocrest { display:block; height:46px; }
@@ -2960,6 +2960,32 @@ function scoreboard(fresh) {
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+  // (2.22) a long word ("MONCHENGLADBACH") pushed Celtic's side off the board: names shrink until their longest word
+  // fits the column (down to 10px), again when the screen turns
+  // (if one still doesn't fit at 13px the score box tightens to "1-2" to give the names more room)
+  const fits = (t, px) => {
+    t.style.fontSize = px + 'px';
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    t.append(probe);
+    const widest = Math.max(0, ...t.textContent.trim().split(/\s+/).map(w => { probe.textContent = w; return probe.offsetWidth; }));
+    probe.remove();
+    return widest <= t.clientWidth;
+  };
+  const fitNames = () => {
+    const sc = root.querySelector('.score'), row = root.querySelector('.row');
+    sc.style.cssText = ''; row.style.gap = '';
+    if (score) sc.textContent = score[1] + ' - ' + score[2];
+    const teams = [...root.querySelectorAll('.team')];
+    if (!teams.every(t => fits(t, 13))) {
+      if (score) sc.textContent = score[1] + '-' + score[2];
+      sc.style.cssText = 'font-size:28px;padding:4px 7px';
+      row.style.gap = '5px';
+    }
+    teams.forEach(t => { for (let px = 16; px > 9 && !fits(t, px); px--); });
+  };
+  requestAnimationFrame(fitNames);
+  window.addEventListener('resize', () => host.isConnected && fitNames());
 }
 
 // a scorer as written in a thread title ("Høgh! pen") -> { name: 'Høgh', pen: true }: stray marks go,

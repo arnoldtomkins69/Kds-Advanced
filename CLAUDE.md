@@ -269,6 +269,9 @@ Current version: 2.22. I use Violentmonkey on an Android phone, sometimes with t
   Since 2.22 ESPN crests are loaded readable (crossOrigin anonymous) and their see-through edges cut off (crestTrim,
   crestTrimmed per address), so they sit centred and the same size as the user's tightly cut ones (Omonia sat higher than
   Celtic); unreadable ones are shown as they are. render.js ESPN_PAD=1 serves a top-heavy test disc.
+  Scoreboard long names (2.22, Borussia Monchengladbach v Celtic test): the grid was 1fr auto 1fr, so "MONCHENGLADBACH"
+  pushed Celtic's side off the board; now minmax(0,1fr) columns, fitNames() shrinks each name until its longest word fits
+  (16px down to 10px), and if one won't fit at 13px the score box tightens to "1-2" (28px, gap 5px). Re-run on resize.
 - Settings backup: "Save a backup file" downloads every kds* localStorage key (not kdsSmilies) as JSON
   {kdsBackup:1, saved, data}; "Restore from a backup" asks first, writes them back and reloads.
 
@@ -646,4 +649,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.19: the user's own crests for Scottish, A-League and three Spanish clubs; Copenhagen, Nordsjælland and Mamelodi Sundowns found on ESPN.
 2.20: crests for the Premier League, La Liga, Bundesliga, Ligue 1, European games and others (ESPN's lists were refused by the phone's browser).
 2.21: crests on the match thread scoreboard; no Rangers crest anywhere.
-2.22: ESPN crests trimmed so they sit level with the user's; carrots only in the midweek / weekend fixture lists.
+2.22: ESPN crests trimmed so they sit level with the user's; carrots only in the midweek / weekend fixture lists; long team
+  names (Borussia Monchengladbach) no longer push the other team off the scoreboard.
