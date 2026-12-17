@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.30
+// @version      2.31
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3189,11 +3189,12 @@ const dayOf = (from, ymd) => from === 'bbc' ? bbcDay(ymd) : espnDay(from, ymd);
 // how alike two team names are, 0 to 1 ("Man City" / "Manchester City" 1, "Hull" / "Hull City" .5)
 const teamAliases = { hibs: 'hibernian', sevco: 'rangers', huns: 'rangers', man: 'manchester', utd: 'united',
   spurs: 'tottenham', wolves: 'wolverhampton', sth: 'south', psg: 'paris saint germain', atletico: 'atletico',
-  inter: 'internazionale', koln: 'cologne', ict: 'inverness', qots: 'queen south', lyonnais: 'lyon', olympique: '', monchengladbach: 'gladbach' };
+  inter: 'internazionale', koln: 'cologne', ict: 'inverness', qots: 'queen south', lyonnais: 'lyon', olympique: '', monchengladbach: 'gladbach',
+  uni: 'universitatea', kobenhavn: 'copenhagen' };
 const teamWords = name => (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/ł/g, 'l')
   .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').flatMap(w => (teamAliases[w] || w).split(' '))
-  .filter(w => w && !/^(fc|afc|cf|the|of|club|sc|ac)$/.test(w));
+  .filter(w => w && !/^(fc|afc|cf|the|of|club|sc|ac|cs)$/.test(w));
 function teamLike(mine, team) {
   const a = teamWords(mine);
   if (!a.length) return 0;
@@ -4687,8 +4688,8 @@ function buildFixtures(box, items) {
     .pkgo { display:grid; grid-template-columns:1fr auto; gap:6px; width:100%; }
     .bt { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:4px; font-size:11px; }
     .bt .and { font-weight:bold; opacity:.7; }
-    .bt .more { width:22px; height:22px; text-align:center; font-weight:bold; font-size:14px; line-height:20px;
-      border:1px solid ${pal.rule}; border-radius:${classic ? '0' : '6px'}; color:${pal.accent}; }
+    .bt .addbet { -webkit-appearance:none; appearance:none; background:none; border:0; margin:0; padding:0 6px; min-width:0;
+      font:bold 18px/1 sans-serif; color:${pal.accent}; -webkit-text-fill-color:${pal.accent}; cursor:pointer; box-shadow:none; }
     .bt select { font:inherit; font-size:11px; color:${pal.text}; background:${pal.bg}; border:1px solid ${pal.rule};
       border-radius:${classic ? '0' : '6px'}; padding:2px 4px; max-width:65%; }
     .bt .bm { font-weight:bold; }
@@ -4913,7 +4914,7 @@ function buildFixtures(box, items) {
           bt.append(pickBet);
         });
         if (mine.length && mine.length < betCodes.length) {
-          const more = make('button', 'more', '+');
+          const more = make('button', 'addbet', '+');   // not 'more': that's the ▾ details box (grid row, 30px in)
           more.type = 'button';
           more.title = 'Add another bet on this game';
           more.setAttribute('aria-label', 'Add another bet');
@@ -7196,7 +7197,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.30</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.31</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
