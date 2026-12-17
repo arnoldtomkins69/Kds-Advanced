@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.28
+// @version      2.29
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2257,8 +2257,17 @@ function classicTopicRows() {
     });
     const stats = dt.querySelector('.responsive_forumlist_row_stats');
     // the picture on show (the phone one, or the starter's on wider pages)
-    const col = [...dt.querySelectorAll(':scope > .posteravatar')].find(c => getComputedStyle(c).display !== 'none' || c.contains(stats));
+    // (2.29) which box the forum shows depends on its stylesheet (added late by its own JS) and the width (turning the phone,
+    // desktop mode). Two avatars once showed side by side: a box picked before the stylesheet was in (both on show, so the
+    // first, the wide-screen one) was forced on and the phone one appeared beside it. Now the last pick is let go each time
+    // so the forum decides again, and nothing is picked while it shows both boxes or none
+    const boxes = [...dt.querySelectorAll(':scope > .posteravatar')];
+    boxes.forEach(b => { if (b.dataset.kdsCol) b.style.removeProperty('display'); });
+    const shown = boxes.filter(b => getComputedStyle(b).display !== 'none');
+    const col = boxes.length === 1 ? boxes[0] : shown.length === 1 ? shown[0] : null;
     if (!col) return;
+    boxes.forEach(b => { if (b !== col) delete b.dataset.kdsCol; });
+    col.dataset.kdsCol = '1';
     if (stats && !col.contains(stats)) col.appendChild(stats);
     // the column sits in the middle of the row's height, however tall the title makes it
     set(col, { display: 'flex', 'flex-direction': 'column', 'align-items': 'center', 'justify-content': 'center',
@@ -6944,7 +6953,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.28</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.29</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8736,7 +8745,8 @@ keepOnScreen();
 apply();
 trimAvatars();
 tightenPosts();
-const settle = () => { fitBanner(); retroDress(); tightenPosts(); trimAvatars(); };
+// (2.29) Classic topic rows again too: the forum's stylesheet or a new width can change which avatar box it shows
+const settle = () => { fitBanner(); retroDress(); tightenPosts(); trimAvatars(); if (current === 'Classic') classicTopicRows(); };
 window.addEventListener('load', settle);
 let lastWidth = window.innerWidth, settleTimer;
 window.addEventListener('resize', () => {
