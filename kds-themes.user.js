@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.27
+// @version      2.28
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2915,6 +2915,7 @@ function scoreboard(fresh) {
       .board.flash { animation:flash 1s 3; }
       @keyframes flash { 50% { box-shadow:0 0 0 4px #ffd966, 0 0 18px #ffd966; } }
       ${moreCss}
+      ${tableCss}
     </style>
     <div class="board">
       <div class="hoops"></div>
@@ -3303,10 +3304,13 @@ function moreDraw(root) {
   if (!sum) return;
   const hasStats = Object.keys(sum.home.stat).length > 0 && sum.state !== 'pre';
   const hasLineups = sum.home.players.length > 0 || sum.away.players.length > 0;
-  if (!hasStats && !hasLineups) return;
+  // (2.28) the competition's table, when it has one (league or European league phase)
+  const hasTable = !!(scoreMore.table && scoreMore.table.groups.length);
+  const tabs = [hasStats && 'stats', hasLineups && 'lineups', hasTable && 'table'].filter(Boolean);
+  if (!tabs.length) return;
   const st = moreState();
-  let tab = st.tab === 'lineups' || !hasStats ? 'lineups' : 'stats';
-  if (!hasLineups) tab = 'stats';
+  const tab = tabs.includes(st.tab) ? st.tab : tabs[0];
+  const tabNames = { stats: 'Stats', lineups: 'Line-ups', table: 'Table' };
   // Celtic's side gets the green bar, the other the grey (home green if neither is Celtic)
   const greenAway = /celtic/i.test(sum.away.name) && !/celtic/i.test(sum.home.name);
   const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
@@ -3359,13 +3363,17 @@ function moreDraw(root) {
       parts.map(x => `<div>${x.xi.map(person).join('')}</div>`).join('') +
       (anySubs ? parts.map(x => `<div>${x.subs.length ? '<div class="subs">Subs</div>' + x.subs.map(person).join('') : ''}</div>`).join('') : '');
   };
-  box.innerHTML = `<button class="mtog">${st.open ? '▴' : '▾'} ${hasLineups && hasStats ? 'Line-ups &amp; stats' : hasLineups ? 'Line-ups' : 'Stats'}</button>` +
+  const label = hasLineups && hasStats ? 'Line-ups &amp; stats' : hasLineups ? 'Line-ups' : hasStats ? 'Stats' : 'Table';
+  box.innerHTML = `<button class="mtog">${st.open ? '▴' : '▾'} ${label}</button>` +
     (st.open ? `<div class="mbody">` +
-      (hasStats && hasLineups ? `<div class="mtabs"><button data-t="stats"${tab === 'stats' ? ' class="on"' : ''}>Stats</button>` +
-        `<button data-t="lineups"${tab === 'lineups' ? ' class="on"' : ''}>Line-ups</button></div>` : '') +
-      (tab === 'stats' ? `<div class="stats">${statRows()}</div>` : `<div class="lineups">${lineups()}</div>`) +
-      (sum.venue || sum.crowd ? `<div class="mfoot">${moreEsc(sum.venue)}${sum.venue && sum.crowd ? ' · ' : ''}${sum.crowd ? 'Crowd ' + sum.crowd : ''}</div>` : '') +
+      (tabs.length > 1 ? `<div class="mtabs">` + tabs.map(t => `<button data-t="${t}"${tab === t ? ' class="on"' : ''}>${tabNames[t]}</button>`).join('') +
+        `</div>` : '') +
+      (tab === 'stats' ? `<div class="stats">${statRows()}</div>` : tab === 'lineups' ? `<div class="lineups">${lineups()}</div>` :
+        `<div class="mtable"></div>`) +
+      (tab !== 'table' && (sum.venue || sum.crowd) ? `<div class="mfoot">${moreEsc(sum.venue)}${sum.venue && sum.crowd ? ' · ' : ''}${sum.crowd ? 'Crowd ' + sum.crowd : ''}</div>` : '') +
       `</div>` : '');
+  const spot = box.querySelector('.mtable');
+  if (spot) spot.append(tableEl(scoreMore.table, scoreMore.game ? scoreMore.game.ids : [], true));
   box.querySelector('.mtog').addEventListener('click', () => {
     save('kdsScoreMore', Object.assign(moreState(), { open: !st.open }));
     moreDraw(root);
@@ -3406,6 +3414,7 @@ const moreCss = `
       .mk.off { color:#ff8a80; -webkit-text-fill-color:#ff8a80; }
       .mk.on { color:#7ee29b; -webkit-text-fill-color:#7ee29b; }
       .subs { font-size:11px; font-weight:bold; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin:8px 0 2px; text-transform:uppercase; }
+      .mtable { overflow-x:auto; }
       .mfoot { margin-top:10px; font-size:11px; text-align:center; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }`;
 // find the game on ESPN and fetch its summary; during a game, again every minute while the panel is open
 function moreStart(home, away, days, live) {
@@ -3431,6 +3440,12 @@ function moreStart(home, away, days, live) {
         scoreMore.look = Date.now();
         scoreMore.game = await find();
         if (!scoreMore.game) return;
+        // (2.28) its competition's table, for the Table tab
+        if (tableComps.some(c => c[0] === scoreMore.game.league)) tableGet(scoreMore.game.league).then(t => {
+          scoreMore.table = t;
+          const host = document.querySelector('kds-score');
+          if (host && scoreMore.sum) moreDraw(host.shadowRoot);
+        });
       }
       const g = scoreMore.game;
       const d = await fetch(espnBase + g.league + '/summary?event=' + g.id).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -3451,6 +3466,195 @@ function moreStart(home, away, days, live) {
     if (scoreMore.sum && !moreState().open && scoreMore.sum.state !== 'pre') return;
     pull();
   }, 60e3);
+}
+
+// ---------- League tables (2.28) ----------
+// ESPN's standings (apis/v2, CORS *, ~4-7KB gzipped): the Premiership and the European league phases. ☰ "📊 Table" shows them
+// on a board like the scoreboard; the scoreboard's ▾ gets a Table tab for the game's competition. Kept 10 minutes in
+// sessionStorage kdsTables. Notes' own colours aren't used (some are blue): zones get green / amber / red / grey edges.
+const tableBase = 'https://site.api.espn.com/apis/v2/sports/soccer/';
+const tableComps = [['sco.1', 'Premiership'], ['uefa.champions', 'Champions League'], ['uefa.europa', 'Europa League'],
+  ['uefa.europa.conf', 'Conference League']];
+const tableWait = {};
+function tableGet(league) {
+  const kept = JSON.parse(sessionStorage.getItem('kdsTables') || '{}')[league];
+  if (kept && Date.now() - kept.at < 10 * 6e4) return Promise.resolve(kept);
+  if (tableWait[league]) return tableWait[league];
+  return (tableWait[league] = fetch(tableBase + league + '/standings').then(r => r.ok ? r.json() : null).then(d => {
+    delete tableWait[league];
+    if (!d) return kept || null;
+    const t = {
+      at: Date.now(), league, name: d.name || '',
+      season: ((d.children || [])[0] || {}).standings ? d.children[0].standings.seasonDisplayName || '' : '',
+      groups: (d.children || []).map(c => ({
+        name: c.name || '',
+        rows: ((c.standings || {}).entries || []).map(e => {
+          const s = {};
+          (e.stats || []).forEach(x => { s[x.name] = x.displayValue; });
+          const [w, dr, l] = (s.overall || '').split('-');
+          return { rank: +s.rank || 0, id: String((e.team || {}).id || ''), name: (e.team || {}).displayName || '',
+            gp: s.gamesPlayed || '0', w: s.wins || w || '0', d: s.ties || dr || '0', l: s.losses || l || '0',
+            gd: s.pointDifferential || '0', pts: s.points || '0', note: (e.note || {}).description || '' };
+        }).sort((a, b) => a.rank - b.rank)
+      })).filter(g => g.rows.length)
+    };
+    try {
+      const all = JSON.parse(sessionStorage.getItem('kdsTables') || '{}');
+      all[league] = t;
+      sessionStorage.setItem('kdsTables', JSON.stringify(all));
+    } catch (e) { /* full: not kept */ }
+    return t;
+  }).catch(() => { delete tableWait[league]; return kept || null; }));
+}
+// a note -> zone: ko (straight through / Champions League), po (play-offs, other Europe), rp (relegation play-off), rl, out
+const tableZone = note => /round of 16|champions league/i.test(note) ? 'ko' : /play-?offs?.*seeded|knockout|europa|conference|qualif/i.test(note)
+  ? (/relegation/i.test(note) ? 'rp' : 'po') : /relegation play/i.test(note) ? 'rp' : /relegat/i.test(note) ? 'rl' : /eliminat/i.test(note) ? 'out' : '';
+const tableCss = `
+      .tbl { width:100%; border-collapse:collapse; font:12px sans-serif; color:#e6efe9; }
+      .tbl th { font-size:10px; font-weight:bold; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; text-align:center; padding:3px 2px;
+        border-bottom:1px solid #2f5a3c; }
+      .tbl th.tn { text-align:left; }
+      .tbl td { padding:4px 2px; text-align:center; border-bottom:1px solid #18241c; white-space:nowrap; }
+      .tbl td.tp { width:20px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; border-left:3px solid transparent; }
+      .tbl td.tn { text-align:left; white-space:normal; overflow-wrap:anywhere; width:100%; }
+      .tbl td.tn .crest, .tbl td.tn .nocrest { display:inline-block; width:16px; height:16px; object-fit:contain; vertical-align:-3px;
+        margin-right:5px; }
+      .tbl td.pts { font-weight:bold; color:#fff; -webkit-text-fill-color:#fff; }
+      .tbl tr.ko td.tp { border-left-color:#3fd46b; } .tbl tr.po td.tp { border-left-color:#e0a526; }
+      .tbl tr.rp td.tp { border-left-color:#e88a6a; } .tbl tr.rl td.tp { border-left-color:#d9473b; }
+      .tbl tr.out td { opacity:.6; }
+      .tbl tr.me td { background:#123a22; } .tbl tr.me td.tn { font-weight:bold; color:#fff; -webkit-text-fill-color:#fff; }
+      .tbl tr.foe td { background:#2a2614; }
+      .tbl tr.gap td { color:#6f8577; -webkit-text-fill-color:#6f8577; padding:0; line-height:14px; border-bottom:0; }
+      .tgrp { font:bold 11px sans-serif; color:#ffd966; -webkit-text-fill-color:#ffd966; letter-spacing:1px; text-transform:uppercase;
+        margin:10px 0 4px; }
+      .tsum { font-size:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; margin:4px 0 8px; text-align:center; }
+      .tkey { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; margin-top:8px; font-size:10px;
+        color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .tkey i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }`;
+const celticRow = rows => rows.find(r => teamLike('Celtic', { names: [r.name] }) >= 0.75);
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+// Celtic's place in a few words: "2nd · 2 points behind Rangers, a game in hand"
+function tableSummary(t) {
+  for (const g of t.groups) {
+    const me = celticRow(g.rows);
+    if (!me) continue;
+    const pts = r => parseInt(r.pts) || 0, gp = r => parseInt(r.gp) || 0;
+    const games = n => n === 0 ? '' : n > 0 ? ', ' + (n === 1 ? 'a game' : n + ' games') + ' in hand' : ', played ' + -n + ' more';
+    let words;
+    if (me.rank === 1 && g.rows[1]) {
+      const d = pts(me) - pts(g.rows[1]);
+      words = (d ? d + (d === 1 ? ' point' : ' points') + ' clear of ' : 'level on points with ') + swapText(g.rows[1].name) + games(gp(g.rows[1]) - gp(me));
+    } else if (me.rank > 1) {
+      const top = g.rows[0], d = pts(top) - pts(me);
+      words = (d ? d + (d === 1 ? ' point' : ' points') + ' behind ' : 'level on points with ') + swapText(top.name) + games(gp(top) - gp(me));
+    }
+    if (/^uefa/.test(t.league)) words = me.note || words;
+    return 'Celtic ' + ordinal(me.rank) + ' · ' + me.pts + ' pts' + (words ? ' · ' + words : '');
+  }
+  return '';
+}
+// the table as an element; focus = ESPN team ids to highlight (the scoreboard's two teams); trim = only rows near them
+function tableEl(t, focus, trim) {
+  const box = document.createElement('div');
+  const sum = tableSummary(t);
+  if (sum) { const s = document.createElement('div'); s.className = 'tsum'; s.textContent = sum; box.append(s); }
+  const zonesSeen = {};
+  t.groups.forEach(g => {
+    if (t.groups.length > 1) { const h = document.createElement('div'); h.className = 'tgrp'; h.textContent = g.name; box.append(h); }
+    const table = document.createElement('table');
+    table.className = 'tbl';
+    table.innerHTML = '<tr><th>#</th><th class="tn">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>';
+    const me = celticRow(g.rows);
+    const marked = r => (focus || []).includes(r.id) || r === me;
+    let rows = g.rows;
+    if (trim && rows.length > 14) {
+      const keep = new Set();
+      rows.forEach((r, i) => { if (marked(r)) for (let k = i - 2; k <= i + 2; k++) keep.add(k); });
+      [0, 1, 2].forEach(k => keep.add(k));
+      rows = rows.map((r, i) => keep.has(i) ? r : null).filter((r, i, a) => r || a[i - 1]);
+    }
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      if (!r) { tr.className = 'gap'; tr.innerHTML = '<td colspan="8">⋮</td>'; table.append(tr); return; }
+      const zone = tableZone(r.note);
+      if (zone) zonesSeen[zone] = r.note.replace(/ - (un)?seeded$/i, '');
+      tr.className = [zone, r === me ? 'me' : (focus || []).includes(r.id) ? 'foe' : ''].filter(Boolean).join(' ');
+      if (r.note) tr.title = r.note;
+      tr.innerHTML = `<td class="tp">${r.rank}</td><td class="tn"></td><td>${moreEsc(r.gp)}</td><td>${moreEsc(r.w)}</td>` +
+        `<td>${moreEsc(r.d)}</td><td>${moreEsc(r.l)}</td><td>${moreEsc(r.gd)}</td><td class="pts">${moreEsc(r.pts)}</td>`;
+      const name = tr.querySelector('.tn');
+      const crest = cfg.crests ? crestImg(r.name, t.league) : [];
+      if (crest.length) name.append(crest[0]);
+      else { const gap = document.createElement('span'); gap.className = 'nocrest'; name.append(gap); }
+      name.append(swapText(r.name));
+      table.append(tr);
+    });
+    box.append(table);
+  });
+  const key = Object.entries({ ko: '#3fd46b', po: '#e0a526', rp: '#e88a6a', rl: '#d9473b' }).filter(([z]) => zonesSeen[z]);
+  if (key.length) {
+    const k = document.createElement('div');
+    k.className = 'tkey';
+    k.innerHTML = key.map(([z, c]) => `<span><i style="background:${c}"></i>${moreEsc(zonesSeen[z])}</span>`).join('');
+    box.append(k);
+  }
+  return box;
+}
+// ☰ "📊 Table": Premiership first, chips for the European table Celtic are in (found by asking each)
+function openTable() {
+  document.querySelectorAll('kds-table').forEach(x => x.remove());
+  const host = document.createElement('kds-table');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+      .board { max-width:560px; margin:0 auto; border:3px solid #018749; border-radius:14px; overflow:hidden; background:#0b0f0c;
+        font-family:sans-serif; color:#fff; -webkit-text-fill-color:currentColor; }
+      .hoops { height:10px; background:repeating-linear-gradient(90deg, #018749 0 24px, #fff 24px 48px); }
+      .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 0; }
+      .title { font:bold 13px sans-serif; letter-spacing:2px; color:#ffd966; -webkit-text-fill-color:#ffd966; text-transform:uppercase; }
+      .x { background:none; border:0; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; font-size:20px; cursor:pointer; padding:0 4px; }
+      .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:10px 10px 0; }
+      .chips button { background:#16211a; border:1px solid #2f5a3c; border-radius:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8;
+        font:12px sans-serif; padding:4px 12px; cursor:pointer; }
+      .chips button.on { background:#018749; border-color:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; }
+      .body { padding:6px 10px 12px; min-height:80px; }
+      .msg { text-align:center; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; font-size:12px; padding:20px 0; }
+      ${tableCss}
+    </style>
+    <div class="back"><div class="board"><div class="hoops"></div>
+      <div class="head"><span class="title">League table</span><button class="x" title="Close">✕</button></div>
+      <div class="chips"></div><div class="body"><div class="msg">Loading…</div></div><div class="hoops"></div></div></div>`;
+  const q = s => root.querySelector(s);
+  q('.x').onclick = () => host.remove();
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) host.remove(); });
+  let pick = load('kdsTablePick', 'sco.1');
+  const shown = ['sco.1'];
+  const chips = () => {
+    q('.chips').innerHTML = shown.map(l => `<button data-l="${l}"${l === pick ? ' class="on"' : ''}>` +
+      moreEsc(tableComps.find(c => c[0] === l)[1]) + '</button>').join('');
+    q('.chips').querySelectorAll('button').forEach(b => b.onclick = () => { pick = b.dataset.l; save('kdsTablePick', pick); chips(); draw(); });
+  };
+  const draw = async () => {
+    const want = pick;
+    const t = await tableGet(want);
+    if (want !== pick || !host.isConnected) return;
+    const body = q('.body');
+    body.textContent = '';
+    if (!t || !t.groups.length) { body.innerHTML = '<div class="msg">The table couldn\'t be loaded. Try again in a minute.</div>'; return; }
+    q('.title').textContent = t.season || t.name || 'League table';
+    body.append(tableEl(t, [], false));
+  };
+  if (!shown.includes(pick)) shown.push(pick);
+  chips();
+  draw();
+  // the European competition Celtic are in gets a chip once found
+  tableComps.slice(1).forEach(([l]) => tableGet(l).then(t => {
+    if (!t || !host.isConnected || shown.includes(l)) return;
+    if (t.groups.some(g => celticRow(g.rows))) { shown.push(l); chips(); }
+  }));
+  document.body.appendChild(host);
 }
 
 // ---------- Live scores ----------
@@ -6740,7 +6944,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.27</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.28</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8255,6 +8459,7 @@ const barButtons = [
   ['📍 Pinned', makeButton('📍 Pinned', openPins)],
   ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
   ['🍫 Game', makeButton('🍫 Game', openGame)],
+  ['📊 Table', makeButton('📊 Table', openTable)],
   ['👤 Account', makeButton('👤 Account', openAccount)]
 ];
 bar.append(

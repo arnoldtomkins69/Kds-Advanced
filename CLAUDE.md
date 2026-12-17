@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.27. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.28. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -40,6 +40,17 @@ Current version: 2.27. I use Violentmonkey on an Android phone, sometimes with t
   again every 5 min till found), even when the score came from the BBC. Live: asked again every minute only while open (or
   before kick-off, for the line-ups). Open / tab in localStorage kdsScoreMore {open, tab}. Redrawn with every scoreboard().
   Saved replies: Kds-Test-Pages espn/summary_<league>_<event>.json (render.js); uefa.europa 401915498 = Omonia v Celtic (match1).
+- League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
+  DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
+  uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
+  2 points behind Sevco, a game in hand" (tableSummary; Europe: the note), # / crest + team / P W D L GD Pts, Celtic's row green,
+  zone edges from the notes (tableZone: green round of 16 / CL, amber play-offs / other Europe, salmon relegation play-off, red
+  relegation, eliminated faded; ESPN's own note colours not used, some blue) and a key. Rangers no crest (crestImg). Split /
+  several groups: one table per children[] with its name. Scoreboard ▾ gets a Table tab (scoreMore.table, game's league if in
+  tableComps): both teams highlighted (Celtic green, the other amber), tables over 14 rows trimmed to the top 3 and 2 either
+  side of each (⋮ gaps). From https://site.api.espn.com/apis/v2/sports/soccer/<league>/standings (CORS *, 4-7KB gzipped;
+  children[].standings.entries[] team + stats rank, gamesPlayed, wins, ties, losses, pointDifferential, points, note.description),
+  kept 10 min in sessionStorage kdsTables. Saved replies Kds-Test-Pages espn/soccer-<league>_standings.json (render.js).
 - :carrot: (1.89, teamNodes(raw, carrot), carrotUrl = the forum's smiley 1536808142.0932): since 2.22 ONLY in the midweek /
   weekend fixture lists and their My picks (the user: "that's the only place they should appear"; not the scoreboard or
   the picks reminder) - except since 2.23 a big :carrot: (40px, the crest's place) above Rangers' name on the
@@ -339,7 +350,7 @@ Current version: 2.27. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26 and 2.27
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27 and 2.28
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -674,3 +685,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.26: line-ups and match stats under the match thread scoreboard (▾ Line-ups & stats); finished threads started after midnight
   (post-match threads) now find the game too (the day before is tried).
 2.27: line-ups: both teams' Subs start level; assists shown with a football boot.
+2.28: league tables: ☰ 📊 Table (Premiership and Celtic's European table) and a Table tab under the match thread scoreboard.
