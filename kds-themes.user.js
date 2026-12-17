@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.29
+// @version      2.30
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3666,6 +3666,249 @@ function openTable() {
   document.body.appendChild(host);
 }
 
+// ---------- Celtic fixtures and results (2.30) ----------
+// ESPN's team schedule for Celtic (id 256) in every competition: .../all/teams/256/schedule gives this season's results,
+// ?fixture=true the games to come (CORS *, ~11KB / 7KB gzipped). ☰ "⚽ Fixtures" opens a board like the league table: the next
+// game (or the one on now, with its score), the last five results as W D L, then Fixtures / Results by month with a chip per
+// competition. Kept 10 minutes in sessionStorage kdsCeltic; while a game is on (or about to start) it's asked again every minute.
+const celticSchedUrl = espnBase + 'all/teams/256/schedule';
+const celticComps = [[/^sco\.1$/, 'Premiership'], [/^sco\.cis$/, 'League Cup'], [/^sco\.tennents$/, 'Scottish Cup'],
+  [/^uefa\.champions/, 'Champions League'], [/^uefa\.europa\.conf/, 'Conference League'], [/^uefa\.europa/, 'Europa League'],
+  [/friendly/, 'Friendly']];
+const celticComp = (slug, name) => (celticComps.find(([re]) => re.test(slug || '')) || [])[1] || name || '';
+const celticWait = {};
+// the round, when it says more than the competition (not "First Phase", "League Phase" or a friendly's "2026 Club Friendly")
+const celticRound = g => g.round && !/^(first phase|second phase|regular season|league phase)$|friendly/i.test(g.round) ? g.round : '';
+function celticSched(kind, fresh) {
+  const all = JSON.parse(sessionStorage.getItem('kdsCeltic') || '{}');
+  const kept = all[kind];
+  if (!fresh && kept && Date.now() - kept.at < 10 * 6e4) return Promise.resolve(kept);
+  if (celticWait[kind]) return celticWait[kind];
+  return (celticWait[kind] = fetch(celticSchedUrl + (kind === 'fx' ? '?fixture=true' : '')).then(r => r.ok ? r.json() : null).then(d => {
+    delete celticWait[kind];
+    if (!d) return kept || null;
+    const games = (d.events || []).map(e => {
+      const c = (e.competitions || [])[0] || {};
+      const us = (c.competitors || []).find(x => String((x.team || {}).id) === '256');
+      const them = (c.competitors || []).find(x => x !== us);
+      if (!us || !them) return null;
+      const st = (c.status || e.status || {});
+      const score = x => x.score == null ? '' : typeof x.score === 'object' ? (x.score.displayValue ?? '') : String(x.score);
+      const league = (e.league || {}).slug || '';
+      return { id: e.id, start: Date.parse(e.date), timeValid: e.timeValid !== false, league,
+        comp: celticComp(league, (e.league || {}).shortName || (e.league || {}).name), round: (e.seasonType || {}).name || '',
+        home: us.homeAway === 'home', neutral: !!c.neutralSite, opp: (them.team || {}).displayName || '',
+        us: score(us), them: score(them), won: us.winner === true, lost: them.winner === true,
+        state: (st.type || {}).state || 'pre', detail: (st.type || {}).shortDetail || '', clock: st.displayClock || '',
+        venue: ((c.venue || {}).fullName || ''), note: ((c.notes || [])[0] || {}).text || '' };
+    }).filter(Boolean);
+    const t = { at: Date.now(), season: (d.season || {}).displayName || '', games };
+    try { all[kind] = t; sessionStorage.setItem('kdsCeltic', JSON.stringify(all)); } catch (e) { /* full: not kept */ }
+    return t;
+  }).catch(() => { delete celticWait[kind]; return kept || null; }));
+}
+// W / D / L for a finished game (a shoot-out or extra time decides it: ESPN marks the winner)
+const celticWdl = g => g.won ? 'W' : g.lost ? 'L' : (Number(g.us) > Number(g.them) ? 'W' : Number(g.us) < Number(g.them) ? 'L' : 'D');
+// a time in the zone picked in Settings (kick-off times): parts for the rows
+function celticWhen(ms) {
+  const zone = cfg.koZone || 'uk';
+  const tz = zone === 'uk' ? 'Europe/London' : zone === 'local' ? undefined : zone;
+  const fmt = o => { try { return new Intl.DateTimeFormat('en-GB', Object.assign(tz ? { timeZone: tz } : {}, o)).format(ms); }
+    catch (e) { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Europe/London' }, o)).format(ms); } };
+  const ukText = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+  const [time, uk] = koTimes(ms, ukText);
+  return { wd: fmt({ weekday: 'short' }), day: fmt({ day: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }),
+    mon: fmt({ month: 'short' }), time: time.replace(/^\w+ /, ''), uk };
+}
+const celticCss = `
+      .next { margin:10px 10px 0; padding:10px; border:1px solid #2f5a3c; border-radius:10px; background:#101a13; text-align:center; }
+      .next .lbl { font:bold 10px sans-serif; letter-spacing:2px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; text-transform:uppercase; }
+      .next .lbl.live { color:#ff6b5b; -webkit-text-fill-color:#ff6b5b; }
+      .next .teams { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; margin:8px 0 6px; }
+      .next .tm { display:flex; flex-direction:column; align-items:center; gap:4px; font:bold 13px sans-serif; color:#fff;
+        -webkit-text-fill-color:#fff; overflow-wrap:anywhere; }
+      .next .tm .crest, .next .tm .nocrest { width:36px; height:36px; object-fit:contain; }
+      .next .mid { font:bold 22px sans-serif; color:#ffd966; -webkit-text-fill-color:#ffd966; white-space:nowrap; }
+      .next .mid.v { font-size:14px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .next .info { font-size:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; line-height:1.5; }
+      .next .info b { color:#fff; -webkit-text-fill-color:#fff; }
+      .next .info .uk { color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; font-size:11px; }
+      .form { display:flex; justify-content:center; align-items:center; gap:4px; margin:10px 0 0; font-size:11px; color:#9fb8a7;
+        -webkit-text-fill-color:#9fb8a7; }
+      .form .r { margin:0; }
+      .r { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; line-height:1; border-radius:4px; font:bold 11px sans-serif;
+        color:#fff; -webkit-text-fill-color:#fff; padding:0 4px; box-sizing:border-box; }
+      .r.W { background:#018749; } .r.D { background:#9a7a14; } .r.L { background:#b3392f; }
+.r.ko { background:#16211a; border:1px solid #2f5a3c; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; font-weight:normal; }
+      .tabs { display:flex; justify-content:center; gap:0; margin:12px 10px 0; border-bottom:1px solid #2f5a3c; }
+      .tabs button { flex:1; background:none; border:0; border-bottom:3px solid transparent; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7;
+        font:bold 12px sans-serif; letter-spacing:1px; text-transform:uppercase; padding:8px 0 6px; cursor:pointer; }
+      .tabs button.on { color:#fff; -webkit-text-fill-color:#fff; border-bottom-color:#018749; }
+      .mon { font:bold 11px sans-serif; color:#ffd966; -webkit-text-fill-color:#ffd966; letter-spacing:1px; text-transform:uppercase;
+        margin:12px 0 2px; }
+      .g { display:grid; grid-template-columns:38px minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 2px;
+        border-bottom:1px solid #18241c; }
+      .g .dt { text-align:center; line-height:1.15; font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .g .dt b { display:block; font-size:15px; color:#fff; -webkit-text-fill-color:#fff; }
+      .g .who { min-width:0; font-size:13px; color:#e6efe9; -webkit-text-fill-color:#e6efe9; }
+      .g .who .crest, .g .who .nocrest { display:inline-block; width:16px; height:16px; object-fit:contain; vertical-align:-3px; margin-right:5px; }
+      .g .who .ha { font-size:11px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-left:3px; }
+      .g .who .cp { display:block; font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-top:2px; }
+      .g .sc { text-align:right; white-space:nowrap; font-size:12px; color:#e6efe9; -webkit-text-fill-color:#e6efe9; }
+      .g .sc .r { min-width:42px; height:22px; font-size:12px; }
+      .g .sc .uk, .g .sc .in { display:block; font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-top:2px; }
+      .g.on { background:#14251a; }
+      .g .sc .dot { font-style:normal; color:#ff6b5b; -webkit-text-fill-color:#ff6b5b; }`;
+// ☰ "⚽ Fixtures": next game, form, fixtures and results
+function openCeltic() {
+  document.querySelectorAll('kds-celtic').forEach(x => x.remove());
+  const host = document.createElement('kds-celtic');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+      .board { max-width:560px; margin:0 auto; border:3px solid #018749; border-radius:14px; overflow:hidden; background:#0b0f0c;
+        font-family:sans-serif; color:#fff; -webkit-text-fill-color:currentColor; }
+      .hoops { height:10px; background:repeating-linear-gradient(90deg, #018749 0 24px, #fff 24px 48px); }
+      .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 0; }
+      .title { font:bold 13px sans-serif; letter-spacing:2px; color:#ffd966; -webkit-text-fill-color:#ffd966; text-transform:uppercase; }
+      .x { background:none; border:0; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; font-size:20px; cursor:pointer; padding:0 4px; }
+      .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:10px 10px 0; }
+      .chips:empty { display:none; }
+      .chips button { background:#16211a; border:1px solid #2f5a3c; border-radius:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8;
+        font:12px sans-serif; padding:4px 12px; cursor:pointer; }
+      .chips button.on { background:#018749; border-color:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; }
+      .body { padding:2px 10px 12px; min-height:80px; }
+      .msg { text-align:center; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; font-size:12px; padding:20px 0; }
+      ${celticCss}
+    </style>
+    <div class="back"><div class="board"><div class="hoops"></div>
+      <div class="head"><span class="title">Celtic</span><button class="x" title="Close">✕</button></div>
+      <div class="top"><div class="msg">Loading…</div></div>
+      <div class="tabs"><button data-t="fx">Fixtures</button><button data-t="res">Results</button></div>
+      <div class="chips"></div><div class="body"></div><div class="hoops"></div></div></div>`;
+  const q = s => root.querySelector(s);
+  let timer;
+  const close = () => { clearTimeout(timer); host.remove(); };
+  q('.x').onclick = close;
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) close(); });
+  const st = load('kdsCelticPick', { tab: 'fx', comp: '' });
+  let fx = null, res = null;
+  const crestOf = (name, league, big) => {
+    const c = cfg.crests ? crestImg(name, league, big) : [];
+    if (c.length) return c[0];
+    const gap = document.createElement('span');
+    gap.className = 'nocrest';
+    return gap;
+  };
+  // every game once (the one on now can be in either list), newest reply first
+  const games = () => {
+    const seen = {};
+    [...(fx ? fx.games : []), ...(res ? res.games : [])].forEach(g => {
+      if (!seen[g.id] || (g.state === 'in' && seen[g.id].state !== 'in')) seen[g.id] = g;
+    });
+    return Object.values(seen);
+  };
+  const ago = ms => { const m = Math.round(ms / 6e4); return m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm'
+    : Math.floor(m / 1440) + 'd ' + Math.floor((m % 1440) / 60) + 'h'; };
+  const drawTop = () => {
+    const all = games();
+    const top = q('.top');
+    top.textContent = '';
+    if (!all.length) { top.innerHTML = '<div class="msg">' + (fx || res ? 'No games found.' : 'Celtic\'s games couldn\'t be loaded. Try again in a minute.') + '</div>'; return; }
+    const live = all.filter(g => g.state === 'in').sort((a, b) => a.start - b.start)[0];
+    const next = live || all.filter(g => g.state === 'pre' && g.start > Date.now() - 3 * 36e5).sort((a, b) => a.start - b.start)[0];
+    if (next) {
+      const box = document.createElement('div');
+      box.className = 'next';
+      const w = celticWhen(next.start);
+      const ourSide = next.home || next.neutral;
+      const name = (n, us) => { const t = document.createElement('div'); t.className = 'tm';
+        t.append(crestOf(us ? 'Celtic' : n, next.league, true), swapText(us ? 'Celtic' : n)); return t; };
+      const mins = next.start - Date.now();
+      box.innerHTML = `<div class="lbl${live ? ' live' : ''}">${live ? '● Live · ' + moreEsc(next.detail || next.clock) : 'Next game'}</div>` +
+        '<div class="teams"></div><div class="info"></div>';
+      const mid = document.createElement('div');
+      mid.className = 'mid' + (live ? '' : ' v');
+      mid.textContent = live ? (ourSide ? next.us + ' - ' + next.them : next.them + ' - ' + next.us) : 'v';
+      box.querySelector('.teams').append(name(next.opp, ourSide), mid, name(next.opp, !ourSide));
+      box.querySelector('.info').innerHTML = `<b>${moreEsc(next.comp)}</b>${celticRound(next) ? ' · ' + moreEsc(celticRound(next)) : ''}<br>${moreEsc(w.wd + ' ' + w.day + ' ' + w.mon)}${next.timeValid ? ' · ' + moreEsc(w.time) : ''}` +
+        (next.timeValid && w.uk ? ` <span class="uk">${moreEsc(w.uk)}</span>` : '') +
+        (!live && mins > 0 ? ' · in ' + ago(mins) : '') + (next.venue ? '<br>' + moreEsc(next.venue) : '');
+      top.append(box);
+    }
+    const done = all.filter(g => g.state === 'post').sort((a, b) => a.start - b.start).slice(-5);
+    if (done.length) {
+      const f = document.createElement('div');
+      f.className = 'form';
+      f.append('Last ' + done.length + ':');
+      done.forEach(g => { const r = document.createElement('span'); const x = celticWdl(g); r.className = 'r ' + x; r.textContent = x;
+        r.title = (g.home ? 'Celtic ' + g.us + '-' + g.them + ' ' + swapText(g.opp) : swapText(g.opp) + ' ' + g.them + '-' + g.us + ' Celtic');
+        f.append(r); });
+      top.append(f);
+    }
+  };
+  const drawList = () => {
+    root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === st.tab));
+    const body = q('.body');
+    body.textContent = '';
+    const src = st.tab === 'fx' ? fx : res;
+    let list = games().filter(g => st.tab === 'fx' ? g.state !== 'post' : g.state !== 'pre');
+    list.sort((a, b) => st.tab === 'fx' ? a.start - b.start : b.start - a.start);
+    const comps = [...new Set(list.map(g => g.comp))];
+    const comp = comps.includes(st.comp) ? st.comp : '';
+    q('.chips').innerHTML = comps.length > 1 ? ['', ...comps].map(c => `<button data-c="${moreEsc(c)}"${c === comp ? ' class="on"' : ''}>` +
+      moreEsc(c || 'All') + '</button>').join('') : '';
+    q('.chips').querySelectorAll('button').forEach(b => b.onclick = () => { st.comp = b.dataset.c; save('kdsCelticPick', st); drawList(); });
+    if (comp) list = list.filter(g => g.comp === comp);
+    if (!src) { body.innerHTML = '<div class="msg">Loading…</div>'; return; }
+    if (!list.length) { body.innerHTML = `<div class="msg">${st.tab === 'fx' ? 'No fixtures yet.' : 'No results yet this season.'}</div>`; return; }
+    let month = '';
+    list.forEach(g => {
+      const w = celticWhen(g.start);
+      if (w.month !== month) { month = w.month; const h = document.createElement('div'); h.className = 'mon'; h.textContent = month; body.append(h); }
+      const row = document.createElement('div');
+      row.className = 'g' + (g.state === 'in' ? ' on' : '');
+      row.innerHTML = `<div class="dt">${moreEsc(w.wd)}<b>${moreEsc(w.day)}</b></div><div class="who"></div><div class="sc"></div>`;
+      const who = row.querySelector('.who');
+      who.append(crestOf(g.opp, g.league, false), swapText(g.opp));
+      const ha = document.createElement('span');
+      ha.className = 'ha';
+      ha.textContent = g.neutral ? '(N)' : g.home ? '(H)' : '(A)';
+      const cp = document.createElement('span');
+      cp.className = 'cp';
+      cp.textContent = g.comp + (celticRound(g) ? ' · ' + celticRound(g) : '');
+      who.append(ha, cp);
+      const sc = row.querySelector('.sc');
+      if (g.state === 'pre') {
+        sc.innerHTML = /postpon|cancel|delay/i.test(g.detail) ? '<span class="r ko">P-P</span>'
+          : `<span class="r ko">${g.timeValid ? moreEsc(w.time) : 'TBC'}</span>` + (g.timeValid && w.uk ? `<span class="uk">${moreEsc(w.uk)}</span>` : '');
+      } else {
+        const x = celticWdl(g.state === 'in' ? Object.assign({}, g, { won: false, lost: false }) : g);   // live: how it stands now
+        // Celtic's goals first, as the forum writes "won 3-1"
+        sc.innerHTML = `<span class="r ${x}">${moreEsc(g.us + '-' + g.them)}</span>` +
+          `<span class="in">${g.state === 'in' ? '<i class="dot">●</i> ' + moreEsc(g.detail || g.clock) : /AET|Pen/i.test(g.detail) ? moreEsc(g.detail) : ''}</span>`;
+        if (/pen/i.test(g.detail) && g.note) row.title = g.note;
+      }
+      body.append(row);
+    });
+  };
+  const draw = () => { if (host.isConnected) { drawTop(); drawList(); } };
+  root.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.t; save('kdsCelticPick', st); drawList(); });
+  // a game on now, or kicking off soon: asked again every minute while the board is open
+  const tick = fresh => Promise.all([celticSched('fx', fresh), celticSched('res', fresh)]).then(([a, b]) => {
+    if (!host.isConnected) return;
+    fx = a || fx; res = b || res;
+    draw();
+    const hot = games().some(g => g.state === 'in' || (g.state === 'pre' && Math.abs(g.start - Date.now()) < 20 * 6e4));
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (document.hidden) tick(false); else tick(hot); }, hot ? 6e4 : 5 * 6e4);
+  });
+  document.body.appendChild(host);
+  drawList();
+  tick(false);
+}
+
 // ---------- Live scores ----------
 // while a live match thread is open (title not yet FT), its own address is read in the background
 // once a minute (not while the tab is hidden); a new title redraws the scoreboard, which flashes
@@ -6953,7 +7196,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.29</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.30</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8469,6 +8712,7 @@ const barButtons = [
   ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
   ['🍫 Game', makeButton('🍫 Game', openGame)],
   ['📊 Table', makeButton('📊 Table', openTable)],
+  ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
   ['👤 Account', makeButton('👤 Account', openAccount)]
 ];
 bar.append(
