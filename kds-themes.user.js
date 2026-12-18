@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.56
+// @version      2.57
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3126,6 +3126,12 @@ function scoreboard(fresh) {
       .clips a { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); font-weight:bold; }
       .board.flash { animation:flash 1s 3; }
       @keyframes flash { 50% { box-shadow:0 0 0 4px var(--k-hi), 0 0 18px var(--k-hi); } }
+      /* (2.57) spoiler mode: the score covered, scorers, extras and stats left out */
+      .board.spoil .score { ${spoilMask} }
+      .board.spoil .names, .board.spoil .emote, .board.spoil .clips, .board.spoil .more { display:none; }
+      .spoilbar { display:none; }
+      .board.spoil .spoilbar { display:block; margin:0 10px 10px; padding:6px; font-size:12px; border-radius:var(--k-rad); cursor:pointer;
+        background:var(--k-card); color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); border:1px dashed var(--k-edge); }
       ${moreCss}
       ${predCss}
       ${tableCss}
@@ -3144,8 +3150,13 @@ function scoreboard(fresh) {
       <div class="emote"></div>
       <div class="clips"></div>
       <div class="more"></div>
+      <div class="spoilbar">🤐 Spoiler mode: the score is hidden · tap to show</div>
       <div class="hoops"></div>
     </div>`;
+  if (spoilOn() && [home, away].some(t => /^(the )?celtic( fc)?$/i.test(tidy(t)))) {
+    root.querySelector('.board').classList.add('spoil');
+    [root.querySelector('.score'), root.querySelector('.spoilbar')].forEach(el => el.addEventListener('click', spoilAsk));
+  }
 
   const q = s => root.querySelector(s);
   // crests above the names (none for Rangers: an empty space keeps the names level)
@@ -3880,6 +3891,7 @@ function markerParse(d, g, start, score) {
 function goalMarkers() {
   const sum = scoreMore.sum, game = scoreMore.game;
   if (!cfg.goalMarkers || !sum || !game || !(sum.events || []).length || !threadId) return;
+  if (spoilOn()) { document.querySelectorAll('[data-kds-gm]').forEach(x => x.remove()); return; }
   const posts = [...document.querySelectorAll('div.post[id^="p_"]')].map(p => {
     const t = [...p.querySelectorAll('time[datetime]')].find(x => !x.closest('blockquote'));
     return t ? [p, Date.parse(t.getAttribute('datetime'))] : null;
@@ -4950,9 +4962,13 @@ function openCeltic() {
       ${calCss}
       .next .pdx { margin:2px 0 8px; }
       .form.pr { font-size:11px; }
+      ${spoilOn() ? '.next .mid:not(.v), .form:not(.rl):not(.pr) .r, .g .sc .r:not(.ko), .pdy, .form.pr b { ' + spoilMask + ' } ' +
+        '.spoilbar { margin:8px 10px 0; padding:6px; text-align:center; font-size:12px; border:1px dashed var(--k-edge); border-radius:var(--k-rad); ' +
+        'color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); cursor:pointer; }' : '.spoilbar { display:none; }'}
     </style>
     <div class="back"><div class="board"><div class="hoops"></div>
       <div class="head"><span class="title">Celtic</span><button class="x" title="Close">✕</button></div>
+      <div class="spoilbar">🤐 Spoiler mode: Celtic scores are hidden · tap to show</div>
       <div class="top"><div class="msg">Loading…</div></div>
       <div class="tabs"><button data-t="fx">Fixtures</button><button data-t="res">Results</button><button data-t="sq">Squad</button></div>
       <div class="chips"></div><div class="body"></div><div class="hoops"></div></div></div>`;
@@ -4961,6 +4977,10 @@ function openCeltic() {
   const close = () => { clearTimeout(timer); host.remove(); };
   q('.x').onclick = close;
   q('.back').addEventListener('click', e => { if (e.target === q('.back')) close(); });
+  if (spoilOn()) root.addEventListener('click', e => {
+    if (!e.target.closest('.spoilbar, .next .mid:not(.v), .form:not(.rl):not(.pr) .r, .g .sc .r:not(.ko), .pdy')) return;
+    e.preventDefault(); e.stopPropagation(); spoilAsk();
+  }, true);
   const st = load('kdsCelticPick', { tab: 'fx', comp: '' });
   let fx = null, res = null, rg = null;
   const crestOf = (name, league, big) => {
@@ -5294,6 +5314,7 @@ function liveScore() {
       // the page's own title follows too
       const link = document.querySelector('h2.topic-title a');
       if (link) link.textContent = swapText(raw);
+      spoilPage();
       scoreboard(text);
       const board = document.querySelector('kds-score');
       if (board) board.shadowRoot.querySelector('.board').classList.add('flash');
@@ -5673,6 +5694,213 @@ function pinThreadTitle() {
 }
 
 // list of my pinned topics from anywhere (taskbar button)
+// ---------- Spoiler mode (2.57) ----------
+// ☰ "🤐 Hide scores": Celtic scores are covered everywhere the script can see them (thread titles, posts, the scoreboard, the
+// ☰ badge, ⚽ Fixtures, news, lists) and goal / full-time cards for Celtic are held back, until a covered score is tapped
+// (or the tile again). localStorage kdsSpoiler {on, at}; goes off by itself after a day so it's never forgotten on.
+const spoilOn = () => { const s = load('kdsSpoiler', {}); return !!s.on && Date.now() - (s.at || 0) < 864e5; };
+const spoilSet = on => { save('kdsSpoiler', on ? { on: true, at: Date.now() } : {}); location.reload(); };
+const spoilAsk = () => { if (confirm('Show Celtic scores again? Spoiler mode goes off.')) spoilSet(false); };
+const spoilMask = 'color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important; ' +
+  'background:repeating-linear-gradient(135deg, #7d7d7d 0 4px, #929292 4px 8px) !important; border-color:transparent !important; ' +
+  'border-radius:3px; cursor:pointer;';
+const spoilScore = /\b\d{1,2}\s?[-–]\s?\d{1,2}\b/;
+const spoilCeltic = /celtic|bhoys|\bhoops\b/i;
+// cover the score in every text with Celtic and a score in it (a match title from its "||" on: score and scorers)
+function spoilIn(root) {
+  if (!root || !spoilOn()) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const todo = [];
+  while (w.nextNode()) {
+    const n = w.currentNode, el = n.parentElement;
+    if (!el || el.closest('script, style, textarea, [contenteditable], [data-kds-spoil]')) continue;
+    if (spoilScore.test(n.nodeValue) && spoilCeltic.test(n.nodeValue)) todo.push(n);
+  }
+  todo.forEach(n => {
+    const t = n.nodeValue;
+    const bar = t.indexOf('||');
+    let a, b;
+    if (bar >= 0 && spoilScore.test(t.slice(bar)) && asMatch(t)) { a = bar + 2; b = t.length; }
+    else { const m = t.match(spoilScore); a = m.index; b = a + m[0].length; }
+    const span = document.createElement('span');
+    span.dataset.kdsSpoil = '1';
+    span.style.cssText = spoilMask;
+    span.title = 'Score hidden (spoiler mode): tap to show';
+    span.textContent = t.slice(a, b);
+    const after = document.createTextNode(t.slice(b));
+    n.nodeValue = t.slice(0, a);
+    n.after(span, after);
+    // another score further on: "Celtic 2-1 Hibs, then 3-0 at Dundee"
+    if (spoilScore.test(after.nodeValue)) { const m = after.nodeValue.match(spoilScore), s2 = document.createElement('span');
+      s2.dataset.kdsSpoil = '1'; s2.style.cssText = spoilMask; s2.title = span.title; s2.textContent = m[0];
+      const rest = document.createTextNode(after.nodeValue.slice(m.index + m[0].length));
+      after.nodeValue = after.nodeValue.slice(0, m.index); after.after(s2, rest); }
+  });
+}
+// the page: its writing and the browser tab's title
+function spoilPage() {
+  if (!spoilOn()) return;
+  if (!document.getElementById('kds-spoil-css')) {
+    const css = document.createElement('style');
+    css.id = 'kds-spoil-css';
+    css.textContent = '[data-kds-spoil] { ' + spoilMask + ' }';
+    document.head.appendChild(css);
+  }
+  spoilIn(document.body);
+  const t = document.title;
+  if (spoilScore.test(t) && spoilCeltic.test(t)) {
+    const bar = t.indexOf('||');
+    document.title = bar >= 0 ? t.slice(0, bar) + '|| 🤐' : t.replace(new RegExp(spoilScore.source, 'g'), '?-?');
+  }
+}
+// a board or list in its own shadow root: covered now and whenever it's drawn again
+function spoilWatch(root) {
+  if (!spoilOn()) return;
+  const css = document.createElement('style');
+  css.textContent = '[data-kds-spoil] { ' + spoilMask + ' }';
+  root.prepend(css);
+  spoilIn(root);
+  new MutationObserver(() => spoilIn(root)).observe(root, { childList: true, subtree: true, characterData: true });
+  root.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-kds-spoil]')) { e.preventDefault(); e.stopPropagation(); spoilAsk(); } }, true);
+}
+if (spoilOn()) document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-kds-spoil]');
+  if (!el) return;
+  e.preventDefault(); e.stopPropagation(); spoilAsk();
+}, true);
+
+// ---------- Busy in the Celtic forum (2.57) ----------
+// ☰ "🔥 Busy": the Celtic forum's first page (fetched, or this page if it is that page), each thread's posts now against the last
+// look (localStorage kdsBusy {at, r: {t123: [count, exact, lastPostId]}}; a look older than 30 min becomes the new starting point),
+// busiest first. Replies over 999 come as "5.4K", so those counts are the start of the last page (-s5420 in the last post link).
+const busyUrl = '/celtic-football-club-discussion-forum-f5/';
+function busyRows(doc) {
+  return [...doc.querySelectorAll('ul.topiclist li.row')].map(li => {
+    const a = li.querySelector('a.topictitle');
+    if (!a) return null;
+    const id = 't' + (a.dataset.topic_id || (a.getAttribute('href').match(/-t(\d+)/) || [])[1]);
+    const raw = tidy((li.querySelector('dd.posts') || {}).firstChild ? li.querySelector('dd.posts').firstChild.textContent : '');
+    const k = raw.match(/([\d.]+)\s*([KM])/i);
+    const last = li.querySelector('dd.lastpost a[href*="#p"]');
+    const href = last ? last.getAttribute('href') : '';
+    const start = +((href.match(/-s(\d+)\.html/) || [])[1] || 0);
+    const pid = +((href.match(/#p(\d+)/) || [])[1] || 0);
+    const exact = !k && /^\d+$/.test(raw);
+    const n = exact ? +raw : Math.max(start, k ? Math.round(parseFloat(k[1]) * (k[2].toUpperCase() === 'M' ? 1e6 : 1e3)) - 99 : 0);
+    const by = li.querySelector('dd.lastpost .username');
+    const when = li.querySelector('dd.lastpost .timespan');
+    return { id, title: tidy(a.textContent), url: a.href, n, exact, pid, sticky: li.matches('.sticky') || !!li.querySelector('[class*="sticky_"]'),
+      by: by ? tidy(by.textContent) : '', when: when ? tidy(when.textContent) : '' };
+  }).filter(r => r && r.id !== 'tundefined');
+}
+function busySnap(rows) {
+  const r = {};
+  rows.forEach(x => { r[x.id] = [x.n, x.exact ? 1 : 0, x.pid]; });
+  save('kdsBusy', { at: Date.now(), r });
+}
+// a first starting point whenever the Celtic forum's first page is open
+function busySeed() {
+  if (location.pathname !== busyUrl || load('kdsBusy', null)) return;
+  const rows = busyRows(document);
+  if (rows.length > 5) busySnap(rows);
+}
+async function openBusy() {
+  document.querySelectorAll('kds-busy').forEach(x => x.remove());
+  const host = document.createElement('kds-busy');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+    .board { max-width:560px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
+      font-family:sans-serif; color:var(--k-strong); -webkit-text-fill-color:currentColor; }
+    .hoops { height:10px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 24px, var(--k-hoopB) 24px 48px); }
+    .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 2px; }
+    .title { font:bold 13px sans-serif; letter-spacing:2px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-transform:uppercase; }
+    .x { background:none; border:0; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font-size:20px; cursor:pointer; padding:0 4px; }
+    .sub { padding:0 12px 8px; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .body { padding:0 10px 10px; }
+    .it { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; width:100%; text-align:left; box-sizing:border-box;
+      margin:0 0 6px; padding:8px 10px; background:var(--k-card); border:1px solid var(--k-line); border-radius:var(--k-rad); cursor:pointer;
+      color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); font:inherit; }
+    .it b { font-size:14px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .it .ln { grid-column:1; font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .it .g { grid-column:2; grid-row:1 / span 2; font:bold 14px sans-serif; padding:4px 8px; border-radius:10px; background:var(--k-acc);
+      color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); white-space:nowrap; text-align:center; min-width:34px; }
+    .it .g.new { background:#d99a00; color:#fff; -webkit-text-fill-color:#fff; }
+    .it .me { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+    .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:18px 6px; line-height:1.5; }
+    .foot { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 12px 12px; font-size:11px;
+      color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); }
+    .foot button { background:var(--k-chip); border:1px solid var(--k-edge); border-radius:12px; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft);
+      font:12px sans-serif; padding:5px 12px; cursor:pointer; }
+  </style><div class="back"><div class="board"><div class="hoops"></div>
+    <div class="head"><span class="title">🔥 Busy in the Celtic forum</span><button class="x" title="Close">✕</button></div>
+    <div class="sub">Looking…</div><div class="body"></div>
+    <div class="foot"><span>From the forum's first page</span><button class="reset">Count from now</button></div>
+    <div class="hoops"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  const close = () => host.remove();
+  q('.x').onclick = close;
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) close(); });
+  document.body.appendChild(host);
+  spoilWatch(root);
+  let rows;
+  try {
+    const here = location.pathname === busyUrl && !/[?&]start=/.test(location.search);
+    const doc = here ? document : new DOMParser().parseFromString(await (await fetch(busyUrl, { credentials: 'include', cache: 'no-store' })).text(), 'text/html');
+    rows = busyRows(doc);
+  } catch (e) { rows = []; }
+  if (!rows.length) { q('.sub').textContent = ''; q('.body').innerHTML = '<div class="msg">Couldn\'t read the Celtic forum just now. Try again in a minute.</div>'; return; }
+  const ign = new Set(load('kdsIgnored', []).map(x => x.id));
+  rows = rows.filter(r => !ign.has(r.id));
+  const base = load('kdsBusy', null);
+  const read = load('kdsLastRead', {});
+  const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
+  const draw = list => {
+    q('.body').textContent = '';
+    list.forEach(r => {
+      const b = document.createElement('button');
+      b.className = 'it';
+      b.innerHTML = '<b></b><span class="g"></span><span class="ln"></span>';
+      b.querySelector('b').textContent = swapText(r.title);
+      const g = b.querySelector('.g');
+      if (r.isNew) { g.textContent = 'NEW'; g.classList.add('new'); }
+      else if (r.gain != null) g.textContent = (r.exact ? '+' : '~+') + r.gain;
+      else g.remove();
+      const ln = b.querySelector('.ln');
+      ln.textContent = [r.gain != null && !r.isNew ? (r.gain === 1 ? '1 post' : (r.exact ? '' : 'about ') + r.gain + ' posts') : (r.n + 1) + ' posts',
+        r.by ? 'last by ' + r.by : '', r.when].filter(Boolean).join(' · ');
+      // how far behind I am in it, when the count is exact
+      const mine = read[r.id];
+      if (mine && r.exact && r.n + 1 - mine.n > 0) { const me = document.createElement('span'); me.className = 'me'; me.textContent = ' · ' + (r.n + 1 - mine.n) + ' new for you'; ln.append(me); }
+      b.onclick = () => { location.href = r.url; };
+      q('.body').append(b);
+    });
+  };
+  if (!base || !base.r) {
+    q('.sub').textContent = 'First look: counting starts now. Next time this shows what\'s new since now.';
+    draw(rows.filter(r => !r.sticky).slice(0, 12));
+    busySnap(rows);
+  } else {
+    const list = rows.map(r => {
+      const was = base.r[r.id];
+      if (!was) return Object.assign(r, { isNew: true, gain: r.n + 1 });
+      const exact = r.exact && !!was[1];
+      let gain = r.n - was[0];
+      // a big thread still on the same last page: there are new posts, but not how many
+      if (gain <= 0 && r.pid && was[2] && r.pid !== was[2]) gain = 1;
+      return Object.assign(r, { gain: Math.max(0, gain), exact });
+    }).filter(r => r.gain > 0).sort((a, b) => (b.isNew ? 0 : b.gain) - (a.isNew ? 0 : a.gain) || b.pid - a.pid).slice(0, 25);
+    q('.sub').textContent = 'Since ' + new Date(base.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' (' + ago(base.at) + ')' +
+      (list.length ? ' · ' + list.length + ' thread' + (list.length > 1 ? 's' : '') + ' with new posts' : '');
+    if (list.length) draw(list);
+    else q('.body').innerHTML = '<div class="msg">Nothing new on the first page since then.</div>';
+    // a look more than half an hour on becomes the next starting point (looking again soon keeps the counts)
+    if (Date.now() - base.at > 30 * 6e4) busySnap(rows);
+  }
+  q('.reset').onclick = () => { busySnap(rows); q('.sub').textContent = 'Counting from now.'; q('.body').innerHTML = '<div class="msg">Open this again later to see what\'s busy.</div>'; };
+}
+
 // (2.56) Bookmarks, My threads and Mentions in the theme's colours, like the ☰ panel (boardPaint sets the --k- colours on the host)
 const listThemeCss = `
       .back { background:#000b; }
@@ -5696,10 +5924,32 @@ const listThemeCss = `
       .empty, .msg { color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
       .more { color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); }
 `;
+// (2.57) Settings in the theme's colours too
+const settingsThemeCss = `
+      .back { background:#000b; }
+      .panel { background:var(--k-bg); color:var(--k-body); -webkit-text-fill-color:var(--k-body); border:1px solid var(--k-edge);
+        border-radius:calc(var(--k-rad) + 4px); box-shadow:0 12px 32px #0007; accent-color:var(--k-acc); }
+      .panel::before { content:""; display:block; height:8px;
+        background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 22px, var(--k-hoopB) 22px 44px); }
+      .head { border-bottom:1px solid var(--k-line); }
+      .head b, summary, label { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+      .check { color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+      .head span, .note { color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      details { border-bottom:1px solid var(--k-line); }
+      details[open] { background:var(--k-card); }
+      summary::after { color:var(--k-acc); -webkit-text-fill-color:var(--k-acc); }
+      .check input { accent-color:var(--k-acc); }
+      textarea, select, input[type=text], input[type=time] { background:var(--k-bg); color:var(--k-strong); -webkit-text-fill-color:var(--k-strong);
+        border:1px solid var(--k-edge); border-radius:min(var(--k-rad), 8px); }
+      button { background:var(--k-chip); color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); border:1px solid var(--k-edge);
+        border-radius:var(--k-rad); }
+      #save { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); border-color:var(--k-acc); }
+`;
 function openPins() {
   const host = document.createElement('kds-pins');
   boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
+  queueMicrotask(() => spoilWatch(root));
   root.innerHTML = `
     <style>
       .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
@@ -7048,6 +7298,7 @@ async function goalWatch() {
         if (more <= 0) return;
         const name = side === 'h' ? home : away;
         const scorer = goalScorer(found, side);
+        if (w.celtic && spoilOn()) return;   // (2.57) spoiler mode
         if (w.celtic) {
           const ours = side === w.celtic;
           goalCard({ kind: ours ? 'us' : 'them', icon: ours ? '🍀' : '⚽', head: ours ? 'Celtic goal!' + (more > 1 ? ' ×' + more : '')
@@ -7060,7 +7311,7 @@ async function goalWatch() {
         goalCard({ kind: b, icon: b === 'won' ? '✓' : '✗', head: 'Bet ' + b, line: goalLine(home, away, hs, as, ''),
           small: betsShort(w.bet, home, away), url: w.url });
       // Celtic's full time
-      if (w.celtic && done && !was.ft) {
+      if (w.celtic && done && !was.ft && !spoilOn()) {
         const us = w.celtic === 'h' ? hs : as, them = w.celtic === 'h' ? as : hs;
         const r = us > them ? 'won' : us < them ? 'lost' : '';
         // (2.43) and how my prediction went
@@ -7161,6 +7412,8 @@ async function fabScore() {
       } else if (g.state !== 'pre' && g.us !== '') {
         us = g.us; them = g.them; state = g.state; clock = g.state === 'in' ? (/^HT$/i.test(g.detail) ? 'HT' : g.clock) : g.detail;
       }
+      if (spoilOn() && state === 'in') return fabPaint(/^HT$/i.test(clock || '') ? 'HT' : '● LIVE', '#c62828', vs(g));
+      if (spoilOn() && state === 'post') return fabPaint(/AET|pen/i.test(clock || '') ? 'AET' : 'FT', '#6b6b6b', vs(g));
       if (state === 'in') return fabPaint(/^HT$/i.test(clock || '') ? 'HT ' + us + '-' + them : '● ' + us + '-' + them + (clock ? ' ' + clock : ''),
         '#c62828', vs(g));
       if (state === 'post') {
@@ -7802,6 +8055,7 @@ async function openNews() {
   const host = document.createElement('kds-news');
   boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
+  queueMicrotask(() => spoilWatch(root));
   root.innerHTML = `<style>
     .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
     .board { max-width:560px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
@@ -8477,7 +8731,7 @@ function openViewer(list, at) {
 // the score from findScore (BBC, then ESPN), else ESPN's schedule. Again every minute while one is on (not while hidden).
 const preMatchTitle = /^(.*?\S)\s+vs?\.?\s+(.*?)\s*[-–—:|]+\s*pre[ -]?match/i;
 function topicScores() {
-  if (!cfg.topicScores || threadId) return;
+  if (!cfg.topicScores || threadId || spoilOn()) return;
   const isCeltic = n => /^(the )?celtic( fc)?$/i.test(tidy(n || '').replace(/[^\w ]+/g, ''));
   const rows = [...document.querySelectorAll('ul.topiclist li.row a.topictitle')].map(a => {
     const text = tidy(a.textContent);
@@ -8728,6 +8982,7 @@ function openMentions() {
   const host = document.createElement('kds-mentions');
   boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
+  queueMicrotask(() => spoilWatch(root));
   root.innerHTML = `
     <style>
       .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; }
@@ -10538,6 +10793,7 @@ function openBookmarks() {
   const host = document.createElement('kds-marks');
   boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
+  queueMicrotask(() => spoilWatch(root));
   root.innerHTML = `
     <style>
       .back { position:fixed; inset:0; z-index:1000000; overflow:auto;
@@ -10613,6 +10869,8 @@ function openBookmarks() {
 // ---------- Settings panel ----------
 function openSettings() {
   const host = document.createElement('kds-settings');
+  boardPaint(host);
+  host.style.colorScheme = boardsDark() ? 'dark' : 'light';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
@@ -10642,9 +10900,10 @@ function openSettings() {
       .foot { display:flex; gap:8px; padding:12px 14px 0; }
       .foot button { flex:1; margin:0; padding:10px; font-size:15px; }
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
+      ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.56</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.57</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -12263,6 +12522,11 @@ const barButtons = [
   ['⚽ Fixtures', makeTile('⚽ Fixtures', openCeltic)],
   ['💬 Mentions', mentionsBtn = makeTile('💬 Mentions', openMentions)],
   ['📰 News', newsBtn = makeTile('📰 News', openNews)],
+  ['🔥 Busy', makeTile('🔥 Busy', openBusy)],
+  ['🤐 Spoilers', makeTile(spoilOn() ? '🤐 Scores off' : '🤐 Hide scores', () => {
+    if (spoilOn()) spoilAsk();
+    else if (confirm('Hide Celtic scores everywhere (titles, posts, scoreboard, alerts) until you tap one? It goes off by itself after a day.')) spoilSet(true);
+  })],
   ['👤 Account', makeTile('🔑 Account', openAccount)]   // (2.50) shown as 🔑 (👤 is blue on Android), kept as 👤 in cfg.hidden
 ];
 themeBtn.className = 'f';
@@ -12281,7 +12545,7 @@ themeBtn.className = 'f';
     body.append(h, g);
   };
   group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find']);
-  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News']);
+  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🔥 Busy', '🤐 Spoilers']);
   group('Mine', ['🔖 Bookmarks', '📍 Pinned', '💬 Mentions', '👤 Account']);
   group('Shortcuts', pages.map(([label]) => label), cfg.links.map(link => makeTile('📌 ' + link.name, goTo(link.url), 'c')), 'chips');
   const settingsBtn = makeTile('⚙️ Settings', openSettings, 'f set');
@@ -12347,7 +12611,7 @@ const pageElements = () => [...document.querySelectorAll('body *')]
 
 function paint(t) {
   pageElements().forEach(el => {
-    if (el.tagName === 'MARK' || el.closest('.active')) return;
+    if (el.tagName === 'MARK' || el.closest('.active') || el.dataset.kdsSpoil) return;
     // writing a poster put on their own background colour keeps the poster's colours
     if (el.closest('.content [style*="background"]')) return;
     if (el.dataset.kds)
@@ -12551,6 +12815,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 removeTapatalk();
 filterWords();
 highlightWords();
+spoilPage();
+busySeed();
 tapToLoad();
 hideExtras();
 hideMarkRead();
@@ -12565,7 +12831,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply(); dimPics(); ignoreRows(); replyPreview();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply(); dimPics(); ignoreRows(); replyPreview(); spoilPage();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
