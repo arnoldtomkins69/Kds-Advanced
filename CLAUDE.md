@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.39. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.40. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -392,7 +392,7 @@ Current version: 2.39. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38 and 2.39
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39 and 2.40
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -777,3 +777,12 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.39: Classic Fast Reply: Submit (#qr_submit) and Expand (#qr_full_editor, "Full Editor & Preview" on desktop) are 2008-style
   picture buttons like Subscribe / Share (oldButtons.submit / expand, classic-buttons/t_submit.png yellow tick, t_expand.png
   yellow outward arrow; drawn with the old letters, X added; oldPicture keeps the buttons themselves, so they still work).
+2.40: Classic posting page (posting.php reply / quote / new topic; real markup from the user's upload, Kds-Test-Pages reply2:
+  form#postform > .panel.ttg-posting-card > h3, .fields1 (div.pm-compose-title "Message:", #message-box with the forum's
+  SCEditor: .sceditor-container > .sceditor-toolbar > .sceditor-group > button.sceditor-button-*, built by its JS), then
+  .ttg-posting-extras (#tabs li#options-panel-tab a "Options" + #options-panel ticks) and fieldset.submit-buttons.ttg-posting-actions
+  with <input type=submit> Post reply / Save draft / Preview): the buttons are 2008 pictures drawn as the inputs' background
+  (picInput(): Post reply = ADD REPLY, Submit, classic-buttons/t_preview.png old magnifier, t_draft.png yellow floppy; V drawn),
+  in one centred row Preview / Save draft / Add reply on the Fast Reply's pale green (#d5f1d5); editor tool row #cfefcf with
+  square #999 edges; Options a lime bar (▸ / ▾) like QUOTE headings, the ticks in a grey #e7e7e7 box under it; "Message:"
+  11px bold #003000. Checked on reply2 with the editor's tool row pasted in from the "as shown" half (scratch reply2x), and reply1.

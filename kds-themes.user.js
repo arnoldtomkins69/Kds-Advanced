@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.39
+// @version      2.40
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -566,6 +566,37 @@ const classicCss = `
     font:bold 11px Verdana, sans-serif !important; color:#000 !important;
     -webkit-text-fill-color:#000 !important; }
   body blockquote > div:has(> [data-kds-qhead]) { background:transparent !important; }
+  /* writing a post (2.40): the editor's tool row pale green like the 2008 cells, square grey edges;
+     Options a lime bar like the QUOTE headings, its ticks in a grey box under it */
+  body .sceditor-container { border:1px solid #999 !important; border-radius:0 !important; box-shadow:none !important; }
+  body .sceditor-toolbar { background:#cfefcf !important; border:0 !important; border-bottom:1px solid #999 !important;
+    border-radius:0 !important; box-shadow:none !important; }
+  body .sceditor-group { background:transparent !important; border:0 !important; border-radius:0 !important; }
+  body .sceditor-button { border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+  body .sceditor-button:hover, body .sceditor-button.active { background:#aed9a7 !important; }
+  body .ttg-posting-card .pm-compose-title { font:bold 11px Verdana, sans-serif !important; color:#003000 !important;
+    -webkit-text-fill-color:#003000 !important; }
+  body .ttg-posting-extras { margin:8px 0 !important; padding:0 !important; border:0 !important; background:transparent !important;
+    box-shadow:none !important; }
+  body fieldset.ttg-posting-actions::before, body fieldset.ttg-posting-actions::after { display:none !important; }
+  body .ttg-posting-extras #tabs { margin:0 !important; padding:0 !important; border:0 !important; background:transparent !important; }
+  body .ttg-posting-extras #tabs, body .ttg-posting-extras #tabs ul, body .ttg-posting-extras #tabs li { height:auto !important;
+    min-height:0 !important; }
+  body .ttg-posting-extras #tabs ul, body .ttg-posting-extras #tabs li { display:block !important; margin:0 !important;
+    padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important; width:auto !important; }
+  body .ttg-posting-extras #tabs a { display:block !important; background:#aed9a7 !important; border:1px solid #999 !important;
+    border-radius:0 !important; box-shadow:none !important; padding:4px 6px !important; margin:0 !important; text-align:left !important;
+    height:auto !important; min-height:0 !important; line-height:normal !important;
+    text-decoration:none !important; font:bold 11px Verdana, sans-serif !important; color:#000 !important;
+    -webkit-text-fill-color:#000 !important; }
+  body .ttg-posting-extras #tabs a span::before { content:"▸ "; }
+  body .ttg-posting-extras #tabs li.activetab a span::before { content:"▾ "; }
+  body .ttg-posting-extras #options-panel { background:#e7e7e7 !important; border:1px solid #999 !important;
+    border-top:0 !important; border-radius:0 !important; box-shadow:none !important; margin:0 !important; padding:4px 6px !important; }
+  body .ttg-posting-extras #options-panel * { background:transparent !important; border:0 !important; box-shadow:none !important; }
+  body .ttg-posting-extras #options-panel label { font:11px Verdana, sans-serif !important; color:#003000 !important;
+    -webkit-text-fill-color:#003000 !important; display:flex !important; gap:6px !important; align-items:center !important;
+    padding:2px 0 !important; }
   body [data-kds-qhead] a { text-decoration:none !important; }
   /* the old dashed line above each signature */
   body .signature { border-top:0 !important; margin-top:4px !important; padding-top:0 !important; }
@@ -632,6 +663,8 @@ const oldButtons = {
   tools: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAAAqElEQVR42mNgGAVUAIxQ+j897GKBseb/X0kzWxIZwxkYGBgY4Ja9e/yW5l6DW/bixlP6WfaWDj5jomdqHLVs6FnGgk1wa8cGhm/vv8L5XILcDN4VASSLE2UZAwMDw6fXn+BsPlE+hndP3pIsLiQjPJLjjIGBgUFCTRIlDsgVx1rFJM3NQJGAxQUyEJIRJlmcgYGBYV7yDNQqBpdCSsVHS5Ch3Qaha+sKADoaQBC2+HZ9AAAAAElFTkSuQmCC',
   submit: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE0AAAAZCAYAAAB0FqNRAAACCElEQVR42u2Zv0sCYRjHnztuUhAsAoVw9G+ooaUggpa2lpZ0EcFJhMA5CMJVXLSlpa2lxbGG6D+IRisSRIUDnQ6u6b3e9+79efeWdndfEPH53vPo87nnfe8FAVKl+gsZmuq4v1h7baG5kak51k9Ry4n1oHmd3rh3ytnnxikB7OXRgZ398PXWXahfD9rsfUpc0CzVA0mdUTfg04B1Rt1AvTjJgzZ+/RQuuWapDq1hG64PL5nAWsM2tVYsoU0pk2FYjgfGdSwwLIcLrNKvUevETSbLqPRrgU0dB0gDlhSZPJMHLqnAhNBY4JIMjNjTROAG1Z63x0UB9nB1D8v5gohl8lk4vjghvEw+CwDA/CyTH6UmXoN5uJUBMKj2AhMYBpg9sYl4bivnNTB++yJirM+y+fj3qdRE/kHjCDa2N/H+DUulaR1LkdaAPbGJxmUkykcx/w2iqVAuUoGzfo+1yr1hOV8If6AoX+YG8bR7tgcAAM+3T9R4qAeBbqG7ak9s7yVqngXEP7X+ScTfeULLjxaneeaqpqtQLhIAVcGhGrz8QrkYaoIjHzl0C58uEaioPm+J/Sto/uXpX14iX3Z5rvycpkvo3ITA4OchfENm+TSP5eMQ/THaNbx4pHOaLs0+ptwNmeezPJYvyuF9r/8hEOqcpkusp5WMHyZXlKN6nQmplKXtP4IEMkulom9YKUr3A1zZOwAAAABJRU5ErkJggg==',
   expand: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAZCAYAAACfIRhSAAACQklEQVR42u1ZvWrCUBQ+kUwKAVsEhdLRV7AOOnTo4uLm4qJdpGsXX6Ag9AW62C4u3Vx8AR3ENyhd21JBNBBIpkA6nfTm5sTcXONP1A+CXpPz5d7vfuecqABnSEGRjHO2xJsYqLKBjk2HKqp9Eo5TBR1ECsSLNxvbIMuXtEx1V/7mvEeKbCkNUjwZriShpTS8qbr6WgoHP14/eNJ1NrahVP0XMApX4mvc/ONHKOD57skn2s0tgMOUNlGuoxBuSbjk9f7Ffd/ud9wxL5q35tkk17EhJdo914nW7ndOqqMKP444tuppBJRo+HoqSIleuE60U0SkB+BNRBv1hmDppu/zdDYDAOCeCxvzsbVunbwHe46/dzqbCeXnuaUdBwBQqqq+mhcFxsLwHThh0TEfO+oNyXtYugmr7yV5b0s3Q/kp7sjCzca25wj6uiUKLadBvliAfLHg7jgLyl18LC4WBaIcPR1MpObGcgeJF6oA3Sk3756WbkI6m4FyswLTwQTyxQLMP3/BWBieRUQRlo01FgZoOc3jOuo6CuxckOPi6lJcuG0Vf5w47m6tW4dRbwhaTvOcY4WlFo3XTAeTQDFlXBdrV40TmG7oJkwz3jGWbvoWzqd5uVkJdBFbw/hUDMuGrf2sFEeqso7gncamCp+uKFbQpmB8HBlBlYq9CSdSx8LA15wowBomIlrQJu1UOOyG1HMcnhMdB3HL8vFzY0WjNmlnwtW6dbLDHTp3kLN36rhN0muf3AfTVY8B+G+Uc5ZCSrczouIP7FSbEAGIfaoAAAAASUVORK5CYII=',
+  preview: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFUAAAAZCAYAAABAb2JNAAADjUlEQVR42u2Z328UVRTHP7PbnW6ndc3CtuwSsMUfjRqiRl8ghgReBLMPNsREIYZUTcA/ABPeKjzxyoNRHxQ1ksCLIUp5gkjphraWRLCJFrZgsQW27W6XLt1OO53t+KCzmWxnljs7CzXtnuQ+3HvmfO+53/OdM7OzULOqm+Ql+Nh3R42Z/AxNShNHO49JNTo9kHr60mkjOZ6k49UOIpEIg+mrDFzrRy4E6Or8TKqR+q8ZogGJRIKh3BCH9hxCkiRGGMWPn8KSTveFn9EzGof3f7qmOS2SetI4IxRx89trdO3r4i95jKyexW/4CRJEqWtgVp3l+1MneeXgtjXJ5ofSewBSnbkwPZYRCtwQi3K/foqZxRkCRoCgUY8sybQWNjFMknUt64WxVqsVSU0N3xUK2FwfYwENGZl6ZJ6jDem/LqJpGkuSIYy16knNCKrLH15CR0cmwAvSsyCBz+dD0zTSsxkmpyZQffqaJtXn5uKd85vJnEsxMNTHoqSj6zqFQgFVVel7MMjvI9eR1bo1/0pV54bQheET7AoH6TnhI30gzY2NbSiyQjaX5dboCLf/SCJHmmqkily0a6GVh8NfcfCdF7mSGGOh/0dS/Z3cCiVRF1WCRpBosKVGqCipO+ef4eGfn3Mg3sYvvZOcvzzBljfi3ImogERAVigAd0mXxek+fpa5bH7ZuhJuJH6kw5MfKPrczr1ixY90uCN1W7qB+Xtf8P5brfQkJrlwZYzwa3sZ3fpURRXMTeWWrYWaQ3QfP+vJr4Qbiz63c69Y0+MZ1m1aL05q8reLPP+0xuDABL1XUzS+/HbFhNoln7p5n9xUrjh367eqx2suTlilirZTuKun/9Y393L9b4Wffp2l4aU4915vqVrfeVRyov7tH+yoWi4mVrQ9VrwzrIq2zksLLazUHiUF7+4G4E4VG7k1UbvkRP2h5lBFBSmHZfZvEXMqqI8VsFBziGh7jGh7DCXcuCw5J7JK461k26mrnJrKYbmx0n66YqSaVTaHnVlJslPeXDbPXDZP3w+9tk/gR6nJCat0fyvx5e6e/wWpZpXN4bZ9mGMum2d6PGNLhIj67LDKFUmkWE/0N6V5aKfDlvqd5nbvlmYvtMZYD+4GSzQfJzEUv6d+9PUnj51UU1FO/ajUX0lvc9rDDbZoTGn+33z8JVi/pz6p292L38selWBXms+K9tTVaq7/o6qZMKc1q6b9A6WMvJ9JeGaJAAAAAElFTkSuQmCC',
+  draft: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGsAAAAZCAYAAAA2VdDGAAACqklEQVR42u1avW4aQRAeW+cGJCRARJyEKFHewHHhSEnrhi6Nm9iNH8GPwCOkSdzQuKPhBaBAvIFFmx8jIYx0ElRnnQu06725nZ29HyBI+0kUdzP3+WO+2dk92wAOR4MTJh7tgNNhV2ZFoWdP5oXOsD2YRa6gKPRgOgqh/fFfIuZ/aMN0FMKnr9s8ZJhDwV7JZfMQPSai30++pWKbjkKSyyE7hA/SrJffy8LIi+RyeIc0a/70l0w6/+wBQJuMRWjymbgcCjBryawGMeLMhtpxOeQ0izPq/Atzin89c9XcMU5dCZxZDocagzZjjtvTAACGvQFsVuvYvVK1DFf3XW2OGsP3AYC8NvHbatHFs+rVcVB6TZpZs95fcvO97ArxwSKI3a80KjDsDWLiRE6lUYGXP0uoteqJ+6VqmbzG/CqHCk4LxZdWr46D0mvSbDTr5uddocsYF3c+e4ZgEUhxk/440W2T/ljbZSYIfrWLufxgEUgtw95Ay5dVr6pH1dTs+NtXndlzLI/S7B1q/m5Wa604tdvUwmThL1XLcHF9aZXf7PgxM3DBqJFlq1cdlaqmSX8cyzPp3atZakFw1+m6lPpCpuLhFQwA2hGYZSJk1Yuf5zRRsdNDrKZmx5cjIFgE8kvrZrgaV5/BIxWPnWbHtxqBNuaLAnN7HtaL9aTVdFCzRJE3qzVbHGGMzXjQxcTP0K1Km/1UNxU4M0y4uL6Un6Mwy3Zl2HCYnhX8orDcnoe15CmoCbVWXX52+56VE1f3XRj2BokOFMWZ9Mcyhk9L4hpz4MLqutvUCJQWHKf0pL3mdHB58o+PRR/TKVBdXmvV2RUgOhLnUfe5TdukhePLurJsaoLzft3+2L7y7vvInuUUZJuXdrxw+XlPkUXpcL8bPEKw/4Ph8N955XAMeANknK/alzci0AAAAABJRU5ErkJggg==',
   jumpTo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAAAZCAYAAACxZDnAAAACpElEQVR42u2Zv04bQRDGv42usiVLToQEUkrEE1BAQWOXNHRpaGKEBG/AI/gNQmNHkXARuSESlOfCFCSSq1QEpUDBia2AjWSJVJYuRbSnubvZP3dngxTvV3E7s3Pr334e7x2Ak9P/JGGRE8y5/kKB1sL0fT914Wq16ugSzp78633wMRJ5K95EriuVinXVTqeTGIvXXxRJjiHo8e2IBUOB7zUPlQUbtXdauPH6i6YQ9PDqp7E7czB1Gv+4B4QAEGB49cuBBoBRzHEB8zumczS3GYNvg3C3nKNVbry9t2oPkY4vRCSHq+FAW8jG0UKITKcUB1rhaCH4I3Iw9SA8d7SbqaODqaeBPbWue14/xZ+HRwBAoVwEgFTX20c72hpUMt+0Dt08Lk9XN5ejm3vH+sfJqQfhHaPWOLCqPbmbAABKSyUUysVU1/KDq3KoZL4KCjdHzhv3R7g8uYjcy7ZuLkd/6apdu1GBNeQ8mtxNUFoqKQFR8MPrQZg/7o/w8vWrRO7y2sq/4+71IDK3UC4mIHN1VbBzOXqDeVj83AE7Pm/YJqlaAtX20U7oWqrN3S0AwOXJRQKy3BzTJmZ2tHTr1w999LpnESdn6clZJd2sczUdp4A4cS5XjdMNmNupQ6r+u45e9wy+70deJJnaBueMrFpeW9HWoPcolIshoLySgG2+LV6WG1Bn9z59T8TT9mbTQk3xzd0to6vicFXOtdlU2iZsTWMEXWscoHXTRqvZZuPr+6tY319F66adCjBdMOc8UzyLssKlPfy8fqpdm+rb4uEZRBccP4vSvqeK0xgFHx/jctIYgZtrs3ZuQ8MX/09xFEu8T+mPtM7TxeMxbiyPo7n6adYee94Qz+Jo2w+ui3OxvK1hVmvj9MK9hXgaWf3P0GlmnJ3mrb8/UXsYw1XJrQAAAABJRU5ErkJggg==',
   quote: 'data:image/gif;base64,R0lGODlhQAAZANUuAGKdaAAAAP///729vQ0UDZ//qXS6e43ilhclGDVUOCM5Jo3ilTtePgUJBkFpRVCBVXS6fD1iQR4xIDJQNZrVoIeHh43hljBOMzFPNEdzTCg/Ki5KMU9SVyxGLnW6eyE2Iy1JMDpdPiU6JxEbEnS7eyY8KJOTk3S7fDJRNa+vry44RI3hlStFLjQ+TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC4ALAAAAABAABkAAAb/QJdwSCwaj8ikcikMOJ/QKHNKVQYG2Kw2G6h6q9CBYEwuCwbRtHrNbjcLhasAQK8DyGi4fs/v+/9/XS4BFgdyZmZoBwsLFiuLCweSk5GTiwcWkYyWnJ0LggEGHnIAandoBgYQqqkQq6ker6mzrbW0J7OyJKmgdIdXWgFjaHbFxsfIyXa9pWKlFNDQAafTytbXycy/W8Jn1djg4NrOpt7h59fjiInfAAoE8AgR7gQIGO/y9PHz7/Dx/fEc+Griyxkyc3QUNCiDgAWBMRIeChChkOEGBIgkkmEwcFBBRClMVBjJoVpFARowChghMeIYBAtRqkSAAoTEEjYhfpjwoGM1tFJ2WqShI7FDhhASWyYdYxTpmAQAJEJNikCgz49mKgBzUkfiBaJjlIYd8zXqU7MCppbheLUZmToqrnCtM/NeTLErX9odw1EqWgki5rU9VEbr3DoRVBKI+UFxzJRhY/JEq1ZAwMFbsJRsh1hlWAQXy0zIkFh0TwAqOXrmO5hNMgcJLnieADtBAgana98+DQA27t62bf8uRRCdsdrDjVtjpry5cubOo4tr0qa69evYBX3Zzj1JEAA7',
   reply: 'data:image/gif;base64,R0lGODlhXQAZANUnAGKdaAAAAP///w0UDZ//qY3ilnS6e729vTVUOBclGP/8BDtePkFpRXS6fI3ilR4xICM5JgUJBhEbElCBVSU6Jz1iQStFLjJQNTFPNI3hlnW6e4zilkdzTHS7fDpdPig/KnS7eyY8KDBOMyxGLiE2Iy1JMI3hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACcALAAAAABdABkAAAb/wJNwSCwaj8ikcslsKgPQqHTqrFqv1sBhy+1yA9iw2DmNHgTotFpwKLvf8Lh87hYGCPi8VgDo+wFpbXmDhIWGh4iJioRgJwEZBZEFGXtra20mBQ4OkpKcnZwZnJudpaafpZwbqJqskquSjQEGGgYGDQ17f7tsAQ22uLa0v8LFt8DGHcLEBiDIwsq3xMzHxs+yuwCVloEB2d/g4eLj5LvY5mfhveXs7e7i53/baVFobe/4+ezxfrryCt7W6RtIUJ6dbPPQBABoz9s3CAMSMAAAcUDEChQtXtxV0WICDB0jhvwIUWKfkiAjTuzDj2W6fwHvfRuARgQAmmkSWMCJJgFG/z880UgIKoDoUDQI+uB8gDMpy4PoFEoBKOVhhJ47hQrFKaHnyptomKJZSoLCUpxN+yQYe1XAgn5Q5aVbqKCu3boOdwUVK4DvWaRA2Y4dqxNt27QAKqxNc2ECXEcIzwiYQjVKNghtt4ZFuxmw0jV80ZhdM1qAUwAecI5w/DhvP8l8WFYGR7Roz8O30bz9LKBr76UUsgoIgWBBajQl/iBuHdnSQijh/toW0LZ028aB+3IuOuCo6eweJy5/ChmdlzbQwy3+sHgxmguK1WD3s779msW7AbjXrZ+/wfLywDEOA8VxQOACBCJQnGMJLrjLgQYW16CEDvYx4QIMVshcQRx26BtOSx6GKOKGI5Yooix0pKjiiiyqOMaLMMZIRBAAOw==',
@@ -1179,7 +1212,7 @@ function classicForms() {
   if (!/^\/(posting|ucp|search)\.php/.test(location.pathname)) return;
   document.querySelectorAll('.panel, fieldset.fields1, fieldset.fields2, div.search.post, .post.pm')
     .forEach(p => {
-      if (p.closest('#qr_postform')) return;
+      if (p.closest('#qr_postform, .ttg-posting-extras')) return;
       set(p, { border: '1px solid #1e3a1e', 'border-radius': '0', 'box-shadow': 'none',
                'background-color': '#e7e7e7', 'background-image': 'none' });
     });
@@ -1192,7 +1225,12 @@ function classicForms() {
     });
   document.querySelectorAll('input[type=submit], input.button1, input.button2, button.button1, ' +
       'button.button2, .submit-buttons button, fieldset.submit-buttons input')
-    .forEach(b => { if (!b.closest('#qr_postform')) bevelButton(b); });
+    .forEach(b => { if (!b.closest('#qr_postform') && !picInput(b)) bevelButton(b); });
+  // writing a post (2.40): the buttons under it in a pale green strip like Fast Reply's
+  document.querySelectorAll('fieldset.ttg-posting-actions').forEach(f => set(f, { display: 'flex',
+    'flex-wrap': 'wrap', 'justify-content': 'center', 'align-items': 'center', gap: '6px 10px',
+    'background-color': '#d5f1d5', 'background-image': 'none', border: '0', 'border-top': '1px solid #fff',
+    padding: '8px 6px', margin: '0' }));
   // private messages / search: the heading ("Inbox 11", "Search results") as one green bar across the box,
   // its button (New message) on the right; the list under it no wider than the box (the forum pulls it 8px out)
   document.querySelectorAll('header.ttg-ui-head').forEach(h => {
@@ -1210,6 +1248,23 @@ function classicForms() {
   });
   document.querySelectorAll('.ttg-ui-card').forEach(c => set(c, { 'margin-left': '0', 'margin-right': '0',
     'border-radius': '0' }));
+}
+// 2008-style pictures on the posting page's buttons (2.40): Post reply = ADD REPLY, Submit, Preview, Save draft.
+// They're <input>s, which can't hold a picture, so the picture is their background and the word is hidden.
+const picInputs = { 'post reply': ['reply', 93], submit: ['submit', 77], preview: ['preview', 85],
+  'save draft': ['draft', 107] };
+function picInput(b) {
+  if (!b.closest('fieldset.ttg-posting-actions') || !b.matches('input[type=submit]')) return false;
+  const pic = picInputs[(b.value || '').trim().toLowerCase()];
+  if (!pic) return false;
+  set(b, { 'background-image': `url("${oldButtons[pic[0]]}")`, 'background-size': pic[1] + 'px 25px',
+           'background-repeat': 'no-repeat', 'background-position': '0 0', 'background-color': 'transparent',
+           width: pic[1] + 'px', 'min-width': '0', 'max-width': 'none', height: '25px', 'min-height': '0',
+           'line-height': '25px', padding: '0', margin: '0', border: '0', 'border-radius': '0', 'box-shadow': 'none',
+           'font-size': '0', color: 'transparent', '-webkit-text-fill-color': 'transparent', 'text-shadow': 'none',
+           cursor: 'pointer', flex: 'none', order: String(['preview', 'draft', 'reply', 'submit'].indexOf(pic[0]) + 1) });
+  b.dataset.kdsPic = '1';
+  return true;
 }
 function bevelButton(b) {
   set(b, bevel);
@@ -7727,7 +7782,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.39</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.40</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
