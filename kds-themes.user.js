@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.34
+// @version      2.35
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -851,6 +851,7 @@ function classicDress(all) {
                'margin-left': '0', 'margin-right': '0', width: 'auto', 'max-width': '100%',
                'box-sizing': 'border-box' });
     row.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+    classicReactionBar(row);
     row.querySelectorAll('[data-kds-btn]').forEach(b => {
       if (b.dataset.kdsPic) return;
       // the old picture buttons: raised dark green bevel, small white capitals
@@ -4116,15 +4117,60 @@ function reactionSmiley(kind, list) {
   return code ? list[code] : '';
 }
 
-// the boxes round the reaction counts taken away (every theme); the "x likes / dislikes this post"
-// lines keep theirs
+// (2.35) Classic: the reactions under a post ("x likes / dislikes this post", the reaction counts) in the
+// pale green bar with the buttons, under them; the bar's lime strip moves below them. Only by what's in
+// the box (no measuring: this runs for every post, see 2.34)
+function classicReactionBar(row) {
+  const box = row.nextElementSibling;
+  const shows = box && [...box.querySelectorAll('.like-count .box')].some(b => !b.closest('.hide'));
+  if (!shows) {
+    set(row, { 'border-bottom': '5px solid #aed9a7' });
+    if (box && box.dataset.kdsReacts) {
+      delete box.dataset.kdsReacts;
+      ['background-color', 'border-bottom', 'padding', 'margin'].forEach(p => box.style.removeProperty(p));
+    }
+    return;
+  }
+  box.dataset.kdsReacts = '1';
+  set(row, { 'border-bottom': '0' });
+  set(box, { 'background-color': '#c6d9a8', 'border-bottom': '5px solid #aed9a7', padding: '2px 6px 4px',
+             margin: '0', 'box-sizing': 'border-box' });
+  box.querySelectorAll('.like-count').forEach(l => set(l, { margin: '0', padding: '0' }));
+  // the theme's grey / white fills off everything in it (smilies are drawn as background pictures: kept)
+  box.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+  box.querySelectorAll('.like-count .box:not(.reaction-summary) .preview-users, .like-count .box:not(.reaction-summary) .preview-users *')
+    .forEach(el => set(el, { color: '#003000', '-webkit-text-fill-color': '#003000', 'font-size': '11px' }));
+}
+
+// the reactions under a post: no boxes (2.35: the "x likes / dislikes this post" lines too, as in 1.81),
+// and every reaction's picture in one 24px column so they line up down the left
 function reactionBoxes() {
   document.querySelectorAll('.reaction-summary, .reaction-summary-list > *').forEach(b => {
+    // the picture: a 24px slot with the smiley in its middle, or, when the forum's box is itself the
+    // smiley (drawn 20px by drawSmiley), 2px either side of it (checked every time: drawn after this)
+    const icon = b.querySelector(':scope > .icon');
+    if (icon && icon.dataset.kdsSmiley) set(icon, { margin: '0 4px 0 2px' });
     if (b.dataset.kdsNobox) return;
     b.dataset.kdsNobox = '1';
     set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
-             'border-radius': '0', 'padding-left': '0', 'padding-right': '6px' });
+             'border-radius': '0', 'padding-left': '0', 'padding-right': '6px', 'margin-left': '0' });
+    if (icon && !icon.dataset.kdsSmiley)
+      set(icon, { width: '24px', 'min-width': '24px', display: 'inline-flex', 'justify-content': 'center',
+                  'align-items': 'center', margin: '0 2px 0 0', padding: '0' });
   });
+  document.querySelectorAll('.reaction-summary-list').forEach(l => {
+    if (!l.dataset.kdsNobox) { l.dataset.kdsNobox = '1'; set(l, { 'margin-left': '0', 'padding-left': '0' }); }
+  });
+  document.querySelectorAll('.like-count .box:not(.reaction-summary)').forEach(b => {
+    if (b.dataset.kdsNobox) return;
+    b.dataset.kdsNobox = '1';
+    set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
+             'border-radius': '0', padding: '2px 0', margin: '0', display: 'flex', 'align-items': 'center', gap: '4px' });
+    const icon = b.querySelector(':scope > .icon');
+    if (icon) set(icon, { width: '24px', 'min-width': '24px', display: 'inline-flex', 'justify-content': 'center',
+                          'align-items': 'center', margin: '0', padding: '0', float: 'none' });
+  });
+  if (current === 'Classic') document.querySelectorAll('[data-kds-actions]').forEach(classicReactionBar);
   // the forum's own dislike thumb is blue: green until a smiley replaces it
   document.querySelectorAll('.award-icon.dislike').forEach(i => {
     if (!i.dataset.kdsSmiley) set(i, { filter: 'hue-rotate(-75deg)' });
@@ -4152,6 +4198,7 @@ function reactionSmilies() {
   });
   // the "x dislikes this post" line's thumb (a picture, not an emoji)
   document.querySelectorAll('.award-icon.dislike').forEach(i => drawSmiley(i, 'dislike', list));
+  reactionBoxes(); // (2.35) again, now the smilies are drawn: they decide how the pictures line up
 }
 
 function drawSmiley(span, kind, list) {
@@ -7420,7 +7467,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.34</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.35</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
