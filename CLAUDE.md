@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.54. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.55. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -538,7 +538,9 @@ Current version: 2.54. I use Violentmonkey on an Android phone, sometimes with t
 - Match titles look like "Omonia Nicosia v Celtic - Live Match Thread || FT: 2-3 (Duran, Yang, Høgh)".
   MIDWEEK / WEEKEND match threads list all the week's games and must not get a scoreboard.
 - Posters colour text with inline background/colour spans (TV channel logos); keep those.
-- tools/sweep.js opens every dropdown and the script's panels in every theme on a saved page and reports problems
+- tools/feeds.js answers the outside feeds (ESPN, BBC, smilies, logos) from Kds-Test-Pages for both render.js and sweep.js.
+- tools/sweep.js opens every dropdown and the script's panels (since 2.55 the ☰ panel's shadow root and every board it opens:
+  Bookmarks, My threads, Mentions, News, Fixtures, Table, Find, Settings; text with undefined / NaN reported) in every theme on a saved page and reports problems
   (page errors, low contrast, blue, off screen). Menus going off the screen edge are not real: phpBB's own JS moves them
   (the sweep now nudges them back itself). Kds-Test-Pages thread2 is a thread with the forum's JS-built post buttons,
   "..." menus and reactions (saved on Original, as-shown half cleaned): use it for anything under or inside posts.
@@ -559,7 +561,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53 and 2.54
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53, 2.54 and 2.55
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -984,3 +986,9 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   localStorage kdsPinFold {pins, hidden, watch}): 📌 Pinned threads / 🙈 Hidden threads / 🔔 Watched threads, each with a count pill
   and its own list scrolling after about six rows (.sc, max-height min(390px, 48vh); "Scroll the list for all n" under it); rows
   more compact, titles cut to one line. 🔖 Bookmarks: "(n)" and ✕ at the top, the list scrolls (68vh) with Close always in view.
+2.55: (test sweep of every page, theme and ☰ board) Classic threads kept the phone busy for ever while sitting still: the
+  thread bottom's "More (n remaining)" was written again on every run, which woke the page watcher, which ran it again (~17%
+  of the CPU, 2-3 runs a second); now written only when it changes. Opening a Classic thread froze the page ~3s on a fast PC
+  (classicPostHeaders / classicStripFit measured each post straight after changing the one before): now all changed, then
+  all measured, then placed (1.1s; renders pixel-identical). My posts' green edge (markMine) was wiped by retroDress on
+  Retro and Classic (Classic only got it back through that endless loop): retroDress keeps it.

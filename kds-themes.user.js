@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.54
+// @version      2.55
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -492,8 +492,12 @@ function retroDress() {
   });
   // posts: a ruled box
   const all = postNumbers();
-  all.forEach(label =>
-    set(postBox(label, all), { border: '1px solid ' + c.line, 'background-color': c.post }));
+  all.forEach(label => {
+    const box = postBox(label, all);
+    set(box, { border: '1px solid ' + c.line, 'background-color': c.post });
+    // (2.55) my own posts keep markMine's green edge (this runs again later and wiped it)
+    if (cfg.markMine && box.dataset.kdsMine) set(box, { 'border-left': '4px solid #018749' });
+  });
 
   // topic and forum lists: the pale green runs the full height of the row
   document.querySelectorAll('li.row').forEach(row => {
@@ -1676,7 +1680,9 @@ function classicThreadBottom() {
     !/\b(hidden|d-none|disabled)\b/.test(forumMore.className);
   if (live) {
     const left = (forumMore.textContent.match(/\(([\d,]+)\s+remaining\)/i) || [])[1];
-    more.textContent = left ? 'More (' + left + ' remaining)' : 'More';
+    // only when it changes: writing it again wakes the page watcher, which runs this again, for ever (2.55)
+    const want = left ? 'More (' + left + ' remaining)' : 'More';
+    if (more.textContent !== want) more.textContent = want;
     // hidden with the box round it, when that holds nothing else
     let box = forumMore;
     while (box.parentElement && box.parentElement !== document.body &&
@@ -2114,10 +2120,14 @@ function oldDate(exact) {
 
 // a grey strip at the top of each post: "Posted: Dec 6 2026, 11:26 PM"
 function classicPostHeaders() {
+  // (2.55) built for every post first, then every post measured, then styled: measuring straight after changing
+  // the post before made the browser lay the whole page out again for each post (about a second on a full page)
+  const boxes = [];
   document.querySelectorAll('div.post_content').forEach(box => {
     const strip = box.querySelector(':scope > .pb1');
     const author = strip && strip.querySelector('p.author');
     if (!author) return;
+    boxes.push([box, strip, author]);
     if (!author.querySelector('[data-kds-posted]')) {
       const when = author.querySelector('.posttime');
       const span = when && when.querySelector('.timespan');
@@ -2152,8 +2162,12 @@ function classicPostHeaders() {
       } else author.prepend(posted);
       author.querySelectorAll(':scope > i.fa-clock-o').forEach(i => set(i, { display: 'none' }));
     }
+  });
+  const pads = boxes.map(([box]) => { const c = getComputedStyle(box);
+    return { paddingTop: c.paddingTop, paddingLeft: c.paddingLeft, paddingRight: c.paddingRight }; });
+  boxes.forEach(([box, strip, author], i) => {
     // stretch the strip to the edges of the post
-    const pad = getComputedStyle(box);
+    const pad = pads[i];
     set(strip, { 'background-color': '#e7e7e7', 'background-image': 'none',
       'margin-top': '-' + pad.paddingTop, 'margin-left': '-' + pad.paddingLeft,
       'margin-right': '-' + pad.paddingRight, 'margin-bottom': '8px',
@@ -2309,6 +2323,8 @@ function classicCompactPosts() {
 // the phone post strip: number and bookmark together (bottom right), the picture as far from
 // the post's left edge as from the writing beside it
 function classicStripFit() {
+  // (2.55) changed for every post first, then measured, then moved (see classicPostHeaders)
+  const fit = [];
   document.querySelectorAll('div.post[id^="p_"] p.author[data-kds-compact]').forEach(author => {
     let num = author.querySelector('[data-kds-num]');
     if (!num) {
@@ -2332,16 +2348,21 @@ function classicStripFit() {
           'justify-content': 'center', 'line-height': '1', 'text-align': 'center' });
       });
     }
-    if (!av.offsetWidth || window.innerWidth >= 700) return;
+    fit.push([author, av]);
+  });
+  if (window.innerWidth >= 700) return;
+  const moves = fit.map(([author, av]) => {
+    if (!av.offsetWidth) return null;
     const strip = author.closest('.pb1') || author.parentElement;
     const edge = strip.getBoundingClientRect().left + parseFloat(getComputedStyle(strip).borderLeftWidth);
     const text = author.getBoundingClientRect().left + parseFloat(getComputedStyle(author).paddingLeft);
     const box = av.getBoundingClientRect();
     const left = box.left - edge, right = text - box.right;
-    if (Math.abs(left - right) < 1.5 || left + right < 0) return;
+    if (Math.abs(left - right) < 1.5 || left + right < 0) return null;
     const now = parseFloat(getComputedStyle(av).left) || 0;
-    av.style.setProperty('left', (now + (left + right) / 2 - left) + 'px', 'important');
+    return now + (left + right) / 2 - left;
   });
+  fit.forEach(([, av], i) => { if (moves[i] !== null) av.style.setProperty('left', moves[i] + 'px', 'important'); });
 }
 
 // my pin button in the top right corner of each topic's box, the title kept clear of it
@@ -10594,7 +10615,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.54</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.55</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>

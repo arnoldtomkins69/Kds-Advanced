@@ -4,6 +4,7 @@
 // usage (from a folder holding real/ and fa/, see render.js): node sweep.js <page> <urlpath> <phone|desktop> [theme,theme]
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
+const feeds = require('./feeds');
 const [page, urlpath, device, only] = process.argv.slice(2);
 const script = fs.readFileSync('/home/user/Kds-Advanced/kds-themes.user.js', 'utf8');
 const css = fs.readFileSync(`real/${page}.css`, 'utf8');
@@ -70,6 +71,7 @@ const helpers = () => {
     p.on('pageerror', e => errors.push(e.message.slice(0, 120)));
     await p.route('**/*', r => {
       const u = new URL(r.request().url());
+      if (feeds(r, u)) return;
       if (r.request().resourceType() === 'document') return r.fulfill({ contentType: 'text/html', body: html });
       if (u.pathname.endsWith('font-awesome.min.css')) return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(fa + 'css/font-awesome.min.css') });
       const font = u.pathname.match(/fonts\/(fontawesome-webfont\.\w+)/);
@@ -126,40 +128,61 @@ const helpers = () => {
         d.style.display = 'none'; c.classList.remove('dropdown-visible'); }, i);
     }
 
-    // the script's own taskbar and panels
+    // the script's own taskbar (2.53: a shadow root on the bar div) and the boards it opens
+    const barRoot = () => { const bar = document.querySelector('[data-kds-float="bar"]'); return bar && bar.shadowRoot; };
     const clickText = async (re) => p.evaluate(src => {
       const re = new RegExp(src);
-      const b = [...document.querySelectorAll('button, a')].find(e => re.test(e.textContent.trim()) && __shown(e));
+      const bar = document.querySelector('[data-kds-float="bar"]');
+      const pool = [...document.querySelectorAll('button, a'), ...(bar && bar.shadowRoot ? bar.shadowRoot.querySelectorAll('button') : [])];
+      const b = pool.find(e => re.test(e.textContent.replace(/\s+/g, ' ').trim()) && __shown(e));
       if (b) b.click(); return !!b;
     }, re.source);
+    const barOpen = () => p.evaluate(() => { const bar = document.querySelector('[data-kds-float="bar"]'); return !!bar && getComputedStyle(bar).display !== 'none'; });
     await p.evaluate(() => window.scrollTo(0, 0));
     if (!await clickText(/^☰$/)) problems.push('no ☰ button');
     await p.waitForTimeout(400);
-    problems.push(...await p.evaluate(() => { const bar = document.querySelector('[data-kds-float="bar"]'); return bar ? __check(bar, 'taskbar') : ['taskbar missing']; }));
+    problems.push(...await p.evaluate(() => { const bar = document.querySelector('[data-kds-float="bar"]');
+      if (!bar || !bar.shadowRoot) return ['taskbar missing'];
+      const out = []; bar.shadowRoot.querySelectorAll('*').forEach(el => { if (el.children.length === 0 || el.matches('button')) out.push(...__check(el, 'taskbar')); });
+      const r = bar.getBoundingClientRect(); if (r.bottom > innerHeight + 2 || r.top < -2) out.push(`taskbar: off screen top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} of ${innerHeight}`);
+      return [...new Set(out)]; }));
     await shot('taskbar');
-    for (const [label, re] of [['bookmarks', /^🔖 Bookmarks$/], ['pinned', /^📍 Pinned$/], ['settings', /^⚙️ Settings$/]]) {
-      if (!await clickText(re)) { problems.push(`no ${label} button`); continue; }
-      await p.waitForTimeout(500);
-      const r = await p.evaluate(label => {
-        // panels live in shadow roots: find the newest host with an open shadow root
-        const hosts = [...document.querySelectorAll('body > *')].filter(h => h.shadowRoot && !/^KDS-(PAGER|SCORE)$/.test(h.tagName));
-        const h = hosts[hosts.length - 1];
+    const before = await p.evaluate(() => [...document.querySelectorAll('body > *')].filter(h => h.shadowRoot).map(h => h.tagName));
+    for (const [label, re] of [['bookmarks', /Bookmarks/], ['pinned', /Pinned/], ['mentions', /Mentions/], ['news', /News/],
+      ['fixtures', /Fixtures/], ['table', /Table/], ['find', /Find/], ['settings', /Settings/]]) {
+      if (!await barOpen()) await clickText(/^☰$/);
+      await p.waitForTimeout(200);
+      const found = await p.evaluate(src => { const re = new RegExp(src); const bar = document.querySelector('[data-kds-float="bar"]');
+        const b = bar && bar.shadowRoot && [...bar.shadowRoot.querySelectorAll('button')].find(e => re.test(e.textContent) && __shown(e));
+        if (b) b.click(); return !!b; }, re.source);
+      if (!found) { problems.push(`no ${label} button`); continue; }
+      await p.waitForTimeout(label === 'fixtures' || label === 'table' || label === 'news' ? 2500 : 700);
+      const r = await p.evaluate(([label, before]) => {
+        // panels live in shadow roots: the newest host with an open shadow root that wasn't there before
+        const hosts = [...document.querySelectorAll('body > *, html > *')].filter(h => h.shadowRoot && h.dataset.kdsFloat !== 'bar' && !/^KDS-(PAGER|SCORE|FAB)$/.test(h.tagName) && getComputedStyle(h).display !== 'none');
+        const h = hosts.reverse().find(h => !h.dataset.sweep);
         if (!h) return [`${label}: panel not found`];
         h.shadowRoot.querySelectorAll('details').forEach(d => d.open = true);
         const out = [];
-        // check inside the shadow root
-        h.shadowRoot.querySelectorAll('*').forEach(el => { if (el.children.length === 0 || el.matches('summary,label,button')) out.push(...__check(el, label).filter(x => !x.includes('off screen') || true)); });
+        h.shadowRoot.querySelectorAll('*').forEach(el => { if (el.children.length === 0 || el.matches('summary,label,button')) out.push(...__check(el, label)); });
+        // the board's box itself on the screen
+        const box = [...h.shadowRoot.children].find(e => e.getBoundingClientRect().width > 0) || h;
+        const br = box.getBoundingClientRect();
+        if (br.width > innerWidth + 2) out.push(`${label}: wider than the screen ${Math.round(br.width)} of ${innerWidth}`);
+        const txt = h.shadowRoot.textContent.replace(/\s+/g, ' ').trim();
+        if (/undefined|NaN|\[object|null\b/.test(txt)) out.push(`${label}: odd text "${(txt.match(/.{0,30}(undefined|NaN|\[object|null\b).{0,30}/) || [''])[0]}"`);
         h.setAttribute('data-sweep', label);
         return [...new Set(out)];
-      }, label);
+      }, [label, before]);
       problems.push(...r);
       await shot(label);
-      // close: Cancel / ✕ / Close
-      await p.evaluate(() => { const h = document.querySelector('[data-sweep]:not(.dropdown)'); if (h && h.shadowRoot) h.remove(); });
+      await p.evaluate(() => document.querySelectorAll('[data-sweep]:not(.dropdown)').forEach(h => { if (h.shadowRoot) h.remove(); }));
       await p.waitForTimeout(200);
-      if (!await p.evaluate(() => !!document.querySelector('[data-kds-float="bar"]') && getComputedStyle(document.querySelector('[data-kds-float="bar"]')).display !== 'none'))
-        await clickText(/^☰$/);
     }
+    // page text the script wrote with gaps in it
+    problems.push(...await p.evaluate(() => { const out = []; const walk = root => root.querySelectorAll('*').forEach(el => {
+      if (el.shadowRoot) { const t = el.shadowRoot.textContent; const m = t.match(/.{0,30}(undefined|NaN|\[object Object\]).{0,30}/); if (m) out.push(`odd text in ${el.tagName}: "${m[0].replace(/\s+/g, ' ')}"`); walk(el.shadowRoot); } });
+      walk(document); const m = document.body.innerText.match(/.{0,30}(\bundefined\b|\bNaN\b|\[object Object\]).{0,30}/); if (m) out.push(`odd page text: "${m[0]}"`); return out; }));
 
     // Classic thread: OPTIONS box
     if (theme === 'Classic' && await p.$('[data-kds-options] a')) {
