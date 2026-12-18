@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.38
+// @version      2.39
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -630,6 +630,8 @@ const oldButtons = {
   share: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAAZCAYAAACSP2gVAAAB+ElEQVR42u1Yv2vCQBR+V25KIJAWQaGzf0MzuHTo4uLm4tK6lO4FwVkQStfiUrt06ebi0rEdSv+D0rE/qCAqBHQKpEO94y7eJS9ajU3zQYh5L/e499333p0ByJAhwxpB5nc/o0LND2W/bvy7pSIck+pK47cVLC9O0Ph9tHQw36NASBUu365SJyFO0ODlU/nCxVELTxI9g/P7ZjoJGikU1K13wPdoPCXRFpxcn6aGoB2dIy45Ikndeif9BIl4fvCAUP0lt30vVQqiGHIODkGbtKiWtJGDIgh/YMCT02/3YDaZSjbDNqHcqEg+wzYBAKTncqOyEENnj4qv8q+FoGXIcYeuZLdyFvTbPQAA7rNyFhi2KT2PP0awu7+38J7KHhU/6BdjoHoQoT/lFYW4ZSUmli8WuE21slgFPt0+KpMOi8/8+WKBqxWtIGzSq/ac2WTKlaKapI40UQXu0OUKwI4X/YZtglMrrbcHxUG+WIDB65eUJCNJR4KoFF3SQRVh41s5CwBgobzQ2/xvg6mGyTuqBMLUI9pU48PA4uvKKzGC3KHLE8L2nbAEo9Qa1uPYHFQ9LDGCxEkHd6wkFoqRp+ph/HvQJg94bLsNwqmVtCu5CTi1Eu9D8wMwSaRJlxsV5WpF+f70STouVDsGxreVf1b/M7Jv0jh+MujwDb9cIzPnm66UAAAAAElFTkSuQmCC',
   searchButton: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAACJElEQVR42u2WQU8TURSFv5nSaTsgCdpgJSJVYxSs0cDGhIXAQmO6MDYmGmMIdeGf4FewMMaVazcuVFxhSIXQYkkMkiCkrSlia6HT1tKSaaczjhtkYVJobe3CeDbvbc77ck/eu+/CfzVBwt5qtoLV9mv3zHz+1yh+4S4A+7DsZqauA3Zn0+R383TIHXSOuWry7MNSa4maDEPSJSJfI9we9OF0OgkrSywGQkiGlWJPpTZYpobKHp5/wMrOCpP3JxEEgShxPK7L9A9cZHrmFe2Kxqoaq+oX64luOjKNf8zPOjGClTBZLUtBKwBwbXiURCF5oL8u2PETLr7Z0uT1PFbTimw6sGOjzziJBQtHu4/VFmMtEm0WymhISNiQOIsbYe/1aJrGD8FsXmXJXAIdHQkr54QziKKIxWJB13WUYobt9FZzYCOlXjKvUyyuBKkIOrquYxgGqqoS/B7mY3QZSW1rPMaRUi/ltSlGu+wEpkSUcYX1HjeyJJPbyRGLR/m8GkFydjQGGy33UVh7yqNbF1iY36QcekEqNEGsM4JaUbGbdlz27kNBh8JGSqcofHrMuNfN7Nw2b95tcXrIy4ZTBQSskowBJFDq6yC/66rioJR8wr3rfQTmt5lZ2KTrio+458gf98iqFyTy4S1mSSO8uMXcUpL2gZsNgQ6EeYZ9LH+Refm+iKPfS3Kwu+HuXzXGgJyCOzcA2GjSVyPSQv27sJbOIC2drn4CjxHElPin6BQAAAAASUVORK5CYII=',
   tools: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAAAqElEQVR42mNgGAVUAIxQ+j897GKBseb/X0kzWxIZwxkYGBgY4Ja9e/yW5l6DW/bixlP6WfaWDj5jomdqHLVs6FnGgk1wa8cGhm/vv8L5XILcDN4VASSLE2UZAwMDw6fXn+BsPlE+hndP3pIsLiQjPJLjjIGBgUFCTRIlDsgVx1rFJM3NQJGAxQUyEJIRJlmcgYGBYV7yDNQqBpdCSsVHS5Ch3Qaha+sKADoaQBC2+HZ9AAAAAElFTkSuQmCC',
+  submit: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE0AAAAZCAYAAAB0FqNRAAACCElEQVR42u2Zv0sCYRjHnztuUhAsAoVw9G+ooaUggpa2lpZ0EcFJhMA5CMJVXLSlpa2lxbGG6D+IRisSRIUDnQ6u6b3e9+79efeWdndfEPH53vPo87nnfe8FAVKl+gsZmuq4v1h7baG5kak51k9Ry4n1oHmd3rh3ytnnxikB7OXRgZ398PXWXahfD9rsfUpc0CzVA0mdUTfg04B1Rt1AvTjJgzZ+/RQuuWapDq1hG64PL5nAWsM2tVYsoU0pk2FYjgfGdSwwLIcLrNKvUevETSbLqPRrgU0dB0gDlhSZPJMHLqnAhNBY4JIMjNjTROAG1Z63x0UB9nB1D8v5gohl8lk4vjghvEw+CwDA/CyTH6UmXoN5uJUBMKj2AhMYBpg9sYl4bivnNTB++yJirM+y+fj3qdRE/kHjCDa2N/H+DUulaR1LkdaAPbGJxmUkykcx/w2iqVAuUoGzfo+1yr1hOV8If6AoX+YG8bR7tgcAAM+3T9R4qAeBbqG7ak9s7yVqngXEP7X+ScTfeULLjxaneeaqpqtQLhIAVcGhGrz8QrkYaoIjHzl0C58uEaioPm+J/Sto/uXpX14iX3Z5rvycpkvo3ITA4OchfENm+TSP5eMQ/THaNbx4pHOaLs0+ptwNmeezPJYvyuF9r/8hEOqcpkusp5WMHyZXlKN6nQmplKXtP4IEMkulom9YKUr3A1zZOwAAAABJRU5ErkJggg==',
+  expand: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAZCAYAAACfIRhSAAACQklEQVR42u1ZvWrCUBQ+kUwKAVsEhdLRV7AOOnTo4uLm4qJdpGsXX6Ag9AW62C4u3Vx8AR3ENyhd21JBNBBIpkA6nfTm5sTcXONP1A+CXpPz5d7vfuecqABnSEGRjHO2xJsYqLKBjk2HKqp9Eo5TBR1ECsSLNxvbIMuXtEx1V/7mvEeKbCkNUjwZriShpTS8qbr6WgoHP14/eNJ1NrahVP0XMApX4mvc/ONHKOD57skn2s0tgMOUNlGuoxBuSbjk9f7Ffd/ud9wxL5q35tkk17EhJdo914nW7ndOqqMKP444tuppBJRo+HoqSIleuE60U0SkB+BNRBv1hmDppu/zdDYDAOCeCxvzsbVunbwHe46/dzqbCeXnuaUdBwBQqqq+mhcFxsLwHThh0TEfO+oNyXtYugmr7yV5b0s3Q/kp7sjCzca25wj6uiUKLadBvliAfLHg7jgLyl18LC4WBaIcPR1MpObGcgeJF6oA3Sk3756WbkI6m4FyswLTwQTyxQLMP3/BWBieRUQRlo01FgZoOc3jOuo6CuxckOPi6lJcuG0Vf5w47m6tW4dRbwhaTvOcY4WlFo3XTAeTQDFlXBdrV40TmG7oJkwz3jGWbvoWzqd5uVkJdBFbw/hUDMuGrf2sFEeqso7gncamCp+uKFbQpmB8HBlBlYq9CSdSx8LA15wowBomIlrQJu1UOOyG1HMcnhMdB3HL8vFzY0WjNmlnwtW6dbLDHTp3kLN36rhN0muf3AfTVY8B+G+Uc5ZCSrczouIP7FSbEAGIfaoAAAAASUVORK5CYII=',
   jumpTo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAAAZCAYAAACxZDnAAAACpElEQVR42u2Zv04bQRDGv42usiVLToQEUkrEE1BAQWOXNHRpaGKEBG/AI/gNQmNHkXARuSESlOfCFCSSq1QEpUDBia2AjWSJVJYuRbSnubvZP3dngxTvV3E7s3Pr334e7x2Ak9P/JGGRE8y5/kKB1sL0fT914Wq16ugSzp78633wMRJ5K95EriuVinXVTqeTGIvXXxRJjiHo8e2IBUOB7zUPlQUbtXdauPH6i6YQ9PDqp7E7czB1Gv+4B4QAEGB49cuBBoBRzHEB8zumczS3GYNvg3C3nKNVbry9t2oPkY4vRCSHq+FAW8jG0UKITKcUB1rhaCH4I3Iw9SA8d7SbqaODqaeBPbWue14/xZ+HRwBAoVwEgFTX20c72hpUMt+0Dt08Lk9XN5ejm3vH+sfJqQfhHaPWOLCqPbmbAABKSyUUysVU1/KDq3KoZL4KCjdHzhv3R7g8uYjcy7ZuLkd/6apdu1GBNeQ8mtxNUFoqKQFR8MPrQZg/7o/w8vWrRO7y2sq/4+71IDK3UC4mIHN1VbBzOXqDeVj83AE7Pm/YJqlaAtX20U7oWqrN3S0AwOXJRQKy3BzTJmZ2tHTr1w999LpnESdn6clZJd2sczUdp4A4cS5XjdMNmNupQ6r+u45e9wy+70deJJnaBueMrFpeW9HWoPcolIshoLySgG2+LV6WG1Bn9z59T8TT9mbTQk3xzd0to6vicFXOtdlU2iZsTWMEXWscoHXTRqvZZuPr+6tY319F66adCjBdMOc8UzyLssKlPfy8fqpdm+rb4uEZRBccP4vSvqeK0xgFHx/jctIYgZtrs3ZuQ8MX/09xFEu8T+mPtM7TxeMxbiyPo7n6adYee94Qz+Jo2w+ui3OxvK1hVmvj9MK9hXgaWf3P0GlmnJ3mrb8/UXsYw1XJrQAAAABJRU5ErkJggg==',
   quote: 'data:image/gif;base64,R0lGODlhQAAZANUuAGKdaAAAAP///729vQ0UDZ//qXS6e43ilhclGDVUOCM5Jo3ilTtePgUJBkFpRVCBVXS6fD1iQR4xIDJQNZrVoIeHh43hljBOMzFPNEdzTCg/Ki5KMU9SVyxGLnW6eyE2Iy1JMDpdPiU6JxEbEnS7eyY8KJOTk3S7fDJRNa+vry44RI3hlStFLjQ+TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAC4ALAAAAABAABkAAAb/QJdwSCwaj8ikcikMOJ/QKHNKVQYG2Kw2G6h6q9CBYEwuCwbRtHrNbjcLhasAQK8DyGi4fs/v+/9/XS4BFgdyZmZoBwsLFiuLCweSk5GTiwcWkYyWnJ0LggEGHnIAandoBgYQqqkQq6ker6mzrbW0J7OyJKmgdIdXWgFjaHbFxsfIyXa9pWKlFNDQAafTytbXycy/W8Jn1djg4NrOpt7h59fjiInfAAoE8AgR7gQIGO/y9PHz7/Dx/fEc+Griyxkyc3QUNCiDgAWBMRIeChChkOEGBIgkkmEwcFBBRClMVBjJoVpFARowChghMeIYBAtRqkSAAoTEEjYhfpjwoGM1tFJ2WqShI7FDhhASWyYdYxTpmAQAJEJNikCgz49mKgBzUkfiBaJjlIYd8zXqU7MCppbheLUZmToqrnCtM/NeTLErX9odw1EqWgki5rU9VEbr3DoRVBKI+UFxzJRhY/JEq1ZAwMFbsJRsh1hlWAQXy0zIkFh0TwAqOXrmO5hNMgcJLnieADtBAgana98+DQA27t62bf8uRRCdsdrDjVtjpry5cubOo4tr0qa69evYBX3Zzj1JEAA7',
   reply: 'data:image/gif;base64,R0lGODlhXQAZANUnAGKdaAAAAP///w0UDZ//qY3ilnS6e729vTVUOBclGP/8BDtePkFpRXS6fI3ilR4xICM5JgUJBhEbElCBVSU6Jz1iQStFLjJQNTFPNI3hlnW6e4zilkdzTHS7fDpdPig/KnS7eyY8KDBOMyxGLiE2Iy1JMI3hlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACcALAAAAABdABkAAAb/wJNwSCwaj8ikcslsKgPQqHTqrFqv1sBhy+1yA9iw2DmNHgTotFpwKLvf8Lh87hYGCPi8VgDo+wFpbXmDhIWGh4iJioRgJwEZBZEFGXtra20mBQ4OkpKcnZwZnJudpaafpZwbqJqskquSjQEGGgYGDQ17f7tsAQ22uLa0v8LFt8DGHcLEBiDIwsq3xMzHxs+yuwCVloEB2d/g4eLj5LvY5mfhveXs7e7i53/baVFobe/4+ezxfrryCt7W6RtIUJ6dbPPQBABoz9s3CAMSMAAAcUDEChQtXtxV0WICDB0jhvwIUWKfkiAjTuzDj2W6fwHvfRuARgQAmmkSWMCJJgFG/z880UgIKoDoUDQI+uB8gDMpy4PoFEoBKOVhhJ47hQrFKaHnyptomKJZSoLCUpxN+yQYe1XAgn5Q5aVbqKCu3boOdwUVK4DvWaRA2Y4dqxNt27QAKqxNc2ECXEcIzwiYQjVKNghtt4ZFuxmw0jV80ZhdM1qAUwAecI5w/DhvP8l8WFYGR7Roz8O30bz9LKBr76UUsgoIgWBBajQl/iBuHdnSQijh/toW0LZ028aB+3IuOuCo6eweJy5/ChmdlzbQwy3+sHgxmguK1WD3s779msW7AbjXrZ+/wfLywDEOA8VxQOACBCJQnGMJLrjLgQYW16CEDvYx4QIMVshcQRx26BtOSx6GKOKGI5Yooix0pKjiiiyqOMaLMMZIRBAAOw==',
@@ -1876,7 +1878,14 @@ function classicFastReply() {
     if (buttons) {
       set(buttons, { 'background-color': '#d5f1d5', padding: '6px', margin: '0', border: '0',
                      'border-top': '1px solid #fff', 'text-align': 'center' });
-      buttons.querySelectorAll('button, input[type=submit]').forEach(bevelButton);
+      // Submit and Expand (Full Editor & Preview) as 2008-style pictures like Subscribe / Share (2.39)
+      buttons.querySelectorAll('button, input[type=submit]').forEach(b => {
+        const pic = b.id === 'qr_submit' ? 'submit' : b.id === 'qr_full_editor' ? 'expand' : '';
+        if (pic && b.tagName === 'BUTTON') {
+          oldPicture(b, oldButtons[pic], pic === 'submit' ? 'Submit' : 'Expand');
+          set(b, { margin: '2px 6px', 'vertical-align': 'middle', cursor: 'pointer' });
+        } else bevelButton(b);
+      });
     }
   }
   // FAST REPLY picture beside each ADD REPLY
@@ -7718,7 +7727,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.38</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.39</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
