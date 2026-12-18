@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.48
+// @version      2.49
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -222,6 +222,8 @@ const cfg = Object.assign({
   viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
   playerCards: true,    // (2.48) tap a Celtic player in the Squad tab or the line-ups for his card
   catchUp: true,        // (2.48) bar in a thread with 10+ new posts since my last visit, with the most liked of them
+  dimPics: true,        // (2.49) bright post pictures a bit darker on dark themes
+  dimLevel: 20,         // (2.49) how much darker, in %
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -7384,6 +7386,249 @@ function catchUp() {
   (only && only.parentNode === first.parentNode ? only : first).before(host);
 }
 
+// ---------- Find in this thread (2.49) ----------
+// ☰ "🔎 Find" in a thread: kds-find, a bar at the top of the screen (placed from the visual viewport and scaled like the
+// viewer). Typing looks through this page's posts (their own words: quotes and signatures left out, as shown after word swaps,
+// any case): matches get a yellow mark (mark[data-kds-find], the current one orange), ▲ ▼ step between them ("2 of 5 on this page").
+// "‹ 5 earlier pages" / "5 later pages ›" fetch the thread's pages either side (4 at a time, again for 5 more), and their
+// matches are listed by post (poster · #n · the words round the match); a tap opens viewtopic.php?p=. "Forum search" opens the
+// forum's own search inside this thread (search.php?t=) for the whole thread.
+const findPer = () => { const el = document.querySelector('[data-per-page]'); return parseInt(el ? el.dataset.perPage : '', 10) ||
+  (offset(location) > 0 ? offset(location) / Math.max(1, Math.round(offset(location) / 20)) : 20); };
+const findTotal = () => { const el = document.querySelector('[data-topic-total-posts]');
+  return parseInt(el ? el.dataset.topicTotalPosts : '', 10) || Math.max(0, ...postNumbers().map(l => Number(l.textContent.trim().slice(1)) || 0)); };
+function threadPageUrl(st) {
+  const path = location.pathname;
+  return /-t\d+(-s\d+)?\.html$/.test(path) ? path.replace(/(-s\d+)?\.html$/, st ? '-s' + st + '.html' : '.html')
+    : '/viewtopic.php?t=' + threadId.slice(1) + (st ? '&start=' + st : '');
+}
+// the words a post wrote itself (text nodes outside quotes, signatures, code boxes and the script's own bits)
+function findTexts(content) {
+  const out = [];
+  const walk = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, { acceptNode: n =>
+    n.parentElement.closest('blockquote, .signature, script, style, .codebox, [data-kds-find-skip], kds-fixtures') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n; (n = walk.nextNode());) out.push(n);
+  return out;
+}
+function findClear() {
+  document.querySelectorAll('mark[data-kds-find]').forEach(m => { const p = m.parentNode; m.replaceWith(document.createTextNode(m.textContent)); p.normalize(); });
+}
+function findMark(q) {
+  findClear();
+  if (!q) return [];
+  const marks = [];
+  document.querySelectorAll('div.post[id^="p_"]').forEach(post => {
+    if (!post.getClientRects().length) return;
+    const content = post.querySelector('.content');
+    if (!content) return;
+    findTexts(content).forEach(node => {
+      const low = node.data.toLowerCase();
+      let at = low.indexOf(q), rest = node;
+      let used = 0;
+      while (at >= 0) {
+        const hit = rest.splitText(at - used);
+        rest = hit.splitText(q.length);
+        const m = document.createElement('mark');
+        m.dataset.kdsFind = '';
+        m.style.cssText = 'background:#ffd54a !important;color:#000 !important;-webkit-text-fill-color:#000 !important;border-radius:2px;padding:0 1px;';
+        hit.replaceWith(m);
+        m.append(hit);
+        marks.push(m);
+        used = at + q.length;
+        at = low.indexOf(q, used);
+      }
+    });
+  });
+  return marks;
+}
+function findPostsIn(doc) {
+  const out = [];
+  let name = '';
+  doc.querySelectorAll('div.post[id^="p_"]').forEach(post => {
+    const prof = post.querySelector('dl.postprofile');
+    if (prof) { const a = prof.querySelector('a.username') || [...prof.querySelectorAll('a[href*="viewprofile"]')].find(x => x.textContent.trim()); name = a ? a.textContent.trim() : name; }
+    const num = [...post.querySelectorAll('a.unread span, a.unread')].map(e => (e.textContent.trim().match(/^#(\d+)$/) || [])[1]).find(Boolean);
+    const content = post.querySelector('.content');
+    if (!content) return;
+    const c = content.cloneNode(true);
+    c.querySelectorAll('blockquote, .signature, script, style, .codebox').forEach(e => e.remove());
+    out.push({ id: post.id.slice(2), n: +num || 0, who: name, text: swapText(c.textContent.replace(/\s+/g, ' ').trim().replace(/\s*Sent from my .{0,60}$/i, '')) });
+  });
+  return out;
+}
+function openFind() {
+  const old = document.querySelector('kds-find');
+  if (old) { old.remove(); findClear(); return; }
+  const host = document.createElement('kds-find');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .wrap { position:fixed; z-index:2147481000; transform-origin:0 0; box-sizing:border-box; padding:6px; font-family:sans-serif; }
+    .box { max-width:560px; margin:0 auto; background:var(--k-bg); border:2px solid var(--k-acc); border-radius:var(--k-rad);
+      box-shadow:0 4px 14px #0006; color:var(--k-body); -webkit-text-fill-color:var(--k-body); overflow:hidden; }
+    .row { display:flex; gap:6px; align-items:center; padding:7px 8px; }
+    input { flex:1; min-width:0; font:15px sans-serif; padding:6px 8px; border:1px solid var(--k-edge); border-radius:var(--k-rad);
+      background:var(--k-card); color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); outline:none; }
+    button { font:bold 13px sans-serif; border:1px solid var(--k-edge); background:var(--k-chip); color:var(--k-body); -webkit-text-fill-color:var(--k-body);
+      border-radius:var(--k-rad); padding:6px 9px; cursor:pointer; }
+    button:disabled { opacity:.4; }
+    button.x { background:none; border:0; font-size:18px; padding:2px 4px; }
+    .info { font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); padding:0 8px 6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .info b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .info .more { font-size:12px; padding:4px 8px; font-weight:normal; }
+    .list { max-height:45vh; overflow:auto; border-top:1px solid var(--k-line); }
+    .list:empty { display:none; }
+    .it { padding:7px 9px; border-bottom:1px solid var(--k-line); cursor:pointer; font-size:13px; line-height:1.35; }
+    .it .hd { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .it .hd b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .it mark { background:#ffd54a; color:#000; -webkit-text-fill-color:#000; border-radius:2px; }
+    .pg { font:bold 11px sans-serif; letter-spacing:.5px; text-transform:uppercase; padding:5px 9px; background:var(--k-card);
+      color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); border-bottom:1px solid var(--k-line); }
+    .none { padding:8px 9px; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+  </style><div class="wrap"><div class="box">
+    <div class="row"><input type="text" placeholder="Find in this thread" enterkeyhint="search" autocomplete="off">
+      <button class="up" title="Previous">▲</button><button class="dn" title="Next">▼</button><button class="x" title="Close">✕</button></div>
+    <div class="info"></div><div class="list"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  const wrap = q('.wrap'), input = q('input'), info = q('.info'), list = q('.list');
+  const vv = window.visualViewport;
+  const place = () => {
+    const vw = vv ? vv.width : innerWidth;
+    const k = touchScreen && vv && screen.width ? Math.min(5, Math.max(0.2, vw / screen.width)) : 1;
+    Object.assign(wrap.style, { left: (vv ? vv.offsetLeft : 0) + 'px', top: (vv ? vv.offsetTop : 0) + 'px', width: vw / k + 'px', transform: `scale(${k})` });
+  };
+  place();
+  if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+  const close = () => { findClear(); host.remove(); if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); } };
+  q('.x').onclick = close;
+  document.documentElement.appendChild(host);
+  if (!threadId) {
+    q('.row').innerHTML = '<div class="none" style="flex:1">Open a thread to search inside it.</div><button class="x" title="Close">✕</button>';
+    q('.x').onclick = close;
+    return;
+  }
+  const per = findPer(), total = findTotal(), here = Math.round(hereOffset() / per) * per;
+  const last = Math.max(0, Math.floor((Math.max(total, 1) - 1) / per) * per);
+  let marks = [], at = -1, term = '', lo = here, hi = here, busy = false, found = [];
+  const go = d => {
+    if (!marks.length) return;
+    if (at >= 0) marks[at].style.setProperty('background', '#ffd54a', 'important');
+    at = (at + d + marks.length) % marks.length;
+    marks[at].style.setProperty('background', '#ff9f1a', 'important');
+    marks[at].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    drawInfo();
+  };
+  q('.up').onclick = () => go(-1);
+  q('.dn').onclick = () => go(1);
+  const pageNo = st => Math.round(st / per) + 1;
+  const drawInfo = () => {
+    q('.up').disabled = q('.dn').disabled = !marks.length;
+    if (!term) { info.innerHTML = `Page ${pageNo(here)} of ${pageNo(last)} · type a word or a few`; return; }
+    info.innerHTML = (marks.length ? `<b>${at + 1} of ${marks.length}</b> on this page` : 'Not on this page') +
+      (lo > 0 ? ' <button class="more" data-d="-1">‹ 5 earlier pages</button>' : '') +
+      (hi < last ? ' <button class="more" data-d="1">5 later pages ›</button>' : '') +
+      ' <button class="more fs">Forum search</button>';
+    info.querySelectorAll('[data-d]').forEach(b => b.onclick = () => further(+b.dataset.d));
+    info.querySelector('.fs').onclick = () => { location.href = '/search.php?keywords=' + encodeURIComponent(term) + '&t=' + threadId.slice(1) + '&sf=msgonly&sr=posts'; };
+  };
+  const drawList = () => {
+    list.textContent = '';
+    if (!found.length) return;
+    const pages = [...new Set(found.map(f => f.st))].sort((a, b) => a - b);
+    pages.forEach(st => {
+      const hits = found.filter(f => f.st === st);
+      list.insertAdjacentHTML('beforeend', `<div class="pg">Page ${pageNo(st)}${hits[0].none ? '' : ' · ' + hits.length}</div>`);
+      if (hits[0].none) { list.insertAdjacentHTML('beforeend', '<div class="none">Nothing here</div>'); return; }
+      hits.forEach(f => {
+        const it = document.createElement('div');
+        it.className = 'it';
+        const i = f.text.toLowerCase().indexOf(term), a = Math.max(0, i - 50), b = Math.min(f.text.length, i + term.length + 70);
+        it.innerHTML = `<div class="hd"><b>${moreEsc(f.who)}</b> · #${f.n}</div>` + (a > 0 ? '…' : '') + moreEsc(f.text.slice(a, i)) +
+          '<mark>' + moreEsc(f.text.slice(i, i + term.length)) + '</mark>' + moreEsc(f.text.slice(i + term.length, b)) + (b < f.text.length ? '…' : '');
+        it.onclick = () => { location.href = '/viewtopic.php?p=' + f.id + '#p' + f.id; };
+        list.append(it);
+      });
+    });
+  };
+  const further = async d => {
+    if (busy || !term) return;
+    busy = true;
+    const starts = [];
+    for (let i = 1; i <= 5; i++) { const st = (d < 0 ? lo : hi) + d * i * per; if (st >= 0 && st <= last) starts.push(st); }
+    if (d < 0) lo = Math.min(lo, ...starts); else hi = Math.max(hi, ...starts);
+    info.innerHTML = 'Looking…';
+    const want = term;
+    for (let i = 0; i < starts.length; i += 4) {
+      const docs = await Promise.all(starts.slice(i, i + 4).map(st => fetch(threadPageUrl(st), { credentials: 'include' }).then(r => r.ok ? r.text() : '')
+        .then(t => t ? new DOMParser().parseFromString(t, 'text/html') : null).catch(() => null)));
+      if (want !== term) { busy = false; return; }
+      docs.forEach((doc, j) => {
+        const st = starts[i + j];
+        const hits = doc ? findPostsIn(doc).filter(p => p.text.toLowerCase().includes(want)) : [];
+        found.push(...(hits.length ? hits.map(h => Object.assign(h, { st })) : [{ st, none: true }]));
+      });
+    }
+    busy = false;
+    drawInfo();
+    drawList();
+  };
+  let wait = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      term = input.value.trim().toLowerCase();
+      marks = term.length > 1 ? findMark(term) : (findClear(), []);
+      at = -1; lo = hi = here; found = [];
+      drawList();
+      if (marks.length) go(1); else drawInfo();
+    }, 350);
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); input.blur(); } if (e.key === 'Escape') close(); });
+  drawInfo();
+  setTimeout(() => input.focus(), 50);
+}
+
+// ---------- Dim bright pictures on dark themes (2.49) ----------
+// On a dark theme (Midnight, Black: the theme's background is dark) post pictures are drawn a bit darker (filter brightness,
+// Settings: dimLevel 10-40%, default 20) so a white screenshot doesn't glare at night. A picture the script can read (the forum's
+// own uploads) is measured first (16x16 average) and only dimmed if it is bright (over 55%); pictures from other sites can't be
+// read, so they are all dimmed. Smilies, avatars, crests and the like are left alone (viewerSkip); the viewer shows them full.
+const dimSeen = new WeakMap();
+function dimBright(img) {
+  if (dimSeen.has(img)) return dimSeen.get(img);
+  let v = true;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 30) { sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; }
+    v = n ? sum / n / 255 > 0.55 : false;
+  } catch (e) { v = true; }
+  dimSeen.set(img, v);
+  return v;
+}
+function dimPics() {
+  const t = themes[current];
+  const on = cfg.dimPics && t && !!dark0(t[0]);
+  const level = 1 - (Number(cfg.dimLevel) || 20) / 100;
+  document.querySelectorAll('div.post .content img, .postbody .content img, img[data-kds-dim]').forEach(img => {
+    if (!on || viewerSkip(img)) {
+      if (img.dataset.kdsDim !== undefined) { img.style.removeProperty('filter'); delete img.dataset.kdsDim; }
+      return;
+    }
+    if (!img.complete || !img.naturalWidth) {
+      if (!img.dataset.kdsDimWait) { img.dataset.kdsDimWait = '1'; img.addEventListener('load', dimPics, { once: true }); }
+      return;
+    }
+    if (dimBright(img)) {
+      if (img.dataset.kdsDim !== String(level)) { img.style.setProperty('filter', `brightness(${level})`, 'important'); img.dataset.kdsDim = String(level); }
+    } else if (img.dataset.kdsDim !== undefined) { img.style.removeProperty('filter'); delete img.dataset.kdsDim; }
+  });
+}
+
 // ---------- Picture viewer (2.47) ----------
 // Tapping a picture in a post (.content img: not smilies, emojis, avatars or anything under 60px, nor a picture that's a link to
 // a page rather than to a picture) opens it full screen (kds-viewer, shadow DOM, black, sized to the part of the page on screen
@@ -9699,7 +9944,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.48</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.49</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -9741,6 +9986,8 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="motm"> Man of the match: pick my three in MOTM threads (and after full time), with this game's vote count</label>
         <label class="check"><input type="checkbox" id="fabScore"> Countdown to Celtic's next game, then the live score, beside the ☰ button</label>
         <label class="check"><input type="checkbox" id="viewer"> Tap a picture in a post to see it full screen (pinch to zoom, swipe for the next)</label>
+        <label class="check"><input type="checkbox" id="dimPics"> Dim bright pictures in posts on dark themes (Midnight, Black) by
+          <select id="dimLevel" style="width:auto;display:inline-block"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option></select></label>
         <label class="check"><input type="checkbox" id="playerCards"> Player cards: tap a Celtic player in ⚽ Fixtures → Squad or the line-ups</label>
         <label class="check"><input type="checkbox" id="catchUp"> Catch-up bar in threads with 10+ new posts since I was last there (the most liked of them)</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
@@ -9800,9 +10047,9 @@ function openSettings() {
     </div></div>`;
 
   const q = id => root.getElementById(id);
-  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
+  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'catchUp'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'catchUp', 'dimPics'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -11223,7 +11470,7 @@ const themeBtn = makeButton('', () => {
   else localStorage.setItem('kdsTheme', current);
   // Retro and Classic change the layout, so they need a fresh page
   if (['Retro', 'Classic'].includes(before) || oldLook()) location.reload();
-  else { apply(); trimAvatars(); }
+  else { apply(); trimAvatars(); dimPics(); }
 });
 
 // every button that can be switched on or off: [name, button]
@@ -11237,6 +11484,7 @@ const barButtons = [
   ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
   ['📍 Pinned', makeButton('📍 Pinned', openPins)],
   ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
+  ['🔎 Find', makeButton('🔎 Find', () => { bar.style.display = 'none'; toggle.textContent = '☰'; if (fabHost) toggle.append(fabHost); openFind(); })],
   ['🍫 Game', makeButton('🍫 Game', openGame)],
   ['📊 Table', makeButton('📊 Table', openTable)],
   ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
@@ -11477,6 +11725,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 onlyMenus();
 onlyApply();
 catchUp();
+dimPics();
 mentionsCount();
 setTimeout(() => { if (!document.hidden) mentionsSearch(false); }, 8000);
 setTimeout(lineupWatch, 4000);
@@ -11499,7 +11748,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply(); dimPics();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
