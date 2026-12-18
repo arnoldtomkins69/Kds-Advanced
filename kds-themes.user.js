@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.46
+// @version      2.47
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -219,6 +219,7 @@ const cfg = Object.assign({
   predict: true,        // (2.43) my score predictions for Celtic's games and how they went
   motm: true,           // (2.44) man of the match: vote picker and this game's tally in MOTM threads
   fabScore: true,       // (2.46) countdown to Celtic's next game / its live score beside the ☰ button
+  viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -4784,6 +4785,85 @@ function celticSquad(league) {
     return t;
   }).catch(() => { delete celticSquadWait[league]; return kept || null; }));
 }
+// ---------- Celtic's games into a calendar (2.47) ----------
+// From ⚽ Fixtures: the next game card has "Add to calendar", and tapping a game in the Fixtures tab opens the same choice
+// under it: "Google Calendar" (calendar.google.com/calendar/render?action=TEMPLATE..., the app opens it on Android) or
+// "Calendar file" (.ics, for any other calendar app: Samsung, Outlook, iPhone...). "Save all as a calendar file" at the top of the
+// Fixtures tab puts every game shown (the competition chip counts) in one file. Two hours from kick-off, a reminder an hour
+// before (file only), the competition and the UK kick-off time in the notes, the ground as the place; a game with no time yet
+// is a whole-day entry "(time TBC)". Each game keeps one id (espn-<id>@kds-celtic), so adding the file again updates it.
+const calTitle = g => (g.home || g.neutral ? 'Celtic v ' + swapText(g.opp) : swapText(g.opp) + ' v Celtic') + (g.timeValid ? '' : ' (time TBC)');
+const calYmd = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' })
+  .format(ms).replace(/\D/g, '');
+const calZ = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+const calDayAfter = ms => { const y = calYmd(ms); const d = new Date(Date.UTC(+y.slice(0, 4), +y.slice(4, 6) - 1, +y.slice(6) + 1));
+  return d.toISOString().slice(0, 10).replace(/-/g, ''); };
+function calInfo(g) {
+  const uk = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(g.start);
+  return [g.comp + (celticRound(g) ? ' · ' + celticRound(g) : ''), g.timeValid ? 'Kick-off ' + uk + ' UK time' : 'Kick-off time to be confirmed']
+    .filter(Boolean).join('\n');
+}
+function calGoogle(g) {
+  const u = new URL('https://calendar.google.com/calendar/render');
+  u.searchParams.set('action', 'TEMPLATE');
+  u.searchParams.set('text', calTitle(g));
+  u.searchParams.set('dates', g.timeValid ? calZ(g.start) + '/' + calZ(g.start + 2 * 36e5) : calYmd(g.start) + '/' + calDayAfter(g.start));
+  u.searchParams.set('details', calInfo(g));
+  if (g.venue) u.searchParams.set('location', g.venue);
+  return u.href;
+}
+const calEsc = s => String(s).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+function calFile(games, name) {
+  const now = calZ(Date.now());
+  const fold = l => { const out = []; while (l.length > 73) { out.push(l.slice(0, 73)); l = ' ' + l.slice(73); } out.push(l); return out.join('\r\n'); };
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kerrydale Street themes//Celtic fixtures//EN', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', 'X-WR-CALNAME:Celtic'];
+  games.forEach(g => {
+    lines.push('BEGIN:VEVENT', 'UID:espn-' + g.id + '@kds-celtic', 'DTSTAMP:' + now,
+      ...(g.timeValid ? ['DTSTART:' + calZ(g.start), 'DTEND:' + calZ(g.start + 2 * 36e5)]
+        : ['DTSTART;VALUE=DATE:' + calYmd(g.start), 'DTEND;VALUE=DATE:' + calDayAfter(g.start)]),
+      'SUMMARY:' + calEsc(calTitle(g)), 'DESCRIPTION:' + calEsc(calInfo(g)), ...(g.venue ? ['LOCATION:' + calEsc(g.venue)] : []),
+      ...(g.timeValid ? ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + calEsc(calTitle(g)), 'TRIGGER:-PT1H', 'END:VALARM'] : []),
+      'END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.map(fold).join('\r\n') + '\r\n'], { type: 'text/calendar' }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const calIcon = '<svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px;margin-right:4px" aria-hidden="true">' +
+  '<rect x="1.5" y="2.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M1.5 6h13M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.4" fill="none"/>' +
+  '<rect x="4" y="8" width="2.2" height="2" fill="currentColor"/><rect x="7" y="8" width="2.2" height="2" fill="currentColor"/>' +
+  '<rect x="10" y="8" width="2.2" height="2" fill="currentColor"/><rect x="4" y="11" width="2.2" height="2" fill="currentColor"/></svg>';
+// the two ways in, for one game
+function calChoice(g) {
+  const d = document.createElement('div');
+  d.className = 'calch';
+  d.innerHTML = `<span>Add to:</span><a class="calb" target="_blank" rel="noopener">Google Calendar</a><button class="calb">Calendar file</button>`;
+  d.querySelector('a').href = calGoogle(g);
+  d.querySelector('button').onclick = e => { e.stopPropagation(); calFile([g], 'celtic-' + calYmd(g.start) + '.ics'); };
+  d.addEventListener('click', e => e.stopPropagation());
+  return d;
+}
+const calCss = `
+      .calbtn { display:inline-flex; align-items:center; margin-top:8px; background:var(--k-chip); border:1px solid var(--k-edge); border-radius:12px;
+        color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font:12px sans-serif; padding:4px 12px; cursor:pointer; }
+      .calch { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:8px 0 2px; font-size:12px;
+        color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .calb { background:var(--k-acc); border:1px solid var(--k-acc); border-radius:12px; color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc);
+        font:bold 12px sans-serif; padding:5px 12px; cursor:pointer; text-decoration:none; }
+      .calhint { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin:10px 0 0; font-size:11px;
+        color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .calhint .calbtn { margin:0; }
+      .g.tap { cursor:pointer; }
+      .g.calon { background:var(--k-on); border-bottom-color:transparent; }
+      .calrow { padding:0 0 8px; border-bottom:1px solid var(--k-line); background:var(--k-on); }
+      .calrow .calch { margin:0; }`;
+
 // ☰ "⚽ Fixtures": next game, form, fixtures and results
 function openCeltic() {
   document.querySelectorAll('kds-celtic').forEach(x => x.remove());
@@ -4808,6 +4888,7 @@ function openCeltic() {
       .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:20px 0; }
       ${celticCss}
       ${predCss}
+      ${calCss}
       .next .pdx { margin:2px 0 8px; }
       .form.pr { font-size:11px; }
     </style>
@@ -4869,6 +4950,14 @@ function openCeltic() {
         const pe = predEl({ id: next.id, start: next.start, home: ourSide, opp: next.opp, comp: next.comp, locked: !!live,
           names: ourSide ? [swapText('Celtic'), swapText(next.opp)] : [swapText(next.opp), swapText('Celtic')] });
         if (pe.firstChild || !live) box.querySelector('.teams').after(pe);
+      }
+      // (2.47) into my calendar
+      if (!live) {
+        const cb = document.createElement('button');
+        cb.className = 'calbtn';
+        cb.innerHTML = calIcon + 'Add to calendar';
+        cb.onclick = () => { const was = box.querySelector('.calch'); if (was) was.remove(); else cb.after(calChoice(next)); };
+        box.append(cb);
       }
       top.append(box);
     }
@@ -5004,6 +5093,19 @@ function openCeltic() {
     if (comp) list = list.filter(g => g.comp === comp);
     if (!src) { body.innerHTML = '<div class="msg">Loading…</div>'; return; }
     if (!list.length) { body.innerHTML = `<div class="msg">${st.tab === 'fx' ? 'No fixtures yet.' : 'No results yet this season.'}</div>`; return; }
+    // (2.47) tap a game to put it in my calendar, or all of them in one file
+    const toCome = list.filter(g => g.state === 'pre' && !/postpon|cancel/i.test(g.detail));
+    if (st.tab === 'fx' && toCome.length) {
+      const h = document.createElement('div');
+      h.className = 'calhint';
+      h.innerHTML = '<span>Tap a game to add it to your calendar</span>';
+      const all = document.createElement('button');
+      all.className = 'calbtn';
+      all.innerHTML = calIcon + 'Save all ' + toCome.length + ' as a calendar file';
+      all.onclick = () => calFile(toCome, 'celtic-fixtures' + (comp ? '-' + comp.toLowerCase().replace(/\W+/g, '-') : '') + '.ics');
+      h.append(all);
+      body.append(h);
+    }
     let month = '';
     list.forEach(g => {
       const w = celticWhen(g.start);
@@ -5025,6 +5127,20 @@ function openCeltic() {
         sc.innerHTML = /postpon|cancel|delay/i.test(g.detail) ? '<span class="r ko">P-P</span>'
           : `<span class="r ko">${g.timeValid ? moreEsc(w.time) : 'TBC'}</span>` + (g.timeValid && w.uk ? `<span class="uk">${moreEsc(w.uk)}</span>` : '');
         if (cfg.predict) sc.insertAdjacentHTML('beforeend', predShort(g.id));
+        if (toCome.includes(g)) {
+          row.classList.add('tap');
+          row.onclick = () => {
+            const open = row.nextElementSibling && row.nextElementSibling.classList.contains('calrow');
+            body.querySelectorAll('.calrow').forEach(x => x.remove());
+            body.querySelectorAll('.g.calon').forEach(x => x.classList.remove('calon'));
+            if (open) return;
+            const c = document.createElement('div');
+            c.className = 'calrow';
+            c.append(calChoice(g));
+            row.classList.add('calon');
+            row.after(c);
+          };
+        }
       } else {
         const x = celticWdl(g.state === 'in' ? Object.assign({}, g, { won: false, lost: false }) : g);   // live: how it stands now
         // Celtic's goals first, as the forum writes "won 3-1"
@@ -7012,6 +7128,191 @@ function onlyApply() {
     '<i>' + (shown ? shown + (shown === 1 ? ' post' : ' posts') + ' on this page' : 'None on this page') + '</i>';
   const first = list[0].post;
   if (host.nextElementSibling !== first || !host.isConnected) first.before(host);
+}
+
+// ---------- Picture viewer (2.47) ----------
+// Tapping a picture in a post (.content img: not smilies, emojis, avatars or anything under 60px, nor a picture that's a link to
+// a page rather than to a picture) opens it full screen (kds-viewer, shadow DOM, black, sized to the part of the page on screen
+// like the game, so desktop mode and pinching don't matter). Pinch or double-tap to zoom (wheel on a computer), drag to look
+// round a zoomed picture; not zoomed: swipe left / right for the page's other post pictures, down (or tap the black) to close.
+// Top bar: "2 / 7 · Name" (the poster), Open (the full picture in a new tab), ✕. Arrow keys and Esc on a computer.
+const viewerSkip = img => !img.closest('div.post .content, .postbody .content') || img.closest('.signature, button, kds-fixtures, [data-kds-tap]') ||
+  /smil|emoji|avatar|reaction/i.test(img.className + ' ' + (img.getAttribute('src') || '')) || img.dataset.kdsOld ||
+  (img.naturalWidth && img.naturalWidth < 60 && img.naturalHeight < 60) || (!img.naturalWidth && img.offsetWidth < 60);
+const imageLink = a => a && /\.(jpe?g|png|gif|webp|avif|bmp)(\?|#|$)/i.test(a.getAttribute('href') || '');
+function viewerList() {
+  return [...document.querySelectorAll('div.post .content img, .postbody .content img')].filter(img => !viewerSkip(img) && img.getAttribute('src') &&
+    (!img.closest('a') || imageLink(img.closest('a'))) && img.getClientRects().length);
+}
+document.addEventListener('click', e => {
+  if (!cfg.viewer || e.button) return;
+  const img = e.target.closest && e.target.closest('img');
+  if (!img || viewerSkip(img) || !img.getAttribute('src')) return;
+  const a = img.closest('a');
+  if (a && !imageLink(a)) return;   // a picture linking to an article etc.: left as a link
+  e.preventDefault();
+  e.stopPropagation();
+  const list = viewerList();
+  openViewer(list.includes(img) ? list : [img], Math.max(0, list.indexOf(img)));
+}, true);
+function openViewer(list, at) {
+  document.querySelectorAll('kds-viewer').forEach(x => x.remove());
+  const host = document.createElement('kds-viewer');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .wrap { position:fixed; z-index:2147483000; background:#000; overflow:hidden; touch-action:none; user-select:none;
+      -webkit-user-select:none; font-family:sans-serif; color:#fff; -webkit-text-fill-color:#fff; opacity:1; transition:opacity .15s; }
+    img.pic { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; max-height:none; -webkit-user-drag:none; }
+    img.pic.ease { transition:transform .2s ease-out; }
+    .bar { position:absolute; left:0; right:0; top:0; display:flex; align-items:center; gap:.6em; padding:.6em .8em;
+      background:linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,0)); font-size:.85em; transition:opacity .2s; }
+    .bar .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.9; }
+    .bar a, .bar button { color:#fff; -webkit-text-fill-color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.35);
+      border-radius:1em; font:bold .95em sans-serif; padding:.35em .9em; text-decoration:none; cursor:pointer; }
+    .bar button.x { font-size:1.15em; padding:.15em .6em; }
+    .side { position:absolute; top:50%; transform:translateY(-50%); background:rgba(255,255,255,.14); border:0; color:#fff;
+      -webkit-text-fill-color:#fff; font-size:1.6em; width:1.6em; height:2.2em; border-radius:.3em; cursor:pointer; display:none; }
+    .side.l { left:.4em; } .side.r { right:.4em; }
+    @media (hover:hover) { .side { display:block; } }
+    .msg { position:absolute; left:0; right:0; top:50%; text-align:center; font-size:.9em; opacity:.7; }
+    .hide .bar, .hide .side { opacity:0; pointer-events:none; }
+  </style><div class="wrap"><img class="pic" alt=""><div class="msg">Loading…</div>
+    <div class="bar"><span class="n"></span><a class="open" target="_blank" rel="noopener">Open</a><button class="x" title="Close">✕</button></div>
+    <button class="side l" title="Previous">‹</button><button class="side r" title="Next">›</button></div>`;
+  const wrap = root.querySelector('.wrap'), pic = root.querySelector('.pic'), msg = root.querySelector('.msg');
+  let W = 0, H = 0, k = 1, base = 1, s = 1, x = 0, y = 0, nw = 1, nh = 1, i = at;
+  const vv = window.visualViewport;
+  const fit = () => {
+    const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    k = touchScreen && vv && screen.width ? Math.min(5, Math.max(0.2, vw / screen.width)) : 1;
+    Object.assign(wrap.style, { left: (vv ? vv.offsetLeft : 0) + 'px', top: (vv ? vv.offsetTop : 0) + 'px', width: vw + 'px', height: vh + 'px',
+      fontSize: 16 * k + 'px' });
+    const changed = Math.abs(vw - W) > 1 || Math.abs(vh - H) > 1;
+    W = vw; H = vh;
+    if (changed) reset(false);
+  };
+  const draw = ease => { pic.classList.toggle('ease', !!ease); pic.style.transform = `translate(${x}px,${y}px) scale(${base * s})`; };
+  // keep a zoomed picture covering the screen (no running off past its edges)
+  const clamp = () => {
+    const w = nw * base * s, h = nh * base * s;
+    x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, x));
+    y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, y));
+  };
+  function reset(ease) { base = Math.min(W / nw, H / nh, 4); s = 1; x = (W - nw * base) / 2; y = (H - nh * base) / 2; draw(ease); }
+  const zoomAt = (to, px, py, ease) => {
+    to = Math.min(8, Math.max(1, to));
+    x = px - (px - x) * to / s; y = py - (py - y) * to / s; s = to;
+    clamp(); draw(ease);
+  };
+  const show = n => {
+    i = (n + list.length) % list.length;
+    const img = list[i];
+    const a = img.closest('a');
+    const src = (a && imageLink(a) && a.href) || img.currentSrc || img.src;
+    msg.textContent = 'Loading…';
+    msg.style.display = '';
+    pic.style.visibility = 'hidden';
+    pic.onload = () => { nw = pic.naturalWidth || 1; nh = pic.naturalHeight || 1; pic.style.width = nw + 'px'; pic.style.height = nh + 'px';
+      msg.style.display = 'none'; pic.style.visibility = ''; reset(false); };
+    pic.onerror = () => { if (pic.src !== img.src) pic.src = img.src; else msg.textContent = 'This picture couldn\u2019t be loaded.'; };
+    pic.src = src;
+    root.querySelector('.open').href = src;
+    const post = img.closest('div.post');
+    const who = post ? posterName(post) : '';
+    root.querySelector('.n').textContent = (list.length > 1 ? (i + 1) + ' / ' + list.length : '') + (who ? (list.length > 1 ? ' · ' : '') + who : '');
+    root.querySelectorAll('.side').forEach(b => { b.style.visibility = list.length > 1 ? '' : 'hidden'; });
+  };
+  const close = () => {
+    wrap.style.opacity = '0';
+    if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+    window.removeEventListener('resize', fit);
+    document.removeEventListener('keydown', keys, true);
+    setTimeout(() => host.remove(), 150);
+  };
+  function keys(e) {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowRight' && list.length > 1) show(i + 1);
+    else if (e.key === 'ArrowLeft' && list.length > 1) show(i - 1);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }
+  root.querySelector('.x').onclick = close;
+  root.querySelector('.l').onclick = () => show(i - 1);
+  root.querySelector('.r').onclick = () => show(i + 1);
+  // fingers: one drags (pans a zoomed picture, else swipes), two pinch; a quick tap toggles the bars (on the black: closes),
+  // two quick taps zoom in there / back out
+  const pts = new Map();
+  let start = null, pinch = null, lastTap = 0, lastTapAt = [0, 0];
+  const local = e => { const r = wrap.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.closest('.bar, .side')) return;
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* not a real pointer */ }
+    pts.set(e.pointerId, local(e));
+    if (pts.size === 1) start = { p: local(e), x, y, t: Date.now(), moved: false, onPic: e.target === pic };
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, x, y };
+      if (start) start.moved = true;
+    }
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const to = Math.min(8, Math.max(0.8, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d));
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      x = mx - (pinch.mx - pinch.x) * to / pinch.s; y = my - (pinch.my - pinch.y) * to / pinch.s; s = to;
+      draw(false);
+      return;
+    }
+    if (!start) return;
+    const p = local(e), dx = p[0] - start.p[0], dy = p[1] - start.p[1];
+    if (Math.hypot(dx, dy) > 8 * k) start.moved = true;
+    if (s > 1.01) { x = start.x + dx; y = start.y + dy; clamp(); draw(false); return; }
+    // not zoomed: follow the finger sideways (another picture) or down (close)
+    if (Math.abs(dx) > Math.abs(dy)) { x = start.x + (list.length > 1 ? dx : dx * 0.3); y = start.y; wrap.style.background = ''; }
+    else if (dy > 0) { y = start.y + dy; x = start.x; wrap.style.background = `rgba(0,0,0,${Math.max(0.3, 0.95 - dy / H)})`; }
+    draw(false);
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    const p = pts.get(e.pointerId);
+    pts.delete(e.pointerId);
+    if (pinch) {
+      if (pts.size < 2) { pinch = null; if (s < 1) zoomAt(1, W / 2, H / 2, true); else { clamp(); draw(true); } start = null; }
+      return;
+    }
+    if (!start) return;
+    const dx = p[0] - start.p[0], dy = p[1] - start.p[1];
+    const st = start; start = null;
+    wrap.style.background = '';
+    if (!st.moved && Date.now() - st.t < 350) {
+      // a tap: double tap zooms
+      if (Date.now() - lastTap < 300 && Math.hypot(p[0] - lastTapAt[0], p[1] - lastTapAt[1]) < 30 * k) {
+        lastTap = 0;
+        clearTimeout(up.single);
+        if (s > 1.01) reset(true); else zoomAt(2.5, p[0], p[1], true);
+        return;
+      }
+      lastTap = Date.now(); lastTapAt = p;
+      up.single = setTimeout(() => { if (st.onPic || s > 1.01) wrap.classList.toggle('hide'); else close(); }, 300);
+      return;
+    }
+    if (s > 1.01) return;
+    if (dy > H * 0.18 && Math.abs(dy) > Math.abs(dx)) return close();
+    if (list.length > 1 && Math.abs(dx) > W * 0.18 && Math.abs(dx) > Math.abs(dy)) return show(i + (dx < 0 ? 1 : -1));
+    reset(true);
+  };
+  wrap.addEventListener('pointerup', up);
+  wrap.addEventListener('pointercancel', up);
+  wrap.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); zoomAt(s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), p[0], p[1], false); }, { passive: false });
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  window.addEventListener('resize', fit);
+  document.addEventListener('keydown', keys, true);
+  document.documentElement.appendChild(host);
+  fit();
+  show(at);
 }
 
 // ---------- Scores in topic lists (2.41) ----------
@@ -9144,7 +9445,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.46</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.47</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -9185,6 +9486,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="quoteBit"> Select words in a post to quote just them in Fast Reply</label>
         <label class="check"><input type="checkbox" id="motm"> Man of the match: pick my three in MOTM threads (and after full time), with this game's vote count</label>
         <label class="check"><input type="checkbox" id="fabScore"> Countdown to Celtic's next game, then the live score, beside the ☰ button</label>
+        <label class="check"><input type="checkbox" id="viewer"> Tap a picture in a post to see it full screen (pinch to zoom, swipe for the next)</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
@@ -9244,7 +9546,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
