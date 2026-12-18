@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.55
+// @version      2.56
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5673,8 +5673,32 @@ function pinThreadTitle() {
 }
 
 // list of my pinned topics from anywhere (taskbar button)
+// (2.56) Bookmarks, My threads and Mentions in the theme's colours, like the ☰ panel (boardPaint sets the --k- colours on the host)
+const listThemeCss = `
+      .back { background:#000b; }
+      .panel { background:var(--k-bg); color:var(--k-body); -webkit-text-fill-color:var(--k-body); border:1px solid var(--k-edge);
+        border-radius:calc(var(--k-rad) + 4px); box-shadow:0 12px 32px #0007; padding:0 14px 14px; overflow:hidden; }
+      .panel::before { content:""; display:block; height:8px; margin:0 -14px 14px;
+        background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 22px, var(--k-hoopB) 22px 44px); }
+      button, .row button { background:var(--k-card); color:var(--k-strong); -webkit-text-fill-color:var(--k-strong);
+        border:1px solid var(--k-line); border-radius:var(--k-rad); }
+      button:active { background:var(--k-on); }
+      #close, .row button#close { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); border-color:var(--k-acc); }
+      .open div, .item .by { color:var(--k-muted) !important; -webkit-text-fill-color:var(--k-muted) !important; }
+      .item .tx { color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); }
+      button.item { background:var(--k-card); color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); border:1px solid var(--k-line); }
+      button.item.new { border:2px solid #d99a00; background:var(--k-foe); }
+      .top b, .panel > b, summary { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+      .x { background:none; border:0; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      details { border-top:1px solid var(--k-line); }
+      summary .n, .tag.q, .nw { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); border-color:var(--k-acc); }
+      summary::after { color:var(--k-acc); -webkit-text-fill-color:var(--k-acc); }
+      .empty, .msg { color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .more { color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); }
+`;
 function openPins() {
   const host = document.createElement('kds-pins');
+  boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
@@ -5703,6 +5727,7 @@ function openPins() {
       .sc.big { max-height:68vh; }
       .empty { font-size:13px; color:#555; -webkit-text-fill-color:#555; padding:0 2px 10px; }
       .more { font-size:11px; color:#666; -webkit-text-fill-color:#666; text-align:center; padding:2px 0 8px; }
+      ${listThemeCss}
     </style>
     <div class="back"><div class="panel">
       <div class="top"><b>📍 My threads</b><button class="x" id="x" title="Close">✕</button></div>
@@ -8701,6 +8726,7 @@ function mentionsFromPost(post) {
 function openMentions() {
   document.querySelectorAll('kds-mentions').forEach(x => x.remove());
   const host = document.createElement('kds-mentions');
+  boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
@@ -8719,6 +8745,7 @@ function openMentions() {
       .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
       .row button { padding:10px; border-radius:10px; border:2px solid #018749; background:#fff; color:#000; -webkit-text-fill-color:#000; font-size:14px; }
       .msg { font-size:13px; color:#444; -webkit-text-fill-color:#444; margin:6px 0 10px; }
+      ${listThemeCss}
     </style>
     <div class="back"><div class="panel">
       <b>💬 Mentions</b><div class="msg" id="msg"></div><div id="list"></div>
@@ -10509,6 +10536,7 @@ function markColour() { return current === 'Original' ? '#018749' : themes[curre
 
 function openBookmarks() {
   const host = document.createElement('kds-marks');
+  boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
@@ -10538,6 +10566,7 @@ function openBookmarks() {
       .empty { font-size:13px; color:#555; -webkit-text-fill-color:#555; padding:0 2px 10px; }
       .more { font-size:11px; color:#666; -webkit-text-fill-color:#666; text-align:center; padding:2px 0 8px; }
       .nw { background:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; white-space:nowrap; padding:10px 8px; }
+      ${listThemeCss}
     </style>
     <div class="back"><div class="panel">
       <div class="top"><b>🔖 Bookmarks <span class="n"></span></b><button class="x" id="x" title="Close">✕</button></div>
@@ -10615,7 +10644,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.55</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.56</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
