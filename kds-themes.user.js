@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.53
+// @version      2.54
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5662,17 +5662,50 @@ function openPins() {
       .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
         border:3px solid #018749; border-radius:14px; padding:14px;
         font:15px sans-serif; }
-      .item { display:flex; gap:8px; margin-bottom:8px; }
-      button { padding:10px; border-radius:10px; border:2px solid #018749;
-        background:#fff; font-size:14px; }
-      .open { flex:1; text-align:left; }
+      .item { display:flex; gap:6px; margin-bottom:6px; }
+      button { padding:8px 10px; border-radius:10px; border:2px solid #018749;
+        background:#fff; color:#000; -webkit-text-fill-color:#000; font-size:14px; }
+      .open { flex:1; min-width:0; text-align:left; }
+      .open b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      /* (2.54) a header with ✕, then each list in its own folding section that scrolls after about six rows */
+      .top { display:flex; justify-content:space-between; align-items:center; margin:-4px 0 6px; }
+      .top b { font-size:17px; }
+      .x { border:0; background:none; font-size:22px; padding:0 4px; color:#555; -webkit-text-fill-color:#555; }
+      details { border-top:1px solid #dde8e0; padding:2px 0; }
+      summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:10px 2px; font-weight:bold; font-size:15px; }
+      summary::-webkit-details-marker { display:none; }
+      summary .n { font:bold 12px sans-serif; background:#018749; color:#fff; -webkit-text-fill-color:#fff; border-radius:10px;
+        padding:1px 8px; }
+      summary::after { content:"▸"; margin-left:auto; color:#018749; -webkit-text-fill-color:#018749; }
+      details[open] summary::after { content:"▾"; }
+      .sc { max-height:min(390px, 48vh); overflow-y:auto; overscroll-behavior:contain; padding:2px 4px 2px 0; }
+      .sc.big { max-height:68vh; }
+      .empty { font-size:13px; color:#555; -webkit-text-fill-color:#555; padding:0 2px 10px; }
+      .more { font-size:11px; color:#666; -webkit-text-fill-color:#666; text-align:center; padding:2px 0 8px; }
     </style>
     <div class="back"><div class="panel">
-      <b>📌 My pinned topics</b><div id="list" style="margin-top:10px"></div><button id="close">Close</button>
+      <div class="top"><b>📍 My threads</b><button class="x" id="x" title="Close">✕</button></div>
+      <div id="secs"></div><button id="close">Close</button>
     </div></div>`;
-  const list = root.getElementById('list');
+  // a folding section with a count; its list scrolls after about six rows (folds kept in localStorage kdsPinFold)
+  const folds = load('kdsPinFold', {});
+  const secs = root.getElementById('secs');
+  const makeSec = (key, head, n, empty) => {
+    const d = document.createElement('details');
+    d.open = !folds[key];
+    d.innerHTML = '<summary><span class="h"></span><span class="n"></span></summary><div class="sc"></div>';
+    d.querySelector('.h').textContent = head;
+    d.querySelector('.n').textContent = n;
+    d.addEventListener('toggle', () => { const f = load('kdsPinFold', {}); f[key] = !d.open; save('kdsPinFold', f); });
+    secs.append(d);
+    const box = d.querySelector('.sc');
+    if (!n) { box.className = 'empty'; box.textContent = empty; }
+    if (n > 6) d.insertAdjacentHTML('beforeend', '<div class="more">Scroll the list for all ' + n + '</div>');
+    return box;
+  };
   const pins = load('kdsPins', []);
-  if (!pins.length) list.textContent = 'No pinned topics yet. Tap the pin beside a topic in a forum list, or beside a thread title.';
+  const list = makeSec('pins', '📌 Pinned threads', pins.length,
+    'No pinned topics yet. Tap the pin beside a topic in a forum list, or beside a thread title.');
   pins.forEach(p => {
     const item = document.createElement('div');
     item.className = 'item';
@@ -5698,15 +5731,8 @@ function openPins() {
     list.appendChild(item);
   });
   // (2.51) watched threads and hidden threads, under the pins
-  const section = (head, rows, empty) => {
-    const h = document.createElement('div');
-    h.innerHTML = '<b></b>';
-    h.style.cssText = 'margin:16px 0 8px;';
-    h.firstChild.textContent = head;
-    list.after(h);
-    const box = document.createElement('div');
-    h.after(box);
-    if (!rows.length) { box.textContent = empty; box.style.fontSize = '13px'; }
+  const section = (key, head, rows, empty) => {
+    const box = makeSec(key, head, rows.length, empty);
     rows.forEach(([title, sub, go, drop, dropLabel]) => {
       const item = document.createElement('div');
       item.className = 'item';
@@ -5728,15 +5754,15 @@ function openPins() {
     return box;
   };
   const tail = [];
-  if (cfg.ignoreThreads) tail.push(['🙈 Hidden threads', load('kdsIgnored', []).map(x => [x.title, 'Hidden from the topic lists', () => {}, () => {
+  if (cfg.ignoreThreads) tail.push(['hidden', '🙈 Hidden threads', load('kdsIgnored', []).map(x => [x.title, 'Hidden from the topic lists', () => {}, () => {
     save('kdsIgnored', load('kdsIgnored', []).filter(y => y.id !== x.id)); ignoreRows(); }, 'Show again']),
     'None. Tap the circle with a line through it beside a topic to hide it.']);
-  if (cfg.watchThreads) tail.push(['🔔 Watched threads', Object.entries(load('kdsWatch', {})).map(([t, w]) => [w.title, 'A note on any page when someone posts',
+  if (cfg.watchThreads) tail.push(['watch', '🔔 Watched threads', Object.entries(load('kdsWatch', {})).map(([t, w]) => [w.title, 'A note on any page when someone posts',
     () => { location.href = threadUnread(w.url); }, () => { const all = load('kdsWatch', {}); delete all[t]; save('kdsWatch', all);
       document.querySelectorAll('[data-kds-watch="' + t + '"]').forEach(x => { x.innerHTML = bellIcon(false, oldLook() ? '#fff' : pinColour()); }); }, '🗑️']),
     'None. Tap the bell beside a thread\'s title to watch it.']);
-  tail.reverse().forEach(([head, rows, empty]) => section(head, rows, empty));
-  root.getElementById('close').onclick = () => host.remove();
+  tail.forEach(([key, head, rows, empty]) => section(key, head, rows, empty));
+  root.getElementById('close').onclick = root.getElementById('x').onclick = () => host.remove();
   document.body.appendChild(host);
 }
 
@@ -10470,18 +10496,37 @@ function openBookmarks() {
       .panel { background:#fff; color:#000; -webkit-text-fill-color:#000;
         border:3px solid #018749; border-radius:14px; padding:14px;
         font:15px sans-serif; }
-      .item { display:flex; gap:8px; margin-bottom:8px; }
-      button { padding:10px; border-radius:10px; border:2px solid #018749;
-        background:#fff; font-size:14px; }
-      .open { flex:1; text-align:left; }
+      .item { display:flex; gap:6px; margin-bottom:6px; }
+      button { padding:8px 10px; border-radius:10px; border:2px solid #018749;
+        background:#fff; color:#000; -webkit-text-fill-color:#000; font-size:14px; }
+      .open { flex:1; min-width:0; text-align:left; }
+      .open b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      /* (2.54) a header with ✕, then each list in its own folding section that scrolls after about six rows */
+      .top { display:flex; justify-content:space-between; align-items:center; margin:-4px 0 6px; }
+      .top b { font-size:17px; }
+      .x { border:0; background:none; font-size:22px; padding:0 4px; color:#555; -webkit-text-fill-color:#555; }
+      details { border-top:1px solid #dde8e0; padding:2px 0; }
+      summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:10px 2px; font-weight:bold; font-size:15px; }
+      summary::-webkit-details-marker { display:none; }
+      summary .n { font:bold 12px sans-serif; background:#018749; color:#fff; -webkit-text-fill-color:#fff; border-radius:10px;
+        padding:1px 8px; }
+      summary::after { content:"▸"; margin-left:auto; color:#018749; -webkit-text-fill-color:#018749; }
+      details[open] summary::after { content:"▾"; }
+      .sc { max-height:min(390px, 48vh); overflow-y:auto; overscroll-behavior:contain; padding:2px 4px 2px 0; }
+      .sc.big { max-height:68vh; }
+      .empty { font-size:13px; color:#555; -webkit-text-fill-color:#555; padding:0 2px 10px; }
+      .more { font-size:11px; color:#666; -webkit-text-fill-color:#666; text-align:center; padding:2px 0 8px; }
       .nw { background:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; white-space:nowrap; padding:10px 8px; }
     </style>
     <div class="back"><div class="panel">
-      <div id="list"></div><button id="close">Close</button>
+      <div class="top"><b>🔖 Bookmarks <span class="n"></span></b><button class="x" id="x" title="Close">✕</button></div>
+      <div id="list" class="sc big"></div><div class="more" id="more"></div><button id="close">Close</button>
     </div></div>`;
   const list = root.getElementById('list');
   const marks = load('kdsMarks', []);
-  if (!marks.length) list.textContent = 'No bookmarks yet. Tap the bookmark icon beside a post number.';
+  root.querySelector('.top .n').textContent = marks.length ? '(' + marks.length + ')' : '';
+  if (marks.length > 8) root.getElementById('more').textContent = 'Scroll the list for all ' + marks.length;
+  if (!marks.length) { list.className = 'empty'; list.textContent = 'No bookmarks yet. Tap the bookmark icon beside a post number.'; }
   marks.forEach(m => {
     const item = document.createElement('div');
     item.className = 'item';
@@ -10510,7 +10555,7 @@ function openBookmarks() {
     item.append(open, del);
     list.appendChild(item);
   });
-  root.getElementById('close').onclick = () => host.remove();
+  root.getElementById('close').onclick = root.getElementById('x').onclick = () => host.remove();
   document.body.appendChild(host);
   if (cfg.bookmarksNew) bookmarksNew(root);   // (2.51) "+n new"
 }
@@ -10549,7 +10594,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.53</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.54</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
