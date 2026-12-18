@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.45. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.46. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -118,6 +118,17 @@ Current version: 2.45. I use Violentmonkey on an Android phone, sometimes with t
   sessionStorage kdsMotmGo {text, at} and goes there; motmArrive puts it in Fast Reply (5 min). Picks in localStorage kdsMotm
   {espnId: {picks, at}} (newest 20), fold in kdsMotmFold. Saved page Kds-Test-Pages motm1 (locked, page 1 of 3: 19 voters,
   Yang 17 / CCV 13 / Duran 12 / Donovan 7); scratch motm1x = motm1 + thread2's Fast Reply form.
+- ☰ badge (2.46, fabScore / fabPaint, setting fabScore): kds-fab (shadow DOM) inside the ☰ button, left of it: "⚽ 2d 4h" / "5h 12m" /
+  "42m" in the 3 days before Celtic's next game (celticSched fx + res), "● 1-0 67'" / "HT 1-0" red while on (Celtic's goals first;
+  findScore at most once a minute, else the schedule's score), "FT 2-1" / "AET" in W D L colours up to 5h after kick-off. Every 30s
+  (not while hidden). Tap: ⚽ Fixtures (stopPropagation, so the bar doesn't open). Toggling ☰ re-appends it; paint() skips the
+  button's insides. Live look not checked (no live reply saved).
+- Only one poster (2.46, onlyMenus / onlyApply / onlyAuthors): each post's "..." menu (ul.post-buttons ul.dropdown-contents, after
+  Share) gets "👤 Only <name>'s posts" (data-kds-only = uid, data-kds-only-name; one capture listener so the forum's sheet copies
+  work). sessionStorage kdsOnly {t, uid, name} for that thread; other posts display none + data-kds-only-hid; kds-only bar before
+  the first post: "Only <name>'s posts · n on this page", ‹ Page / Page › (prevPage / nextPage, shown if there is one), Show all.
+  Follow-on posts take the poster above. closeGaps leaves hidden posts out (measuring from one pulled the next post up over the
+  page by ~800px). Checked on thread2 (Classic, Midnight, Original).
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -478,7 +489,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44 and 2.45
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45 and 2.46
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -882,3 +893,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   (max(W, 22U)), while fans are sized by U = min(W/22, H/30), the height on a wide screen; so on desktop / laptop / phone sideways
   fans crossed ~2.8x as many of their own widths a second (12 against 4.4). Now U * 22 * 0.2 (an upright phone unchanged) and the
   wait off the end before a fan comes back rnd(0, min(W, 22U) * 0.25); fans per row still grow with the width, so as many on show.
+2.46: ☰ badge with the countdown to Celtic's next game, then the live / full-time score; "Only <name>'s posts" in each post's "..." menu.

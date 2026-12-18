@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.45
+// @version      2.46
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -218,6 +218,7 @@ const cfg = Object.assign({
   quoteBit: true,       // (2.43) select words in a post -> "Quote this" puts just them in Fast Reply
   predict: true,        // (2.43) my score predictions for Celtic's games and how they went
   motm: true,           // (2.44) man of the match: vote picker and this game's tally in MOTM threads
+  fabScore: true,       // (2.46) countdown to Celtic's next game / its live score beside the ☰ button
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -6827,6 +6828,192 @@ async function goalWatch() {
     save('kdsGoalSeen', seen);
   } finally { goalBusy = false; }
 }
+// ---------- ☰ badge: Celtic's next game (2.46) ----------
+// A small pill just left of the ☰ button, on every page: a countdown in the 3 days before Celtic's next game ("⚽ 2d 4h",
+// "⚽ 5h 12m", "⚽ 42m"), the score while it's on (Celtic's goals first: "● 1-0 67'", "HT 1-0"), then "FT 2-1" in W D L colours
+// for a few hours. Games from celticSched (fixtures + results, kept 10 min); the live score from findScore (BBC, then ESPN)
+// at most once a minute, else the schedule's own. Tapping the pill opens ⚽ Fixtures (not the ☰ bar). Shadow DOM, so the
+// themes and word swaps leave it alone; it's inside the ☰ button, so it's scaled and placed with it.
+let fabHost = null, fabFound = null;
+function fabPaint(text, bg, title) {
+  if (!text) { if (fabHost) { fabHost.remove(); fabHost = null; } return; }
+  if (!fabHost) {
+    fabHost = document.createElement('kds-fab');
+    fabHost.attachShadow({ mode: 'open' }).innerHTML = `<style>
+      span { display:block; padding:3px 8px; border-radius:11px; font:bold 12px/16px sans-serif; color:#fff; -webkit-text-fill-color:#fff;
+        white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.55); cursor:pointer; }
+      span.sq { border-radius:0; font-family:Verdana, sans-serif; font-size:11px; }
+    </style><span></span>`;
+    fabHost.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); openCeltic(); });
+  }
+  set(fabHost, { position: 'absolute', right: 'calc(100% + 6px)', top: '50%', transform: 'translateY(-50%)', display: 'block',
+    margin: '0', padding: '0', border: '0', background: 'none' });
+  if (fabHost.parentNode !== toggle) toggle.append(fabHost);
+  const sp = fabHost.shadowRoot.querySelector('span');
+  sp.textContent = text;
+  sp.className = current === 'Classic' ? 'sq' : '';
+  sp.style.background = bg;
+  sp.title = title || '';
+}
+let fabBusy = false;
+async function fabScore() {
+  if (!cfg.fabScore) return fabPaint('');
+  if (fabBusy || document.hidden) return;
+  fabBusy = true;
+  try {
+    const [fx, res] = await Promise.all([celticSched('fx'), celticSched('res')]);
+    const now = Date.now(), rank = { pre: 0, in: 1, post: 2 };
+    const byId = {};
+    [...(fx ? fx.games : []), ...(res ? res.games : [])].forEach(g => {
+      const was = byId[g.id];
+      if (!was || (rank[g.state] || 0) > (rank[was.state] || 0)) byId[g.id] = g;
+    });
+    const games = Object.values(byId).filter(g => g.start).sort((a, b) => a.start - b.start);
+    const vs = g => (g.home ? 'Celtic v ' + swapText(g.opp) : swapText(g.opp) + ' v Celtic') + (g.comp ? ' · ' + g.comp : '');
+    // the game on now (or just finished): kicked off up to 5 hours ago
+    const now0 = games.filter(g => g.timeValid && g.start <= now + 6e4 && g.start > now - 5 * 36e5).pop();
+    if (now0) {
+      const g = now0;
+      let words = null;
+      if (g.start > now - 150 * 6e4 && g.state !== 'post') {
+        if (!fabFound || fabFound.id !== g.id || now - fabFound.at > 55e3) {
+          try {
+            const home = g.home ? 'Celtic' : g.opp, away = g.home ? g.opp : 'Celtic';
+            const found = await findScore(home, away, g.start, espnDates(g.start), [g.league]);
+            fabFound = { id: g.id, at: now, words: found ? espnWords(found) : null };
+          } catch (e) { fabFound = { id: g.id, at: now, words: null }; }
+        }
+        words = fabFound.words;
+      } else if (fabFound && fabFound.id === g.id) words = fabFound.words;
+      let us, them, state, clock;
+      if (words && words[2] != null && words[2] !== '') {
+        const hs = words[2], as = words[3];
+        [us, them] = g.home ? [hs, as] : [as, hs];
+        state = words[1] === 'live' ? 'in' : 'post';
+        clock = words[0];
+      } else if (g.state !== 'pre' && g.us !== '') {
+        us = g.us; them = g.them; state = g.state; clock = g.state === 'in' ? (/^HT$/i.test(g.detail) ? 'HT' : g.clock) : g.detail;
+      }
+      if (state === 'in') return fabPaint(/^HT$/i.test(clock || '') ? 'HT ' + us + '-' + them : '● ' + us + '-' + them + (clock ? ' ' + clock : ''),
+        '#c62828', vs(g));
+      if (state === 'post') {
+        if (/postpon|cancel|abandon/i.test(clock || '')) return fabPaint('');
+        const r = g.won ? 'W' : g.lost ? 'L' : +us > +them ? 'W' : +us < +them ? 'L' : 'D';
+        return fabPaint((/AET|pen/i.test(clock || '') ? 'AET ' : 'FT ') + us + '-' + them, { W: '#01874A', D: '#9a7a14', L: '#b3392f' }[r], vs(g));
+      }
+      if (g.start > now - 150 * 6e4) return fabPaint('⚽ Kick-off', '#01874A', vs(g));
+    }
+    // the countdown: the next game kicking off in the next 3 days
+    const next = games.find(g => g.timeValid && g.state === 'pre' && g.start > now);
+    if (!next || next.start - now > 72 * 36e5) return fabPaint('');
+    const left = next.start - now, d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5), m = Math.floor(left % 36e5 / 6e4);
+    const when = d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : Math.max(1, m) + 'm';
+    const t = celticWhen(next.start);
+    fabPaint('⚽ ' + when, '#01874A', vs(next) + ' · ' + t.wd + ' ' + t.time);
+  } catch (e) { /* leave it as it was */ }
+  finally { fabBusy = false; }
+}
+
+// ---------- Only one poster (2.46) ----------
+// Each post's "..." menu gets "Only <name>'s posts": every other post on the page is hidden, and a bar above the posts says
+// "Only <name>'s posts · 3 on this page" with ‹ Page / Page › and "Show all". Kept for this thread while moving through its
+// pages (sessionStorage kdsOnly {t, uid, name}); posts that load later are sorted too. A follow-on post (same poster again,
+// no profile block) belongs to the poster above it. Matched on the user id (dl.postprofile data-uid), else the name.
+const onlyState = () => { const o = JSON.parse(sessionStorage.getItem('kdsOnly') || 'null'); return o && o.t === threadId ? o : null; };
+function onlyAuthors() {
+  let uid = '', name = '';
+  return [...document.querySelectorAll('div.post[id^="p_"]')].map(post => {
+    const prof = post.querySelector('dl.postprofile');
+    if (prof) {
+      uid = prof.dataset.uid || '';
+      const a = prof.querySelector('a.username') || [...prof.querySelectorAll('a[href*="viewprofile"]')].find(x => x.textContent.trim());
+      name = a ? a.textContent.trim() : '';
+    } else if (!name) name = posterName(post);
+    return { post, uid, name };
+  });
+}
+const onlySame = (o, x) => o.uid && x.uid ? String(o.uid) === String(x.uid) : !!x.name && x.name.toLowerCase() === (o.name || '').toLowerCase();
+function onlyMenus() {
+  if (!threadId) return;
+  onlyAuthors().forEach(({ post, uid, name }) => {
+    const menu = post.querySelector('ul.post-buttons ul.dropdown-contents');
+    if (!menu || !name || menu.querySelector('[data-kds-only]')) return;
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    link.textContent = '👤 Only ' + name + "'s posts";
+    link.href = '#';
+    link.dataset.kdsOnly = uid;
+    link.dataset.kdsOnlyName = name;
+    link.style.cssText = 'display:block;padding:8px 16px;cursor:pointer;';
+    row.append(link);
+    const share = menu.querySelector('[data-kds-share]');
+    if (share && share.closest('li')) share.closest('li').after(row); else menu.prepend(row);
+  });
+}
+// one listener, so the forum's copies of the menu (its pop-up sheet) work too
+document.addEventListener('click', e => {
+  const link = e.target.closest && e.target.closest('[data-kds-only-name]');
+  if (!link) return;
+  e.preventDefault();
+  e.stopPropagation();
+  sessionStorage.setItem('kdsOnly', JSON.stringify({ t: threadId, uid: link.dataset.kdsOnly || '', name: link.dataset.kdsOnlyName }));
+  // close the forum's menu / sheet
+  document.querySelectorAll('.post-action-sheet.is-open').forEach(sh => sh.classList.remove('is-open'));
+  document.body.click();
+  onlyApply();
+  const bar = document.querySelector('kds-only');
+  if (bar) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}, true);
+function onlyApply() {
+  if (!threadId) return;
+  const o = onlyState();
+  const list = onlyAuthors();
+  let host = document.querySelector('kds-only');
+  if (!o) {
+    list.forEach(({ post }) => { if (post.dataset.kdsOnlyHid) { post.style.removeProperty('display'); delete post.dataset.kdsOnlyHid; } });
+    if (host) host.remove();
+    return;
+  }
+  let shown = 0;
+  list.forEach(x => {
+    if (onlySame(o, x)) {
+      shown++;
+      if (x.post.dataset.kdsOnlyHid) { x.post.style.removeProperty('display'); delete x.post.dataset.kdsOnlyHid; }
+    } else if (!x.post.dataset.kdsOnlyHid) { set(x.post, { display: 'none' }); x.post.dataset.kdsOnlyHid = '1'; }
+  });
+  if (!list.length) return;
+  if (!host) {
+    host = document.createElement('kds-only');
+    host.attachShadow({ mode: 'open' }).innerHTML = `<style>
+      :host { display:block; margin:6px 0 8px; }
+      .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 10px; background:var(--k-card); border:1px solid var(--k-edge);
+        border-left:4px solid var(--k-acc); border-radius:var(--k-rad); font:13px sans-serif; color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+      .tx { flex:1 1 180px; min-width:0; }
+      .tx b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+      .tx i { font-style:normal; font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); display:block; margin-top:2px; }
+      button { font:bold 12px sans-serif; padding:5px 10px; border-radius:var(--k-rad); border:1px solid var(--k-edge); background:var(--k-chip);
+        color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); cursor:pointer; }
+      button.all { background:var(--k-acc); border-color:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); }
+      .sq .bar, .sq button { border-radius:0; font-family:Verdana, sans-serif; }
+    </style><div class="w"><div class="bar"><div class="tx"></div><button class="pv">‹ Page</button><button class="nx">Page ›</button>
+      <button class="all">Show all</button></div></div>`;
+    const r = host.shadowRoot;
+    r.querySelector('.pv').onclick = prevPage;
+    r.querySelector('.nx').onclick = nextPage;
+    r.querySelector('.all').onclick = () => { sessionStorage.removeItem('kdsOnly'); onlyApply(); };
+  }
+  boardPaint(host);
+  const r = host.shadowRoot;
+  r.querySelector('.w').className = 'w' + (current === 'Classic' ? ' sq' : '');
+  const here = hereOffset(), links = pageLinks();
+  r.querySelector('.pv').style.display = links.some(u => offset(u) < here) ? '' : 'none';
+  r.querySelector('.nx').style.display = links.some(u => offset(u) > here) ? '' : 'none';
+  r.querySelector('.tx').innerHTML = 'Only <b>' + moreEsc(swapText(o.name)) + '</b>\u2019s posts' +
+    '<i>' + (shown ? shown + (shown === 1 ? ' post' : ' posts') + ' on this page' : 'None on this page') + '</i>';
+  const first = list[0].post;
+  if (host.nextElementSibling !== first || !host.isConnected) first.before(host);
+}
+
 // ---------- Scores in topic lists (2.41) ----------
 // A Celtic match thread in a topic list (live / post / pre-match titles, read before word swaps) gets a pill after its title:
 // "● 1-0 67'" while the game is on, "HT 1-0", "FT 2-3" for a day and a half after (coloured W / D / L for Celtic).
@@ -8467,8 +8654,9 @@ document.addEventListener('visibilitychange', () => {
 function tightenPosts() {
   if (!threadId) return;
   const all = postNumbers();
-  const boxes = all.map(label => postBox(label, all));
-  const stuff = 'img, video, input, textarea, button, kds-pager, kds-score, kds-sport';
+  // (2.46) posts hidden by "Only <name>'s posts" left out: measuring from one pulled the next up over the page
+  const boxes = all.map(label => postBox(label, all)).filter(b => !b.closest('[data-kds-only-hid]') && b.getClientRects().length);
+  const stuff = 'img, video, input, textarea, button, kds-pager, kds-score, kds-sport, kds-only';
   for (let i = 1; i < boxes.length; i++) {
     const a = boxes[i - 1], b = boxes[i];
     // everything sitting between the two posts
@@ -8956,7 +9144,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.45</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.46</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8996,6 +9184,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="goalMarkers"> Goal markers between posts in Celtic match threads (kick-off, goals, red cards, half and full time)</label>
         <label class="check"><input type="checkbox" id="quoteBit"> Select words in a post to quote just them in Fast Reply</label>
         <label class="check"><input type="checkbox" id="motm"> Man of the match: pick my three in MOTM threads (and after full time), with this game's vote count</label>
+        <label class="check"><input type="checkbox" id="fabScore"> Countdown to Celtic's next game, then the live score, beside the ☰ button</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
@@ -9055,7 +9244,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -10507,6 +10696,7 @@ const toggle = makeButton('☰', () => {
   const open = bar.style.display === 'none';
   bar.style.display = open ? 'flex' : 'none';
   toggle.textContent = open ? '✕' : '☰';
+  if (fabHost) toggle.append(fabHost);
   keepOnScreen();
 });
 toggle.style.cssText = look + 'position:fixed;right:12px;bottom:15px;z-index:999999;font-size:18px !important;';
@@ -10555,7 +10745,7 @@ window.addEventListener('resize', queueKeepOnScreen);
 
 // ---------- Themes ----------
 const pageElements = () => [...document.querySelectorAll('body *')]
-  .filter(el => el !== toggle && el !== bar && !bar.contains(el));
+  .filter(el => !toggle.contains(el) && el !== bar && !bar.contains(el));
 
 function paint(t) {
   pageElements().forEach(el => {
@@ -10723,6 +10913,11 @@ setTimeout(replyDrafts, 2500);
 quoteBit();
 motmThread();
 setTimeout(motmArrive, 1500);
+setTimeout(fabScore, 2000);
+setInterval(fabScore, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fabScore, 800); });
+onlyMenus();
+onlyApply();
 mentionsCount();
 setTimeout(() => { if (!document.hidden) mentionsSearch(false); }, 8000);
 setTimeout(lineupWatch, 4000);
@@ -10745,7 +10940,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
@@ -10799,7 +10994,7 @@ window.addEventListener('resize', () => {
   settleTimer = setTimeout(settle, 250);
 });
 setTimeout(tapToLoad, 2000);
-[500, 2000, 5000].forEach(ms => setTimeout(() => { tidyPager(); closeGaps(); trimPosts(); moveShare(); settle(); collapseLong(); }, ms));
+[500, 2000, 5000].forEach(ms => setTimeout(() => { tidyPager(); closeGaps(); trimPosts(); moveShare(); onlyMenus(); settle(); collapseLong(); }, ms));
 if (location.hash === '#kdsEnd') setTimeout(scrollToLast, 2500);
 const wanted = (location.hash.match(/^#kdsPost=(\d+)/) || [])[1];
 if (wanted) [2500, 5500].forEach(ms => setTimeout(() => goToPost(wanted), ms));
