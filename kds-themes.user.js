@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.65
+// @version      2.66
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2393,12 +2393,14 @@ function classicStripFit() {
 
 // my pin button in the top right corner of each topic's box, the title kept clear of it
 function classicPinCorner() {
-  document.querySelectorAll('ul.topiclist li.row [data-kds-pin]').forEach(pin => {
-    const li = pin.closest('li.row');
-    if (pin.dataset.kdsCorner) return;
+  // (2.66) read every row's position first, then change them: reading straight after changing the row before made the browser
+  // work out the whole page's styles again for each row (12s of a 14s load on the Celtic forum at phone speed)
+  const pins = [...document.querySelectorAll('ul.topiclist li.row [data-kds-pin]')].filter(pin => !pin.dataset.kdsCorner)
+    .map(pin => { const li = pin.closest('li.row'); return { pin, li, stat: getComputedStyle(li).position === 'static' }; });
+  pins.forEach(({ pin, li, stat }) => {
     pin.dataset.kdsCorner = '1';
     li.appendChild(pin);
-    if (getComputedStyle(li).position === 'static') set(li, { position: 'relative' });
+    if (stat) set(li, { position: 'relative' });
     set(pin, { position: 'absolute', top: '6px', right: '6px', margin: '0', 'z-index': '3' });
     // only the title keeps clear of it; the lines under the title use the full width
     const title = li.querySelector('a.topictitle');
@@ -10120,6 +10122,9 @@ function noBlueAvatars() {
 function trimAvatars() {
   noBlueAvatars();
   if (current === 'Original') return;
+  // (2.66) everything measured first, then the trims drawn: drawing one straight after measuring made the browser work out
+  // the page again for the next one
+  const trims = [];
   document.querySelectorAll('img, a, span, div, i, figure').forEach(el => {
     if (bar.contains(el) || el === toggle || el.dataset.old || el.dataset.kdsRetro) return;
     // the old board's pictures (Twitter bird, shirts, folders) aren't avatars
@@ -10141,13 +10146,15 @@ function trimAvatars() {
       (!text && getComputedStyle(el).backgroundImage.includes('url('));
     if (!named && !letter && !picture) return;
     if (el.tagName !== 'IMG' && el.querySelector('img, [class*="avatar"]')) return;
-    // drawn just inside the edge, so the box around the picture can't cut it off
-    set(el, { outline: '2px solid #018749', 'outline-offset': '-2px' });
     const up = el.parentElement;
     const round = getComputedStyle(up).borderTopLeftRadius;
-    if (!oldLook() && round !== '0px' && Math.abs(up.offsetWidth - w) <= 6 &&
-        getComputedStyle(el).borderTopLeftRadius === '0px')
-      set(el, { 'border-radius': round });
+    trims.push([el, !oldLook() && round !== '0px' && Math.abs(up.offsetWidth - w) <= 6 &&
+      getComputedStyle(el).borderTopLeftRadius === '0px' ? round : '']);
+  });
+  trims.forEach(([el, round]) => {
+    // drawn just inside the edge, so the box around the picture can't cut it off
+    set(el, { outline: '2px solid #018749', 'outline-offset': '-2px' });
+    if (round) set(el, { 'border-radius': round });
   });
 }
 
@@ -11551,7 +11558,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.65</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.66</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -13335,15 +13342,20 @@ const pageElements = () => [...document.querySelectorAll('body *')]
 
 // (2.58) root: just that box and what's in it (posts put in later, by livePosts)
 function paint(t, root) {
-  (root ? [root, ...root.querySelectorAll('*')] : pageElements()).forEach(el => {
-    if (el.tagName === 'MARK' || el.closest('.active') || el.dataset.kdsSpoil) return;
+  // (2.66) in three passes: undo, read every colour, then write. Reading an element's colour straight after writing the one
+  // before made the browser work out the page's styles again for each element (~1.9s of a Classic thread's load at phone speed)
+  const els = (root ? [root, ...root.querySelectorAll('*')] : pageElements())
+    .filter(el => !(el.tagName === 'MARK' || el.closest('.active') || el.dataset.kdsSpoil));
+  // writing a poster put on their own background colour keeps the poster's colours
+  const posterBg = el => el.closest('.content [style*="background"]');
+  const todo = [];
+  els.forEach(el => {
     // (2.63) the sort box's Go button keeps the stylesheet's white on green
     if (el.matches('.sort-tools .dropdown input[type="submit"]')) {
       ['color', '-webkit-text-fill-color'].forEach(p => el.style.removeProperty(p));
       return;
     }
-    // writing a poster put on their own background colour keeps the poster's colours
-    if (el.closest('.content [style*="background"]')) return;
+    if (posterBg(el)) return;
     if (el.dataset.kds)
       ['color', '-webkit-text-fill-color', 'opacity', 'text-shadow']
         .forEach(p => el.style.removeProperty(p));
@@ -13351,32 +13363,41 @@ function paint(t, root) {
       el.style.removeProperty('background-color');
       delete el.dataset.kdsBg;
     }
-    if (!t) return;
+    if (t) todo.push(el);
+  });
+  if (!t) return;
+  const old = oldLook(), dark = current === 'Midnight' || current === 'Black';
+  const plan = todo.map(el => {
+    let cs;
+    const bg = () => (cs || (cs = getComputedStyle(el))).backgroundColor;
+    let panel = false, green = false;
     // white buttons (Facebook, Google etc) take the theme's panel colour
     // (not the forum's green buttons: their writing is white, so they keep their green)
-    if (el.matches('a, button') && !(!oldLook() && el.closest('.specialbutton')) &&
-        getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)') {
+    if (el.matches('a, button') && !(!old && el.closest('.specialbutton')) && bg() === 'rgb(255, 255, 255)') panel = true;
+    if (!panel && dark && !el.closest('.specialbutton') &&
+        !el.matches('img, svg, input, textarea, select, [class*="avatar"]')) {
+      const b = bg();
+      // newer colours come as color(srgb 0.9 0.9 0.9), from 0 to 1
+      const c = (b.match(/[\d.]+/g) || []).map(Number)
+        .map((v, i) => /^color\(srgb/.test(b) && i < 3 ? v * 255 : v);
+      if (c && !(c[3] < 0.5) && 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 190) panel = true;
+    }
+    // buttons on the forum's own green (New message, Copy link...) keep white writing
+    if (!old && !panel && el.matches('a, button, .button, [class*="theme-background"]') &&
+        bg() === 'rgb(53, 134, 57)') green = true;
+    return { el, panel, green };
+  });
+  plan.forEach(r => { if (r.green) r.el.dataset.kdsOnGreen = '1'; });
+  plan.forEach(({ el, panel }) => {
+    if (posterBg(el)) return;
+    if (panel) {
       set(el, { 'background-color': t[1] });
       el.dataset.kdsBg = '1';
     }
-    if ((current === 'Midnight' || current === 'Black') && !el.closest('.specialbutton') &&
-        !el.matches('img, svg, input, textarea, select, [class*="avatar"]')) {
-      const bg = getComputedStyle(el).backgroundColor;
-      // newer colours come as color(srgb 0.9 0.9 0.9), from 0 to 1
-      const c = (bg.match(/[\d.]+/g) || []).map(Number)
-        .map((v, i) => /^color\(srgb/.test(bg) && i < 3 ? v * 255 : v);
-      if (c && !(c[3] < 0.5) && 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 190) {
-        set(el, { 'background-color': t[1] });
-        el.dataset.kdsBg = '1';
-      }
-    }
     const link = el.closest('a');
-    // buttons on the forum's own green (New message, Copy link...) keep white writing
-    if (!oldLook() && el.matches('a, button, .button, [class*="theme-background"]') &&
-        getComputedStyle(el).backgroundColor === 'rgb(53, 134, 57)') el.dataset.kdsOnGreen = '1';
     // the forum's green New Topic button keeps white writing
     const colour = el.closest('[data-kds-on-green]') ||
-      !oldLook() && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
+      !old && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
     set(el, { color: colour, '-webkit-text-fill-color': colour, 'text-shadow': 'none' });
     if (link) set(el, { opacity: '1' });
     el.dataset.kds = '1';
