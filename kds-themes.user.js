@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.44
+// @version      2.45
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -8956,7 +8956,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.44</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.45</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -9679,10 +9679,10 @@ function openGame() {
     const gap = row.r * 4.5, others = row.fans.filter(f => f !== fan && f.x !== undefined);
     let x;
     if (row.dir > 0) {
-      x = first ? rnd(0, W) : -row.r * 2 - rnd(0, W * 0.25);
+      x = first ? rnd(0, W) : -row.r * 2 - rnd(0, Math.min(W, U * 22) * 0.25);
       others.forEach(o => { if (Math.abs(o.x - x) < gap) x = Math.min(x, o.x - gap); });
     } else {
-      x = first ? rnd(0, W) : W + row.r * 2 + rnd(0, W * 0.25);
+      x = first ? rnd(0, W) : W + row.r * 2 + rnd(0, Math.min(W, U * 22) * 0.25);
       others.forEach(o => { if (Math.abs(o.x - x) < gap) x = Math.max(x, o.x + gap); });
     }
     // a fresh fan: nothing (a picture face, colours) carried over from the one before
@@ -9777,7 +9777,9 @@ function openGame() {
   // round goes on (they used to go a third: too quick to hit)
   function rowV(row) {
     const t = Math.min(elapsed, roundTime) / roundTime;
-    return Math.max(W, U * 22) * 0.2 * row.speed * (1 + t * 0.8) * row.dir * (playing ? 1 : 0.5);
+    // (2.45) by the fans' size, not the screen's width: an upright phone is 22 units wide, so the same as before there,
+    // but a wide desktop screen (fans sized by its height) no longer has them racing along about 2.7x as fast
+    return U * 22 * 0.2 * row.speed * (1 + t * 0.8) * row.dir * (playing ? 1 : 0.5);
   }
   // A little help aiming: a throw landing near an away fan, a board member or the ref (in any row) goes to
   // where they'll be when it lands. Never onto Celtic fans or stewards: those are only hit by a bad throw.
