@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.57
+// @version      2.58
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -221,6 +221,7 @@ const cfg = Object.assign({
   fabScore: true,       // (2.46) countdown to Celtic's next game / its live score beside the ☰ button
   viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
   playerCards: true,    // (2.48) tap a Celtic player in the Squad tab or the line-ups for his card
+  livePosts: true,      // (2.58) new posts appear by themselves on a thread's last page
   catchUp: true,        // (2.48) bar in a thread with 10+ new posts since my last visit, with the most liked of them
   dimPics: true,        // (2.49) bright post pictures a bit darker on dark themes
   dimLevel: 20,         // (2.49) how much darker, in %
@@ -9171,6 +9172,127 @@ function trackReading() {
   }, 1200);
 }
 
+// ---------- New posts by themselves (2.58) ----------
+// On a thread's last page (oldest first, not locked, no "Read more posts (n remaining)"), the page that would hold the next post
+// is fetched every 30s while the tab is on show (every 2 min after 10 looks with nothing; at once on coming back to the tab).
+// Posts past the highest number here go after the last post, each with a divider, an amber edge for a few seconds and
+// data-kds-live. The forum's own JS builds Quote / Like / reactions when a page loads, so fetched posts' button rows are empty:
+// they get my own "❝ Quote" (into Fast Reply, the forum's quote format) and "↻ Like" (opens that post, fully loaded).
+// "▼ 3 new posts" (bottom left, like "▼ n new") goes to the first one not yet on screen.
+const postNum = post => {
+  const e = [...post.querySelectorAll('a, span, strong')].find(x => !x.children.length && /^#\d+$/.test(x.textContent.trim()) && !x.closest('blockquote'));
+  return e ? Number(e.textContent.trim().slice(1)) : 0;
+};
+let liveFresh = [];
+function livePill() {
+  liveFresh = liveFresh.filter(p => p.isConnected && p.getBoundingClientRect().top > innerHeight - 60);
+  let pill = document.querySelector('[data-kds-livepill]');
+  if (!liveFresh.length) { if (pill) pill.remove(); return; }
+  if (!pill) {
+    document.querySelectorAll('[data-kds-float=left]').forEach(e => e.remove());
+    pill = makeButton('', () => { const p = liveFresh[0]; pill.remove(); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    pill.dataset.kdsLivepill = '1';
+    pill.title = 'New posts came in below';
+    pill.style.cssText += 'position:fixed;left:12px;bottom:15px;z-index:999999;font-size:14px !important;';
+    pill.dataset.kdsFloat = 'left';
+    document.body.appendChild(pill);
+    keepOnScreen();
+  }
+  pill.textContent = '▼ ' + liveFresh.length + ' new post' + (liveFresh.length > 1 ? 's' : '');
+}
+// the post's own words for a quote: smilies as their codes, line breaks kept, quotes and signature left out
+function livePostText(post) {
+  const c = post.querySelector('.content');
+  if (!c) return '';
+  const k = c.cloneNode(true);
+  k.querySelectorAll('blockquote, .signature, script, style, [data-tag="post_body_end"]').forEach(e => e.remove());
+  k.querySelectorAll('img').forEach(i => i.replaceWith(document.createTextNode(i.classList.contains('smilies') ? (i.getAttribute('alt') || '') : '')));
+  k.querySelectorAll('br').forEach(b => b.replaceWith(document.createTextNode('\n')));
+  return k.textContent.replace(/\n{3,}/g, '\n\n').trim();
+}
+function liveButtons(post) {
+  const bar = post.querySelector('.postcontent_footer');
+  if (!bar || bar.querySelector('[data-kds-livebtn]')) return;
+  // shaped like the forum's own (div.postcontent_button > a), so each theme (Classic's bar and bevels too) dresses them the same
+  const mk = (label, title, fn) => {
+    const box = document.createElement('div');
+    box.className = 'postcontent_button';
+    box.dataset.kdsLivebtn = '1';
+    const a = document.createElement('a');
+    a.href = '#';
+    a.setAttribute('role', 'button');
+    a.textContent = label;
+    a.title = title;
+    box.appendChild(a);
+    box.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(); };
+    bar.appendChild(box);
+  };
+  if (document.querySelector('form#qr_postform textarea[name="message"]'))
+    mk('❝ Quote', 'Quote this post in Fast Reply', () => quoteInto({ text: livePostText(post), post }));
+  const id = post.id.slice(2);
+  mk('↻ Like', 'Open this post fully loaded, with Like and reactions', () => { location.href = '/viewtopic.php?p=' + id + '#p' + id; });
+}
+function livePosts() {
+  if (!cfg.livePosts || !/^t\d+$/.test(threadId || '')) return;
+  const posts = () => [...document.querySelectorAll('div.post[id^="p_"]')];
+  const nums = posts().map(postNum).filter(Boolean);
+  if (!nums.length) return;
+  if (nums.length > 1 && nums[nums.length - 1] < nums[0]) return;          // newest first
+  if (pageLinks().some(u => offset(u) > hereOffset())) return;             // not the last page
+  // locked: the forum's chip under the title (span.topic-overview-state, a lock icon) or its Reply button's title
+  if (document.querySelector('.topic-overview-state .fa-lock, a.button[title*="topic is locked" i]')) return;
+  // the forum's "Read more posts (7 remaining)" (div#loadmorediv): posts after this page, so not the end yet
+  const more = document.getElementById('loadmorediv') || [...document.querySelectorAll('a, button, span, div')]
+    .find(e => !e.children.length && /Read more posts\s*\(\s*\d+\s*remaining/i.test(e.textContent));
+  if (more && +(more.textContent.match(/\(\s*(\d+)/) || [])[1] > 0) return;
+  const per = findPer();
+  let quiet = 0, busy = false, timer;
+  const look = async () => {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      let last = Math.max(...posts().map(postNum).filter(Boolean));
+      const got = [];
+      for (let i = 0; i < 3; i++) {
+        const r = await fetch(threadPageUrl(Math.floor(last / per) * per), { credentials: 'include' });
+        if (!r.ok) break;
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const all = [...doc.querySelectorAll('div.post[id^="p_"]')];
+        const fresh = all.filter(p => postNum(p) > last && !document.getElementById(p.id));
+        const tot = doc.querySelector('[data-topic-total-posts]'), here = document.querySelector('[data-topic-total-posts]');
+        if (tot && here) here.dataset.topicTotalPosts = tot.dataset.topicTotalPosts;
+        if (!fresh.length) break;
+        got.push(...fresh);
+        last = Math.max(...fresh.map(postNum));
+        if (all.length < per) break;
+      }
+      if (!got.length) { quiet++; return; }
+      quiet = 0;
+      let at = posts().pop();
+      if (at.nextElementSibling && at.nextElementSibling.matches('hr.divider')) at = at.nextElementSibling;
+      got.forEach(p => {
+        const post = document.importNode(p, true);
+        post.querySelectorAll('script').forEach(e => e.remove());
+        post.dataset.kdsLive = '1';
+        liveButtons(post);
+        const hr = document.createElement('hr');
+        hr.className = 'divider';
+        at.after(post, hr);
+        at = hr;
+        post.style.setProperty('box-shadow', 'inset 4px 0 0 #d99a00');
+        setTimeout(() => post.style.removeProperty('box-shadow'), 8000);
+        liveFresh.push(post);
+        if (themes[current]) paint(themes[current], post);
+      });
+      livePill();
+    } catch (e) { /* offline: try again next time */ } finally { busy = false; }
+  };
+  const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { await look(); tick(); }, quiet >= 10 ? 12e4 : 3e4); };
+  tick();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { quiet = 0; look(); } });
+  window.addEventListener('scroll', () => { if (liveFresh.length) livePill(); }, { passive: true });
+}
+
 // ---------- Backup ----------
 // all my settings, bookmarks, pins and pictures (everything kept under kds... except
 // the smiley list, which is fetched again anyway) in one file, and back again
@@ -10706,9 +10828,11 @@ function goToPost(number) {
   if (label) label.scrollIntoView({ block: 'center' });
 }
 
+// (2.58) a member with no photo has a letter avatar: its link (a.avatar holding span.ttg-default-avatar "P") isn't the name
+const nameless = a => a.matches('.avatar, [class*="avatar"]') || !!a.querySelector('[class*="avatar"]');
 function posterName(post) {
   const own = p => p && [...p.querySelectorAll('dl.postprofile a[href*="viewprofile"], ' +
-    '[data-kds-name] a[href*="viewprofile"]')].find(a => a.textContent.trim());
+    '[data-kds-name] a[href*="viewprofile"]')].find(a => a.textContent.trim() && !nameless(a));
   let link = own(post);
   // a second post in a row by the same person has no name of its own: the forum leaves it out,
   // so it's the name on the nearest post above that has one
@@ -10718,7 +10842,7 @@ function posterName(post) {
       if (p.matches('div.post')) link = own(p);
   }
   if (!link) link = post && [...post.querySelectorAll('a[href*="viewprofile"]')]
-    .find(a => a.textContent.trim() && !a.closest('blockquote'));
+    .find(a => a.textContent.trim() && !a.closest('blockquote') && !nameless(a));
   return link ? link.textContent.trim() : '';
 }
 
@@ -10903,7 +11027,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.57</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.58</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -10954,6 +11078,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="dimPics"> Dim bright pictures in posts on dark themes (Midnight, Black) by
           <select id="dimLevel" style="width:auto;display:inline-block"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option></select></label>
         <label class="check"><input type="checkbox" id="playerCards"> Player cards: tap a Celtic player in ⚽ Fixtures → Squad or the line-ups</label>
+        <label class="check"><input type="checkbox" id="livePosts"> New posts appear by themselves on a thread's last page (looked for every 30s)</label>
         <label class="check"><input type="checkbox" id="catchUp"> Catch-up bar in threads with 10+ new posts since I was last there (the most liked of them)</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
@@ -11017,7 +11142,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -12609,8 +12734,9 @@ window.addEventListener('resize', queueKeepOnScreen);
 const pageElements = () => [...document.querySelectorAll('body *')]
   .filter(el => !toggle.contains(el) && el !== bar && !bar.contains(el));
 
-function paint(t) {
-  pageElements().forEach(el => {
+// (2.58) root: just that box and what's in it (posts put in later, by livePosts)
+function paint(t, root) {
+  (root ? [root, ...root.querySelectorAll('*')] : pageElements()).forEach(el => {
     if (el.tagName === 'MARK' || el.closest('.active') || el.dataset.kdsSpoil) return;
     // writing a poster put on their own background colour keeps the poster's colours
     if (el.closest('.content [style*="background"]')) return;
@@ -12796,6 +12922,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 onlyMenus();
 onlyApply();
 catchUp();
+livePosts();
 dimPics();
 // (2.51)
 if (threadId) threadInfoNote(threadId, findTotal(), findPer());
