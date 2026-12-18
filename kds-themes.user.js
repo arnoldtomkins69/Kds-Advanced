@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.59
+// @version      2.60
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -222,6 +222,7 @@ const cfg = Object.assign({
   viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
   playerCards: true,    // (2.48) tap a Celtic player in the Squad tab or the line-ups for his card
   swipePages: true,     // (2.59) swipe sideways for the next / previous page
+  tvChannel: true,      // (2.60) Celtic's TV channel, from the forum's pre-match thread title
   livePosts: true,      // (2.58) new posts appear by themselves on a thread's last page
   catchUp: true,        // (2.48) bar in a thread with 10+ new posts since my last visit, with the most liked of them
   dimPics: true,        // (2.49) bright post pictures a bit darker on dark themes
@@ -4777,6 +4778,8 @@ const celticCss = `
       .next .mid { font:bold 22px sans-serif; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); white-space:nowrap; }
       .next .mid.v { font-size:14px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
       .next .info { font-size:12px; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); line-height:1.5; }
+      .next .info .tv { display:table; margin:4px auto 0; padding:2px 10px; border-radius:10px; background:var(--k-chip); border:1px solid var(--k-edge);
+        font-weight:bold; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); text-decoration:none; }
       .next .info b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
       .next .info .uk { color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:11px; }
       .form { display:flex; justify-content:center; align-items:center; gap:4px; margin:10px 0 0; font-size:11px; color:var(--k-muted);
@@ -4873,7 +4876,9 @@ const calDayAfter = ms => { const y = calYmd(ms); const d = new Date(Date.UTC(+y
   return d.toISOString().slice(0, 10).replace(/-/g, ''); };
 function calInfo(g) {
   const uk = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(g.start);
-  return [g.comp + (celticRound(g) ? ' · ' + celticRound(g) : ''), g.timeValid ? 'Kick-off ' + uk + ' UK time' : 'Kick-off time to be confirmed']
+  const tv = tvFor(g.id);
+  return [g.comp + (celticRound(g) ? ' · ' + celticRound(g) : ''), g.timeValid ? 'Kick-off ' + uk + ' UK time' : 'Kick-off time to be confirmed',
+    tv ? 'TV: ' + tv.ch : '']
     .filter(Boolean).join('\n');
 }
 function calGoogle(g) {
@@ -5026,6 +5031,16 @@ function openCeltic() {
       box.querySelector('.info').innerHTML = `<b>${moreEsc(next.comp)}</b>${celticRound(next) ? ' · ' + moreEsc(celticRound(next)) : ''}<br>${moreEsc(w.wd + ' ' + w.day + ' ' + w.mon)}${next.timeValid ? ' · ' + moreEsc(w.time) : ''}` +
         (next.timeValid && w.uk ? ` <span class="uk">${moreEsc(w.uk)}</span>` : '') +
         (!live && mins > 0 ? ' · in ' + ago(mins) : '') + (next.venue ? '<br>' + moreEsc(next.venue) : '');
+      // (2.60) the TV channel, from the forum's pre-match thread
+      const tv = tvFor(next.id);
+      if (tv) {
+        const a = document.createElement('a');
+        a.className = 'tv';
+        a.href = tv.url;
+        a.title = tv.title;
+        a.innerHTML = tvIcon + moreEsc(tv.ch);
+        box.querySelector('.info').append(a);
+      }
       // (2.43) my prediction, under the teams
       if (cfg.predict) {
         const pe = predEl({ id: next.id, start: next.start, home: ourSide, opp: next.opp, comp: next.comp, locked: !!live,
@@ -5205,6 +5220,8 @@ function openCeltic() {
       cp.className = 'cp';
       cp.textContent = g.comp + (celticRound(g) ? ' · ' + celticRound(g) : '');
       who.append(ha, cp);
+      const tv = g.state === 'pre' && tvFor(g.id);   // (2.60)
+      if (tv) cp.insertAdjacentHTML('beforeend', ' · ' + tvIcon.replace('margin-right:4px', 'margin-right:2px').replace(/13/g, '11') + moreEsc(tv.ch));
       const sc = row.querySelector('.sc');
       if (g.state === 'pre') {
         sc.innerHTML = /postpon|cancel|delay/i.test(g.detail) ? '<span class="r ko">P-P</span>'
@@ -5236,6 +5253,7 @@ function openCeltic() {
     });
   };
   const draw = () => { if (host.isConnected) { drawTop(); drawList(); } };
+  tvCheck(true).then(c => { if (c && host.isConnected) drawTop(); });
   root.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.t; save('kdsCelticPick', st); drawList(); });
   // a game on now, or kicking off soon: asked again every minute while the board is open
   const tick = fresh => Promise.all([celticSched('fx', fresh), celticSched('res', fresh),
@@ -7348,6 +7366,85 @@ async function goalWatch() {
     save('kdsGoalSeen', seen);
   } finally { goalBusy = false; }
 }
+// ---------- Celtic's TV channel (2.60) ----------
+// The Celtic forum's pre-match (or live match) thread titles name the channel:
+// "Aberdeen vs Celtic:  Pre-Match Thread || Sunday 20 December @ 12pm || Sky Sports Football". In the week before a game of
+// Celtic's, the forum's first page (fetched at most every 30 min, or on opening ⚽ Fixtures; every 3 hours once found, in case
+// it changes; not read off the page, whose titles have had the word swaps) is read for a title with Celtic and that game's opponent, and the part naming a channel
+// is kept in localStorage kdsTv {espnId: {ch, url, title, at}} (newest 10). Shown on the ⚽ Fixtures next-game card (tap -> the
+// thread), after the ☰ countdown ("⚽ 2d 4h · Sky") and in calendar entries.
+const tvWords = /\b(sky|premier\s*sports?|tnt|bt\s*sport|bbc|alba|itv|stv|channel\s*4|viaplay|amazon|prime\s*video|dazn|paramount|disney|celtic\s*tv|tv|ppv|uefa\.?tv|s4c|espn|cbs|youtube|spfl\s*player|stream(ed|ing)?|televised)\b/i;
+const tvIcon = '<svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px;margin-right:4px" aria-hidden="true">' +
+  '<rect x="1" y="2.5" width="14" height="9.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M5 14.5h6M8 12v2.5" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>';
+// the teams and the channel from a title, or null
+function tvFromTitle(title) {
+  const parts = tidy(title || '').split(/\s*\|\|?\s*/);
+  const m = parts[0].match(/^(.*?\S)\s+vs?\.?\s+(.*?)\s*(?:[-–—:]+\s*)?(?:pre[ -]?match|(?:live\s+)?match\s*thread)/i);
+  if (!m || /post[ -]?match/i.test(parts[0])) return null;
+  const ch = parts.slice(1).map(x => x.replace(/^(live\s+)?(on\s+)?/i, '').trim())
+    .find(x => x && x.length < 60 && tvWords.test(x) && !/\b\d+\s*-\s*\d+\b/.test(x));
+  return ch ? { home: m[1], away: m[2], ch } : null;
+}
+// short form for the ☰ badge
+function tvShort(ch) {
+  const c = ch.toLowerCase();
+  const hit = [[/bbc\s*alba|^alba/, 'Alba'], [/sky/, 'Sky'], [/premier/, 'Premier'], [/tnt|bt\s*sport/, 'TNT'], [/bbc/, 'BBC'], [/itv/, 'ITV'],
+    [/stv/, 'STV'], [/viaplay/, 'Viaplay'], [/amazon|prime/, 'Prime'], [/celtic\s*tv/, 'Celtic TV'], [/channel\s*4/, 'C4'], [/dazn/, 'DAZN'],
+    [/not\s+(on\s+)?(tv|televised)|no\s+tv/, 'not on TV']].find(([re]) => re.test(c));
+  return hit ? hit[1] : ch.split(/\s+/)[0].slice(0, 10);
+}
+const tvFor = id => { const t = cfg.tvChannel && load('kdsTv', {})[id]; return t && t.ch ? Object.assign({}, t, { ch: swapText(t.ch) }) : null; };
+let tvBusy = false;
+async function tvCheck(force) {
+  if (!cfg.tvChannel || tvBusy || (document.hidden && !force)) return false;
+  tvBusy = true;
+  try {
+    const fx = await celticSched('fx');
+    const now = Date.now();
+    const soon = (fx ? fx.games : []).filter(g => g.state !== 'post' && g.start > now - 3 * 36e5 && g.start < now + 7 * 864e5);
+    if (!soon.length) return false;
+    const all = load('kdsTv', {});
+    const look = rows => {
+      let found = false;
+      rows.forEach(({ title, url }) => {
+        const t = tvFromTitle(title);
+        if (!t) return;
+        url = url.replace(/[?#].*/, '');   // the thread's start, not the forum's "first unread" link
+        const celt = { names: ['Celtic'] };
+        soon.forEach(g => {
+          const them = { names: [g.opp] };
+          const ok = (teamLike(t.home, celt) >= 0.5 && teamLike(t.away, them) >= 0.5) || (teamLike(t.away, celt) >= 0.5 && teamLike(t.home, them) >= 0.5);
+          if (!ok) return;
+          const was = all[g.id];
+          if (!was || was.ch !== t.ch || was.url !== url) found = true;
+          all[g.id] = { ch: t.ch, url, title: tidy(title), at: now, seen: now };
+        });
+      });
+      return found;
+    };
+    // fetched even when this page is the forum: titles on the page have had my word swaps
+    let changed = false;
+    const first = soon.slice().sort((a, b) => a.start - b.start)[0];   // only the next game is waited for
+    const need = !all[first.id] || now - (all[first.id].at || 0) > 3 * 36e5;
+    const last = +(sessionStorage.getItem('kdsTvLook') || 0);
+    if (need && now - last > (force ? 2 : 30) * 6e4) {
+      sessionStorage.setItem('kdsTvLook', String(now));
+      const r = await fetch(busyUrl, { credentials: 'same-origin' });
+      if (r.ok) {
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        changed = look([...doc.querySelectorAll('a.topictitle')].map(a => ({ title: a.textContent, url: new URL(a.getAttribute('href'), location.href).href }))) || changed;
+      }
+    }
+    // newest 10 games kept
+    const keep = Object.entries(all).sort((a, b) => (b[1].seen || 0) - (a[1].seen || 0)).slice(0, 10);
+    save('kdsTv', Object.fromEntries(keep));
+    if (changed) fabScore();
+    return changed;
+  } catch (e) { return false; }
+  finally { tvBusy = false; }
+}
+
 // ---------- ☰ badge: Celtic's next game (2.46) ----------
 // A small pill just left of the ☰ button, on every page: a countdown in the 3 days before Celtic's next game ("⚽ 2d 4h",
 // "⚽ 5h 12m", "⚽ 42m"), the score while it's on (Celtic's goals first: "● 1-0 67'", "HT 1-0"), then "FT 2-1" in W D L colours
@@ -7431,7 +7528,8 @@ async function fabScore() {
     const left = next.start - now, d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5), m = Math.floor(left % 36e5 / 6e4);
     const when = d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : Math.max(1, m) + 'm';
     const t = celticWhen(next.start);
-    fabPaint('⚽ ' + when, '#01874A', vs(next) + ' · ' + t.wd + ' ' + t.time);
+    const tv = tvFor(next.id);
+    fabPaint('⚽ ' + when + (tv ? ' · ' + tvShort(tv.ch) : ''), '#01874A', vs(next) + ' · ' + t.wd + ' ' + t.time + (tv ? ' · ' + tv.ch : ''));
   } catch (e) { /* leave it as it was */ }
   finally { fabBusy = false; }
 }
@@ -11127,7 +11225,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.59</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.60</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -11179,6 +11277,7 @@ function openSettings() {
           <select id="dimLevel" style="width:auto;display:inline-block"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option></select></label>
         <label class="check"><input type="checkbox" id="playerCards"> Player cards: tap a Celtic player in ⚽ Fixtures → Squad or the line-ups</label>
         <label class="check"><input type="checkbox" id="swipePages"> Swipe sideways for the next / previous page (threads and topic lists, touch screens)</label>
+        <label class="check"><input type="checkbox" id="tvChannel"> Show the TV channel for Celtic's next game (read from the forum's pre-match thread title)</label>
         <label class="check"><input type="checkbox" id="livePosts"> New posts appear by themselves on a thread's last page (looked for every 30s)</label>
         <label class="check"><input type="checkbox" id="catchUp"> Catch-up bar in threads with 10+ new posts since I was last there (the most liked of them)</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
@@ -11243,7 +11342,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'tvChannel', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -13025,6 +13124,8 @@ onlyApply();
 catchUp();
 livePosts();
 swipePages();
+setTimeout(tvCheck, 6000);
+setInterval(tvCheck, 10 * 6e4);
 dimPics();
 // (2.51)
 if (threadId) threadInfoNote(threadId, findTotal(), findPer());
