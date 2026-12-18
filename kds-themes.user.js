@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.37
+// @version      2.38
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -559,9 +559,13 @@ const classicCss = `
   body blockquote.blockquote-collapse:not(.click_readmore) {
     -webkit-mask-image:linear-gradient(#000 70%, rgba(0,0,0,.25));
     mask-image:linear-gradient(#000 70%, rgba(0,0,0,.25)); }
-  body [data-kds-qhead] { display:block !important; margin:0 0 2px !important;
+  /* 2.38: the heading a lime bar joined to the top of its grey box (a quote inside a quote showed
+     the post's lighter grey behind its heading, like a white bar) */
+  body [data-kds-qhead] { display:block !important; margin:0 !important; padding:2px 6px !important;
+    background:#aed9a7 !important; border:1px solid #999 !important; border-bottom:0 !important;
     font:bold 11px Verdana, sans-serif !important; color:#000 !important;
     -webkit-text-fill-color:#000 !important; }
+  body blockquote > div:has(> [data-kds-qhead]) { background:transparent !important; }
   body [data-kds-qhead] a { text-decoration:none !important; }
   /* the old dashed line above each signature */
   body .signature { border-top:0 !important; margin-top:4px !important; padding-top:0 !important; }
@@ -879,7 +883,13 @@ function classicDress(all) {
     });
   });
   // the strips inside each post's dark green edge, above and below the grey box: lime green
-  document.querySelectorAll('div.post[id^="p_"]').forEach(post => {
+  // (the forum gives the page's first post no top padding, so it had no lime strip on top)
+  const posts = [...document.querySelectorAll('div.post[id^="p_"]')];
+  if (posts.length && !parseFloat(getComputedStyle(posts[0]).paddingTop)) {
+    const pad = posts[1] ? parseFloat(getComputedStyle(posts[1]).paddingTop) : 0;
+    set(posts[0], { 'padding-top': (pad || 8) + 'px' });
+  }
+  posts.forEach(post => {
     const kids = [...post.children].filter(k => k.offsetHeight && !/absolute|fixed/.test(getComputedStyle(k).position) &&
       getComputedStyle(k).float === 'none');
     if (!kids.length) return;
@@ -4380,20 +4390,24 @@ function classicReactionBar(row) {
 }
 
 // the reactions under a post: no boxes (2.35: the "x likes / dislikes this post" lines too, as in 1.81),
-// and every reaction's picture in one 24px column so they line up down the left
+// and every reaction's picture in one 28px column so they line up down the left (2.38: was 24px,
+// the bigger smilies (27px, bigSmilies) stuck out of it)
 function reactionBoxes() {
   document.querySelectorAll('.reaction-summary, .reaction-summary-list > *').forEach(b => {
     // the picture: a 24px slot with the smiley in its middle, or, when the forum's box is itself the
     // smiley (drawn 20px by drawSmiley), 2px either side of it (checked every time: drawn after this)
     const icon = b.querySelector(':scope > .icon');
-    if (icon && icon.dataset.kdsSmiley) set(icon, { margin: '0 4px 0 2px' });
+    if (icon && icon.dataset.kdsSmiley) {
+      const w = parseFloat(icon.style.width) || 20;
+      set(icon, { margin: '0 4px 0 ' + Math.max(0, (28 - w) / 2) + 'px' });
+    }
     if (b.dataset.kdsNobox) return;
     b.dataset.kdsNobox = '1';
     set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
              'border-radius': '0', 'padding-left': '0', 'padding-right': '6px', 'margin-left': '0' });
     if (icon && !icon.dataset.kdsSmiley)
-      set(icon, { width: '24px', 'min-width': '24px', display: 'inline-flex', 'justify-content': 'center',
-                  'align-items': 'center', margin: '0 2px 0 0', padding: '0' });
+      set(icon, { width: '28px', 'min-width': '28px', display: 'inline-flex', 'justify-content': 'center',
+                  'align-items': 'center', margin: '0 2px 0 0', padding: '0', overflow: 'visible' });
   });
   document.querySelectorAll('.reaction-summary-list').forEach(l => {
     if (!l.dataset.kdsNobox) { l.dataset.kdsNobox = '1'; set(l, { 'margin-left': '0', 'padding-left': '0' }); }
@@ -4404,8 +4418,8 @@ function reactionBoxes() {
     set(b, { border: '0', 'box-shadow': 'none', 'background-color': 'transparent', 'background-image': 'none',
              'border-radius': '0', padding: '2px 0', margin: '0', display: 'flex', 'align-items': 'center', gap: '4px' });
     const icon = b.querySelector(':scope > .icon');
-    if (icon) set(icon, { width: '24px', 'min-width': '24px', display: 'inline-flex', 'justify-content': 'center',
-                          'align-items': 'center', margin: '0', padding: '0', float: 'none' });
+    if (icon) set(icon, { width: '28px', 'min-width': '28px', display: 'inline-flex', 'justify-content': 'center',
+                          'align-items': 'center', margin: '0', padding: '0', float: 'none', overflow: 'visible' });
   });
   if (current === 'Classic') document.querySelectorAll('[data-kds-actions]').forEach(classicReactionBar);
   // the forum's own dislike thumb is blue: green until a smiley replaces it
@@ -7704,7 +7718,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.37</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.38</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
