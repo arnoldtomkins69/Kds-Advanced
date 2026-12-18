@@ -4,6 +4,9 @@ const fs = require('fs');
 module.exports = (r, u) => {
   if (u.pathname.startsWith('/posting.php') && u.searchParams.get('mode') === 'smilies' && r.request().resourceType() !== 'document') { r.fulfill({ contentType: 'text/html', body: '<html><body>' + [':thumbsup:',':lol:',':heart:',':cry:',':mad:',':shock:',':lolhuns:',':carrot:'].map((c,i)=>`<img src="./forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/s${i}.gif" alt="${c}">`).join('') + '</body></html>' }); return true; }
   const run = () => {
+    // (2.65) the user's own crests, hosted in this repository's crests/ folder: served from the checkout, so they work before they're on main
+    { const m = u.hostname === 'raw.githubusercontent.com' && u.pathname.match(/\/crests\/([\w-]+\.webp)$/);
+      if (m) { const f = __dirname + '/../crests/' + m[1]; return fs.existsSync(f) ? r.fulfill({ contentType: 'image/webp', body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' }); } }
     // forum smilies (groups.tapatalk-cdn.com is blocked here): a stand-in orange carrot so the layout can be seen
     if (u.hostname === 'groups.tapatalk-cdn.com' && !/\/s\d\.gif$/.test(u.pathname)) return r.fulfill({ contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M4 17 L14 5 L16 7 Z" fill="#f08a1c"/><path d="M14 5 l2-3 M15 6 l4-1 M14 5 l3 0" stroke="#3a3" stroke-width="1.6"/></svg>' });
