@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.31
+// @version      2.32
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -207,6 +207,9 @@ const cfg = Object.assign({
   koZone: 'uk',         // fixture kick-off times shown in: 'uk' (as posted), 'local' (the phone's) or a place
   koHideUk: false,      // with another zone picked: leave out the "(15:00 UK)" line
   sportPanels: true,    // the week's games (ESPN) at the top of the NFL thread
+  goalCeltic: true,     // pop-up when Celtic score (or concede) and at full time
+  goalPicks: true,      // pop-up for goals and bets coming in in my starred games
+  goalBuzz: true,       // buzz the phone with them
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
   hidden: []    // taskbar buttons you've switched off
@@ -5444,6 +5447,186 @@ function picksReminder(test) {
   });
 }
 
+// ---------- Goal alerts (2.32) ----------
+// On any page, once a minute (not while the tab is hidden): Celtic's game (from the fixtures panel's list, ESPN) and every
+// starred game in My picks (all fixture lists, this page's too) are looked up while on (kick-off to 150 min after) with
+// findScore (BBC first, then ESPN). A goal (the total going up), a bet settling (won / lost), a whole acca coming in, and
+// Celtic's full time each pop up a card at the top of the screen for 10s (tap to close) and buzz the phone (where the browser
+// lets it). What was last seen is kept in localStorage kdsGoalSeen {key: {h, a, b, ft, at}} so moving between pages
+// (or another tab) doesn't alert twice; a game first seen part-way through is just noted, not alerted.
+// Settings: goalCeltic, goalPicks, goalBuzz; "Test goal alert" shows pretend cards.
+const goalCss = `
+  .stack { position:fixed; z-index:1000001; width:min(420px, calc(100vw - 16px)); display:flex; flex-direction:column; gap:6px;
+    pointer-events:none; }
+  .card { pointer-events:auto; display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; background:#0b0f0c;
+    border:2px solid #018749; box-shadow:0 6px 20px #0008; font-family:sans-serif; color:#e6efe9; -webkit-text-fill-color:#e6efe9;
+    cursor:pointer; animation:drop .35s ease-out, flash 1s ease-in-out .35s 2; }
+  .card.us { border-color:#3fd46b; background:#0e2a17; }
+  .card.them { border-color:#b3392f; background:#1e1210; }
+  .card.won { border-color:#3fd46b; } .card.lost { border-color:#d9473b; }
+  .card.out { animation:lift .3s ease-in forwards; }
+  .ic { flex:none; width:30px; text-align:center; font-size:24px; line-height:1; }
+  .tx { min-width:0; flex:1; }
+  .hd { font:bold 13px sans-serif; letter-spacing:1px; text-transform:uppercase; color:#ffd966; -webkit-text-fill-color:#ffd966; }
+  .card.us .hd { color:#3fd46b; -webkit-text-fill-color:#3fd46b; font-size:15px; }
+  .card.them .hd, .card.lost .hd { color:#ff8a7a; -webkit-text-fill-color:#ff8a7a; }
+  .card.won .hd { color:#3fd46b; -webkit-text-fill-color:#3fd46b; }
+  .ln { font-size:13px; margin-top:2px; overflow-wrap:anywhere; }
+  .ln b { color:#fff; -webkit-text-fill-color:#fff; }
+  .sm { font-size:11px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-top:2px; overflow-wrap:anywhere; }
+  @keyframes drop { from { transform:translateY(-120%); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes lift { to { transform:translateY(-120%); opacity:0; } }
+  @keyframes flash { 50% { box-shadow:0 0 0 4px #ffd96699, 0 6px 20px #0008; } }`;
+// where the cards go: the top middle of what is on screen, the same size at any zoom (like the ☰ button)
+function goalPlace(stack) {
+  const vv = window.visualViewport;
+  const put = (p, v) => stack.style.setProperty(p, v, 'important');
+  if (!touchScreen || !vv || !screen.width) { put('top', '8px'); put('left', '50%'); put('transform', 'translateX(-50%)'); return; }
+  const k = Math.min(5, Math.max(0.2, vv.width / screen.width));
+  put('transform-origin', 'top left');
+  put('transform', 'scale(' + k + ')');
+  put('width', Math.min(420, vv.width / k - 16) + 'px');
+  put('left', (vv.offsetLeft + (vv.width - Math.min(420, vv.width / k - 16) * k) / 2) + 'px');
+  put('top', (vv.offsetTop + 8 * k) + 'px');
+}
+function goalCard({ kind, icon, head, line, small, url }) {
+  let host = document.querySelector('kds-goal');
+  if (!host) {
+    host = document.createElement('kds-goal');
+    host.attachShadow({ mode: 'open' }).innerHTML = `<style>${goalCss}</style><div class="stack"></div>`;
+    document.documentElement.appendChild(host);
+    const again = () => { const s = host.shadowRoot.querySelector('.stack'); if (s) goalPlace(s); };
+    if (window.visualViewport) { visualViewport.addEventListener('resize', again); visualViewport.addEventListener('scroll', again); }
+    window.addEventListener('scroll', again, { passive: true });
+  }
+  const stack = host.shadowRoot.querySelector('.stack');
+  goalPlace(stack);
+  const card = document.createElement('div');
+  card.className = 'card ' + (kind || '');
+  card.innerHTML = `<span class="ic"></span><div class="tx"><div class="hd"></div><div class="ln"></div>${small ? '<div class="sm"></div>' : ''}</div>`;
+  card.querySelector('.ic').textContent = icon || '⚽';
+  card.querySelector('.hd').textContent = head;
+  card.querySelector('.ln').innerHTML = line;   // built from moreEsc'd parts
+  if (small) card.querySelector('.sm').textContent = small;
+  const close = () => { card.classList.add('out'); setTimeout(() => { card.remove(); if (!stack.children.length) host.remove(); }, 300); };
+  card.onclick = () => { close(); if (url && url !== location.pathname + location.search) location.href = url + '#kdsPicks'; };
+  stack.append(card);
+  while (stack.children.length > 4) stack.firstElementChild.remove();
+  setTimeout(close, 10000);
+  if (cfg.goalBuzz && navigator.vibrate) try { navigator.vibrate(kind === 'us' ? [250, 100, 250, 100, 400] : [200]); } catch (e) { /* not allowed yet */ }
+}
+// "Hull 1-0 Tottenham", the scoring side bold
+const goalLine = (home, away, hs, as, bold) => (bold === 'h' ? '<b>' + moreEsc(home) + '</b>' : moreEsc(home)) +
+  ` <b>${moreEsc(hs)}-${moreEsc(as)}</b> ` + (bold === 'a' ? '<b>' + moreEsc(away) + '</b>' : moreEsc(away));
+// the latest scorer for one side of a found game: "Maeda 23'"
+function goalScorer(found, side) {
+  const team = found && found.ev.teams[side === 'h' ? found.h : found.a];
+  const g = team && (found.ev.goals || []).filter(x => x.team === team.id).pop();
+  if (!g) return '';
+  return (g.who || '').replace(/^\p{L}\.\s+/u, '') + (g.min ? ' ' + g.min : '') + (g.pen ? ' (pen)' : g.og ? ' (og)' : '');
+}
+let goalBusy = false;
+async function goalWatch() {
+  if (goalBusy || document.hidden || (!cfg.goalCeltic && !cfg.goalPicks)) return;
+  goalBusy = true;
+  try {
+    const now = Date.now();
+    const on = start => start && start <= now + 6e4 && start > now - 150 * 6e4;
+    const watch = [];   // {key, home, away, start, leagues, celtic: 'h' / 'a', bet, list}
+    if (cfg.goalCeltic) {
+      const [fx, res] = await Promise.all([celticSched('fx'), celticSched('res')]);
+      const seen = {};
+      [...(fx ? fx.games : []), ...(res ? res.games : [])].forEach(g => {
+        if (seen[g.id] || !on(g.start) || !g.timeValid) return;
+        seen[g.id] = 1;
+        watch.push({ key: 'c' + g.id, home: g.home ? 'Celtic' : g.opp, away: g.home ? g.opp : 'Celtic', start: g.start,
+          leagues: [g.league], celtic: g.home ? 'h' : 'a' });
+      });
+    }
+    if (cfg.goalPicks) Object.entries(load('kdsPicks', {})).forEach(([thread, list]) => {
+      const bets = list.b || {};
+      const games = Object.entries(list.g || {}).map(([key, [start, label, league, home, away]]) => {
+        const [h, a] = home ? [home, away] : (label || '').split(' v ');
+        return { key: 'p' + thread + '|' + key, pick: key, home: h, away: a, start, leagues: league && league !== 'all' ? [league] : [],
+          bet: bets[key], list: thread, url: list.url };
+      });
+      watch.push(...games.filter(p => p.home && p.away && on(p.start) &&
+        !watch.some(w => w.celtic && Math.abs(w.start - p.start) < 3 * 36e5 && teamLike('Celtic', { names: [p.home, p.away] }) >= 0.75)));
+    });
+    if (!watch.length) return;
+    const seen = load('kdsGoalSeen', {});
+    Object.keys(seen).forEach(k => { if (now - (seen[k].at || 0) > 864e5) delete seen[k]; });
+    const results = await Promise.all(watch.map(async w => {
+      try { const found = await findScore(w.home, w.away, w.start, espnDates(w.start), w.leagues); return [w, found, found && espnWords(found)]; }
+      catch (e) { return [w, null, null]; }
+    }));
+    const settled = {};   // list -> its bets' states now, for the acca
+    results.forEach(([w, found, words]) => {
+      if (!words || words[2] == null || words[2] === '') return;
+      const hs = +words[2], as = +words[3], done = words[1] === 'done';
+      const was = seen[w.key];
+      const b = w.bet ? betsState(w.bet, words) : '';
+      seen[w.key] = { h: hs, a: as, b, ft: done, at: now };
+      if (!was) return;   // first look: just noted
+      const home = swapText(w.home), away = swapText(w.away);
+      const minute = words[1] === 'live' ? words[0] : '';
+      // goals, side by side
+      [['h', hs - was.h], ['a', as - was.a]].forEach(([side, more]) => {
+        if (more <= 0) return;
+        const name = side === 'h' ? home : away;
+        const scorer = goalScorer(found, side);
+        if (w.celtic) {
+          const ours = side === w.celtic;
+          goalCard({ kind: ours ? 'us' : 'them', icon: ours ? '🍀' : '⚽', head: ours ? 'Celtic goal!' + (more > 1 ? ' ×' + more : '')
+            : 'Goal for ' + name, line: goalLine(home, away, hs, as, side), small: scorer || minute });
+        } else goalCard({ kind: '', head: 'Goal' + (more > 1 ? 's' : '') + ' · ' + name, line: goalLine(home, away, hs, as, side),
+          small: scorer || minute, url: w.url });
+      });
+      // a bet coming in or going down
+      if (w.bet && b !== was.b && (b === 'won' || b === 'lost'))
+        goalCard({ kind: b, icon: b === 'won' ? '✓' : '✗', head: 'Bet ' + b, line: goalLine(home, away, hs, as, ''),
+          small: betsShort(w.bet, home, away), url: w.url });
+      // Celtic's full time
+      if (w.celtic && done && !was.ft) {
+        const us = w.celtic === 'h' ? hs : as, them = w.celtic === 'h' ? as : hs;
+        const r = us > them ? 'won' : us < them ? 'lost' : '';
+        goalCard({ kind: r, icon: us > them ? '🍀' : '⏱', head: 'Full time' + (us > them ? ' · Celtic win' : us < them ? ' · Celtic lose' : ' · draw'),
+          line: goalLine(home, away, hs, as, '') });
+      }
+      if (w.list && w.bet) (settled[w.list] = settled[w.list] || []).push([b, was.b]);
+    });
+    // a whole acca coming in: 2+ bets in a list, one of them only just won, and every other one won (or void) too;
+    // games from earlier are looked up again (finished days are kept for the session, so that's quick)
+    for (const [list, pairs] of Object.entries(settled)) {
+      if (!pairs.some(([b, was]) => b === 'won' && was !== 'won') || seen['a' + list]) continue;
+      const l = load('kdsPicks', {})[list] || {};
+      const all = Object.entries(l.b || {}).filter(([, v]) => betList(v).length);
+      if (all.length < 2) continue;
+      const states = await Promise.all(all.map(async ([k, v]) => {
+        const mine = seen['p' + list + '|' + k];
+        if (mine && mine.ft) return mine.b;
+        const [start, label, league, home, away] = (l.g || {})[k] || [];
+        const [h, a] = home ? [home, away] : (label || '').split(' v ');
+        if (!h || !a) return '';
+        try {
+          const found = await findScore(h, a, start, espnDates(start), league && league !== 'all' ? [league] : []);
+          return found ? betsState(v, espnWords(found)) : '';
+        } catch (e) { return ''; }
+      }));
+      if (!states.every(x => x === 'won' || x === 'void')) continue;
+      seen['a' + list] = { at: now };
+      goalCard({ kind: 'won', icon: '🏆', head: 'Acca won!', line: all.length + ' bets all in', url: l.url });
+    }
+    save('kdsGoalSeen', seen);
+  } finally { goalBusy = false; }
+}
+// Settings test: three pretend cards
+function goalTest() {
+  goalCard({ kind: 'us', icon: '🍀', head: 'Celtic goal!', line: goalLine('Aberdeen', 'Celtic', 0, 1, 'a'), small: "Daizen Maeda 23'" });
+  setTimeout(() => goalCard({ kind: '', head: 'Goal · Tottenham', line: goalLine('Hull', 'Tottenham', 1, 1, 'a'), small: "Son 67'" }), 1200);
+  setTimeout(() => goalCard({ kind: 'won', icon: '✓', head: 'Bet won', line: goalLine('Hull', 'Tottenham', 1, 1, ''), small: 'Both score' }), 2400);
+}
+
 // ---------- Where I got to in each thread ----------
 // the furthest post I've had on screen, kept for the last 300 threads
 function onScreenNumbers() {
@@ -7197,7 +7380,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.31</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.32</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -7223,6 +7406,10 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="koHideUk"> Hide the UK time when showing another time zone</label>
         <label class="check"><input type="checkbox" id="sportPanels"> Games panel in the NFL, NBA, NHL, F1 and tennis threads in Sport (games, live scores, standings)</label>
         <button id="testPicks">Test picks reminder</button>
+        <label class="check"><input type="checkbox" id="goalCeltic"> Goal alerts for Celtic games (goals for and against, full time)</label>
+        <label class="check"><input type="checkbox" id="goalPicks"> Goal alerts for my starred games (goals, bets won or lost)</label>
+        <label class="check"><input type="checkbox" id="goalBuzz"> Buzz the phone with goal alerts</label>
+        <button id="testGoal">Test goal alert</button>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
         <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -7281,7 +7468,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -7428,6 +7615,7 @@ function openSettings() {
     const note = document.querySelector('kds-picknote');
     if (note) note.scrollIntoView({ block: 'center' });
   };
+  q('testGoal').onclick = () => { host.remove(); goalTest(); };
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
     location.href = '/';
@@ -8930,6 +9118,9 @@ fixtureLists(); // likewise: fixture lists read the post as written
 sportPanel();   // NFL (and later other sports) threads: the week's games from ESPN
 picksReminder();
 setInterval(() => picksReminder(), 30000);
+setTimeout(goalWatch, 3000);
+setInterval(goalWatch, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(goalWatch, 500); });
 removeTapatalk();
 filterWords();
 highlightWords();
