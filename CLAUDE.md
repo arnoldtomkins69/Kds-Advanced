@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.43. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.44. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -102,6 +102,22 @@ Current version: 2.43. I use Violentmonkey on an Android phone, sometimes with t
   scoreboard summary (post) and the full-time goal card (small line "My prediction 2-1: right result ✓"). ⚽ Fixtures: "My
   predictions: 3 games · 2 right results · 1 spot on" under Last 5, "You 2-1 ✓" under scores / kick-off times. predCss is in the
   scoreboard's and the board's shadow CSS.
+- Man of the match (2.44, motmThread / motmPopup / motmArrive / motmDraw / motmVotes / motmMatch, setting motm): MOTM threads (title
+  /\bMOTM\b|man of the match/i, not a match thread; real one: "MOTM v Omonia Nicosia (Europa League)", post #1 says votes are
+  three lines "Player 1 / Player 2 / Player 3"; posters write CCV, Duran, Yang, Donavan, "N ygren", "Hogh (for the penalty...)",
+  "Yang for his 2nd half") get kds-motm under the title: Celtic's players who played (ESPN summary rosters, starter or subbedIn;
+  the game = last Celtic result (celticSched res) up to 3 days before post #1's time) as chips, tap three in order (① ② ③),
+  "Put in Fast Reply" (names one a line, after what's there); locked / no Fast Reply: "Voting's closed", count only. The user said
+  someone else keeps the season's scores, so the tally is just this game: votes so far (each poster's last post with three matched
+  names; dl.postprofile data-uid, follow-on posts take the one above; order not scored, "n first" shown), from every page
+  (motmPageUrls from the page links, fetched, again every 2 min), "My vote" if my name voted. Matching: name words, surname run
+  together, initials (ccv), labels; whole line / first word / first two words, accents and (...) stripped, a letter out allowed
+  for 5+ letters. Labels: how the thread writes a player most (used 2+ times), else motmNick (CCV, Yang) or lastName without
+  accents. Scoreboard ▾ panel after full time (Celtic's game): "★ Vote man of the match" -> pop-up picker (kds-motm-pop) ->
+  "Go to the MOTM thread": looks in /celtic-football-club-discussion-forum-f5/ for an a.topictitle with MOTM + an opponent word,
+  sessionStorage kdsMotmGo {text, at} and goes there; motmArrive puts it in Fast Reply (5 min). Picks in localStorage kdsMotm
+  {espnId: {picks, at}} (newest 20), fold in kdsMotmFold. Saved page Kds-Test-Pages motm1 (locked, page 1 of 3: 19 voters,
+  Yang 17 / CCV 13 / Duran 12 / Donovan 7); scratch motm1x = motm1 + thread2's Fast Reply form.
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -462,7 +478,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42 and 2.43
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43 and 2.44
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -861,3 +877,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.42: Rangers watch (a card with :lolhuns: when they drop points, their latest on the ⚽ Fixtures board); reply drafts kept and
   offered back; ☰ 💬 Mentions (posts quoting or naming me).
 2.43: goal markers between posts in match threads, quote just the words selected, score predictions for Celtic's games.
+2.44: man of the match: pick three players in MOTM threads (or from the match thread after full time), with this game's vote count.
