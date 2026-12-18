@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.52
+// @version      2.53
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -7718,7 +7718,7 @@ function newsLabel() {
   if (!newsBtn) return;
   const meta = load('kdsNewsMeta', null), seen = load('kdsNewsSeen', 0);
   const n = meta && seen ? meta.ts.filter(t => t > seen).length : 0;
-  newsBtn.textContent = '📰 News' + (n ? ' (' + n + ')' : '');
+  setLabel(newsBtn, '📰 News' + (n ? ' (' + n + ')' : ''));
 }
 function newsPoll() {
   const meta = load('kdsNewsMeta', null);
@@ -8606,7 +8606,7 @@ function mentionsCount() {
   if (!mentionsBtn) return;
   const m = mentionsLoad();
   const n = m.items.filter(x => x.p > m.seen && !x.read).length;
-  mentionsBtn.textContent = '💬 Mentions' + (n ? ' (' + n + ')' : '');
+  setLabel(mentionsBtn, '💬 Mentions' + (n ? ' (' + n + ')' : ''));
 }
 async function mentionsSearch(force) {
   const me = myName();
@@ -10549,7 +10549,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.52</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.53</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -12074,10 +12074,73 @@ function latestPost() {
   } else scrollToLast();
 }
 
+// (2.53) the bar is a panel in the theme's own colours (boardPal, like the boards): a hoops strip, the buttons as icon tiles
+// in groups (Getting about / Celtic / Mine), the page shortcuts and my own links as chips, Theme · Game · Settings at the
+// bottom. Shadow DOM, so the themes' button rules don't reach it. Counts ("💬 Mentions (3)") show as a badge on the tile.
 const bar = document.createElement('div');
-bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:65px;z-index:999999;display:none;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px !important;border-radius:14px;background:#018749 !important;';
+bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:65px;z-index:999999;display:none;padding:0 !important;margin:0 0 0 auto !important;max-width:520px;' +
+  'background:transparent !important;border:0 !important;';
+const barRoot = bar.attachShadow({ mode: 'open' });
+barRoot.innerHTML = `<style>
+  :host { all:initial; }
+  .p { display:flex; flex-direction:column; max-height:inherit; box-sizing:border-box; overflow:hidden; font-family:sans-serif;
+    background:var(--k-bg); color:var(--k-body); border:1px solid var(--k-edge); border-radius:calc(var(--k-rad) + 4px);
+    box-shadow:0 12px 32px #0007, 0 2px 6px #0004; }
+  .hoops { flex:none; height:8px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 22px, var(--k-hoopB) 22px 44px); }
+  .body { flex:1; min-height:0; overflow-y:auto; padding:4px 12px 8px; overscroll-behavior:contain; }
+  .h { font:bold 10px sans-serif; letter-spacing:1.6px; text-transform:uppercase; color:var(--k-muted); margin:10px 2px 6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(66px, 1fr)); gap:6px; }
+  .t { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:62px;
+    padding:8px 2px 6px; box-sizing:border-box; background:var(--k-card); border:1px solid var(--k-line); border-radius:var(--k-rad);
+    color:var(--k-strong); cursor:pointer; font:inherit; -webkit-tap-highlight-color:transparent; }
+  .t:active, .c:active, .f:active { transform:scale(.96); background:var(--k-on); }
+  .i { font-size:22px; line-height:1; height:24px; display:flex; align-items:center; }
+  .l { font:600 11px/1.15 sans-serif; text-align:center; color:var(--k-strong); max-width:100%; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; }
+  .b { position:absolute; top:4px; right:6px; min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px;
+    background:#d99a00; color:#fff; font:bold 10px/16px sans-serif; text-align:center; }
+  .b:empty { display:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .c { display:inline-flex; align-items:center; gap:6px; padding:7px 11px; background:var(--k-chip); border:1px solid var(--k-line);
+    border-radius:calc(var(--k-rad) + 6px); color:var(--k-strong); font:600 12px sans-serif; cursor:pointer; max-width:100%; }
+  .c .i { font-size:15px; height:auto; }
+  .c .l { font:600 12px sans-serif; }
+  .c .b { position:static; }
+  .foot { flex:none; display:flex; gap:6px; padding:8px 12px 10px; border-top:1px solid var(--k-line); background:var(--k-card); }
+  .f { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:9px 6px; background:var(--k-bg);
+    border:1px solid var(--k-edge); border-radius:var(--k-rad); color:var(--k-strong); font:600 12px sans-serif; cursor:pointer; min-width:0; }
+  .f .i { font-size:16px; height:auto; }
+  .f .l { font:600 12px sans-serif; }
+  .f.set { background:var(--k-acc); border-color:var(--k-acc); }
+  .f.set .l { color:var(--k-onacc); }
+</style><div class="p"><div class="hoops"></div><div class="body"></div><div class="foot"></div></div>`;
+// a tile / chip / footer button: the emoji at either end of the label is its icon, "(3)" at the end a badge
+const isIcon = w => /\p{Extended_Pictographic}|[\u2190-\u21ff\u2b00-\u2bff]/u.test(w);
+function tileText(b, text) {
+  let words = String(text).trim().split(/\s+/), icon = '', badge = '';
+  const m = words.length > 1 && words[words.length - 1].match(/^\((\d+)\)$/);
+  if (m) { badge = m[1]; words.pop(); }
+  if (words.length > 1 && isIcon(words[0])) icon = words.shift();
+  else if (words.length > 1 && isIcon(words[words.length - 1])) icon = words.pop();
+  b.querySelector('.i').textContent = icon || '•';
+  b.querySelector('.l').textContent = words.join(' ');
+  b.querySelector('.b').textContent = badge;
+  b.title = words.join(' ');
+}
+function makeTile(label, action, kind) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = kind || 't';
+  b.innerHTML = '<span class="i"></span><span class="l"></span><span class="b"></span>';
+  b.kdsTile = text => tileText(b, text);
+  b.kdsTile(label);
+  b.onclick = action;
+  return b;
+}
+// set a button's words whether it's a bar tile or a plain button
+const setLabel = (b, text) => { if (b.kdsTile) b.kdsTile(text); else b.textContent = text; };
 
-const themeBtn = makeButton('', () => {
+const themeBtn = makeTile('🎨 Theme', () => {
   const before = current;
   current = names[(names.indexOf(current) + 1) % names.length];
   // at night the pick lasts until morning, and the daytime theme is left alone
@@ -12092,31 +12155,49 @@ const themeBtn = makeButton('', () => {
 const goTo = url => () => location.href = url;
 const barButtons = [
   ['🎨 Theme', themeBtn],
-  ['◀️ Prev', makeButton('◀️ Prev', prevPage)],
-  ['Next ▶️', makeButton('Next ▶️', nextPage)],
-  ['⏬ Latest post', makeButton('⏬ Latest post', latestPost)],
-  ...pages.map(([label, url]) => [label, makeButton(label, goTo(url))]),
-  ['🔖 Bookmarks', makeButton('🔖 Bookmarks', openBookmarks)],
-  ['📍 Pinned', makeButton('📍 Pinned', openPins)],
-  ['⬆️ Top', makeButton('⬆️ Top', () => window.scrollTo(0, 0))],
-  ['🔎 Find', makeButton('🔎 Find', () => { bar.style.display = 'none'; toggle.textContent = '☰'; if (fabHost) toggle.append(fabHost); openFind(); })],
-  ['🍫 Game', makeButton('🍫 Game', openGame)],
-  ['📊 Table', makeButton('📊 Table', openTable)],
-  ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
-  ['💬 Mentions', mentionsBtn = makeButton('💬 Mentions', openMentions)],
-  ['📰 News', newsBtn = makeButton('📰 News', openNews)],
-  ['👤 Account', makeButton('🔑 Account', openAccount)]   // (2.50) shown as 🔑 (👤 is blue on Android), kept as 👤 in cfg.hidden
+  ['◀️ Prev', makeTile('◀️ Prev', prevPage)],
+  ['Next ▶️', makeTile('Next ▶️', nextPage)],
+  ['⏬ Latest post', makeTile('⏬ Latest', latestPost)],
+  ...pages.map(([label, url]) => [label, makeTile(label, goTo(url), 'c')]),
+  ['🔖 Bookmarks', makeTile('🔖 Bookmarks', openBookmarks)],
+  ['📍 Pinned', makeTile('📍 Pinned', openPins)],
+  ['⬆️ Top', makeTile('⏫ Top', () => window.scrollTo(0, 0))],   // (2.53) ⏫ like ⏬: ⬆️ is a blue box on Android
+  ['🔎 Find', makeTile('🔎 Find', () => { bar.style.display = 'none'; toggle.textContent = '☰'; if (fabHost) toggle.append(fabHost); openFind(); })],
+  ['🍫 Game', makeTile('🍫 Game', openGame, 'f')],
+  ['📊 Table', makeTile('📊 Table', openTable)],
+  ['⚽ Fixtures', makeTile('⚽ Fixtures', openCeltic)],
+  ['💬 Mentions', mentionsBtn = makeTile('💬 Mentions', openMentions)],
+  ['📰 News', newsBtn = makeTile('📰 News', openNews)],
+  ['👤 Account', makeTile('🔑 Account', openAccount)]   // (2.50) shown as 🔑 (👤 is blue on Android), kept as 👤 in cfg.hidden
 ];
-bar.append(
-  ...barButtons.filter(([name]) => !cfg.hidden.includes(name)).map(([, b]) => b),
-  ...cfg.links.map(link => makeButton('📌 ' + link.name, goTo(link.url))),
-  makeButton('⚙️ Settings', openSettings));
-bar.style.maxHeight = '60vh';
-bar.style.overflowY = 'auto';
+themeBtn.className = 'f';
+(() => {
+  const shown = new Map(barButtons.filter(([name]) => !cfg.hidden.includes(name)));
+  const body = barRoot.querySelector('.body'), foot = barRoot.querySelector('.foot');
+  const group = (head, names, extra = [], cls = 'grid') => {
+    const items = [...names.map(n => shown.get(n)).filter(Boolean), ...extra];
+    if (!items.length) return;
+    const h = document.createElement('div');
+    h.className = 'h';
+    h.textContent = head;
+    const g = document.createElement('div');
+    g.className = cls;
+    g.append(...items);
+    body.append(h, g);
+  };
+  group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find']);
+  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News']);
+  group('Mine', ['🔖 Bookmarks', '📍 Pinned', '💬 Mentions', '👤 Account']);
+  group('Shortcuts', pages.map(([label]) => label), cfg.links.map(link => makeTile('📌 ' + link.name, goTo(link.url), 'c')), 'chips');
+  const settingsBtn = makeTile('⚙️ Settings', openSettings, 'f set');
+  foot.append(...[shown.get('🎨 Theme'), shown.get('🍫 Game')].filter(Boolean), settingsBtn);
+})();
+bar.style.maxHeight = '70vh';
+boardPaint(bar);
 
 const toggle = makeButton('☰', () => {
   const open = bar.style.display === 'none';
-  bar.style.display = open ? 'flex' : 'none';
+  bar.style.display = open ? 'block' : 'none';
   toggle.textContent = open ? '✕' : '☰';
   if (fabHost) toggle.append(fabHost);
   keepOnScreen();
@@ -12145,7 +12226,7 @@ function keepOnScreen() {
     put(el, { right: 'auto', bottom: 'auto', transform: 'scale(' + k + ')',
               'transform-origin': kind === 'right' ? 'right bottom' : 'left bottom' });
     if (kind === 'bar') put(el, { width: Math.max(100, vv.width / k - 16) + 'px', 'box-sizing': 'border-box',
-                                  'max-height': Math.round(vv.height / k * 0.6) + 'px' });
+                                  'max-height': Math.round(vv.height / k * 0.7) + 'px' });
     const w = el.offsetWidth, h = el.offsetHeight;
     const gap = kind === 'bar' ? 65 : 15;
     const left = kind === 'right' ? vv.offsetLeft + vv.width - 12 * k - w
@@ -12267,7 +12348,8 @@ function apply() {
   // the forum's own KDS logo stays on every theme (unless you put your own in myLogo)
   logos.forEach(img => img.src = t && myLogo ? myLogo : img.dataset.old);
   retroDress();
-  themeBtn.textContent = '🎨 ' + current;
+  setLabel(themeBtn, '🎨 ' + current);
+  boardPaint(bar);   // (2.53) the ☰ panel follows the theme
 }
 
 // ---------- Layout tidying ----------
