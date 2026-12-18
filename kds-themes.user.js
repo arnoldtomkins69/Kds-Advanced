@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.61
+// @version      2.62
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -5461,7 +5461,10 @@ function classicReactionBar(row) {
              margin: '0', 'box-sizing': 'border-box' });
   box.querySelectorAll('.like-count').forEach(l => set(l, { margin: '0', padding: '0' }));
   // the theme's grey / white fills off everything in it (smilies are drawn as background pictures: kept)
-  box.querySelectorAll('*').forEach(el => set(el, { 'background-color': 'transparent' }));
+  // (2.62) not the "See who reacted" pop-up inside it: it was left see-through over the posts
+  box.querySelectorAll('*').forEach(el => { if (!el.closest('.like-user-list-background')) set(el, { 'background-color': 'transparent' }); });
+  box.querySelectorAll('.like-user-list-background *').forEach(el => {
+    if (el.style.getPropertyValue('background-color') === 'transparent') el.style.removeProperty('background-color'); });
   box.querySelectorAll('.like-count .box:not(.reaction-summary) .preview-users, .like-count .box:not(.reaction-summary) .preview-users *')
     .forEach(el => set(el, { color: '#003000', '-webkit-text-fill-color': '#003000', 'font-size': '11px' }));
 }
@@ -5529,6 +5532,18 @@ function reactionSmilies() {
   reactionBoxes(); // (2.35) again, now the smilies are drawn: they decide how the pictures line up
 }
 
+const smileyRatios = {};
+function smileyRatio(src, cb) {
+  const r = smileyRatios[src];
+  if (typeof r === 'number') return cb(r);
+  if (r) return r.push(cb);
+  smileyRatios[src] = [cb];
+  const im = new Image();
+  const done = v => { const w = smileyRatios[src]; smileyRatios[src] = v; if (Array.isArray(w)) w.forEach(f => f(v)); };
+  im.onload = () => done(im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1);
+  im.onerror = () => done(1);
+  im.src = src;
+}
 function drawSmiley(span, kind, list) {
     const code = reactionCode(kind, list), src = code ? list[code] : '';
     if (!src || span.dataset.kdsSmiley === src) return;
@@ -5541,6 +5556,13 @@ function drawSmiley(span, kind, list) {
     set(span, { display: 'inline-block', width: px, height: px, 'line-height': px,
                 'vertical-align': 'middle', overflow: 'hidden', opacity: '1', visibility: 'visible',
                 'flex': '0 0 ' + px });
+    // (2.62) a wide smiley (:cry: is 32x17) was squeezed into the square: its box takes the picture's shape
+    smileyRatio(src, r => {
+      if (r < 1.25 || span.dataset.kdsSmiley !== src) return;
+      const w = Math.round(parseFloat(px) * Math.min(2, r)) + 'px';
+      set(span, { width: w, flex: '0 0 ' + w });
+      if (span.closest('.reaction-summary, .like-count')) reactionBoxes();
+    });
     set(span, { 'background-image': 'url("' + src + '")', 'background-repeat': 'no-repeat',
                 'background-position': 'center', 'background-size': 'contain',
                 'background-color': 'transparent', 'font-size': '0', color: 'transparent',
@@ -8664,6 +8686,26 @@ document.addEventListener('click', e => {
   const list = viewerList();
   openViewer(list.includes(img) ? list : [img], Math.max(0, list.indexOf(img)));
 }, true);
+// (2.62) save a picture to the phone: fetched and saved under its own name where its site allows it,
+// else opened on its own in a new tab (long-press it there, Download image)
+const dlIcon = (c, n) => `<svg width="${n}" height="${n}" viewBox="0 0 16 16" style="vertical-align:-2px"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10"
+  stroke="${c}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+async function picSave(src, btn) {
+  const name = ((s => { try { return decodeURIComponent(s); } catch (e) { return s; } })((src.split(/[?#]/)[0].split('/').pop() || '')).replace(/[^\w.-]+/g, '_') || 'picture').replace(/^(?!.*\.\w{2,4}$)(.*)$/, '$1.jpg');
+  if (btn) btn.style.opacity = '.5';
+  try {
+    const r = await fetch(src, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('pic');
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    window.open(src, '_blank', 'noopener');
+  }
+  if (btn) btn.style.opacity = '';
+}
 function openViewer(list, at) {
   document.querySelectorAll('kds-viewer').forEach(x => x.remove());
   const host = document.createElement('kds-viewer');
@@ -8686,7 +8728,7 @@ function openViewer(list, at) {
     .msg { position:absolute; left:0; right:0; top:50%; text-align:center; font-size:.9em; opacity:.7; }
     .hide .bar, .hide .side { opacity:0; pointer-events:none; }
   </style><div class="wrap"><img class="pic" alt=""><div class="msg">Loading…</div>
-    <div class="bar"><span class="n"></span><a class="go" style="display:none">Post</a><a class="open" target="_blank" rel="noopener">Open</a><button class="x" title="Close">✕</button></div>
+    <div class="bar"><span class="n"></span><a class="go" style="display:none">Post</a><button class="dl" title="Save this picture">${dlIcon('#fff', 13)} Save</button><a class="open" target="_blank" rel="noopener">Open</a><button class="x" title="Close">✕</button></div>
     <button class="side l" title="Previous">‹</button><button class="side r" title="Next">›</button></div>`;
   const wrap = root.querySelector('.wrap'), pic = root.querySelector('.pic'), msg = root.querySelector('.msg');
   let W = 0, H = 0, k = 1, base = 1, s = 1, x = 0, y = 0, nw = 1, nh = 1, i = at;
@@ -8727,6 +8769,7 @@ function openViewer(list, at) {
     pic.onerror = () => { if (!info && pic.src !== img.src) pic.src = img.src; else msg.textContent = 'This picture couldn\u2019t be loaded.'; };
     pic.src = src;
     root.querySelector('.open').href = src;
+    root.querySelector('.dl').onclick = e => { e.stopPropagation(); picSave(src, e.currentTarget); };
     const post = !info && img.closest('div.post');
     const who = info ? info.who : post ? posterName(post) : '';
     const goA = root.querySelector('.go');
@@ -8909,6 +8952,8 @@ function openGallery() {
     .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:4px; }
     .tile { position:relative; aspect-ratio:1; background:var(--k-card); border:1px solid var(--k-line); border-radius:var(--k-rad); overflow:hidden; cursor:pointer; padding:0; }
     .tile img { width:100%; height:100%; object-fit:cover; display:block; }
+    .tile .dl { position:absolute; top:3px; right:3px; width:26px; height:26px; border-radius:50%; background:rgba(0,0,0,.55);
+      display:flex; align-items:center; justify-content:center; line-height:0; }
     .tile .w { position:absolute; left:0; right:0; bottom:0; font:10px sans-serif; padding:10px 4px 2px; color:#fff; -webkit-text-fill-color:#fff;
       background:linear-gradient(transparent, rgba(0,0,0,.65)); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .empty { font-size:11px; color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); margin:4px 2px; }
@@ -8989,7 +9034,13 @@ function openGallery() {
         const w = document.createElement('span');
         w.className = 'w';
         w.textContent = swapText(who || '') + (n ? ' · #' + n : '');
-        t.append(im, w);
+        const dl = document.createElement('span');
+        dl.className = 'dl';
+        dl.title = 'Save this picture';
+        dl.setAttribute('role', 'button');
+        dl.innerHTML = dlIcon('#fff', 15);
+        dl.onclick = e => { e.stopPropagation(); picSave(src, dl); };
+        t.append(im, w, dl);
         t.onclick = () => { const all = [...items.values()]; openViewer(all, Math.max(0, all.indexOf(it))); };
         g.append(t);
       });
@@ -11469,7 +11520,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.61</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.62</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -13312,6 +13363,16 @@ function apply() {
     input, textarea, select
       { background:${t[1]} !important; }
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
+    /* (2.62) the "See who reacted to this post" pop-up: a solid box in the theme's colours */
+    body .like-count .like-user-list-background:not(#x) { background-color:rgba(0,0,0,.45) !important; }
+    body .like-count .like-user-list:not(#x) { background:${t[1]} !important; border:1px solid ${t[3]}88 !important;
+      box-shadow:0 6px 24px rgba(0,0,0,.45) !important; color:${t[2]} !important; }
+    body .like-count .like-user-list:not(#x) div, body .like-count .like-user-list:not(#x) ul, body .like-count .like-user-list:not(#x) li
+      { background-color:${t[1]} !important; color:${t[2]} !important; -webkit-text-fill-color:${t[2]} !important; }
+    body .like-count .like-user-list:not(#x) a { color:${t[3]} !important; -webkit-text-fill-color:${t[3]} !important; }
+    body .like-count .like-user-list:not(#x) .emotion-tab-active { border-bottom:2px solid ${t[3]} !important; }
+    body .like-count .like-user-list:not(#x) .scroll-content { width:auto !important; }
+    body:has(.like-count .like-user-list-background:not(.hide)) [data-kds-float] { visibility:hidden !important; }
     /* (2.50) the forum's "..." pop-up on phones is built when it's tapped, after the theme has painted the page, so it kept the
        forum's dark grey writing (#222 on Midnight's #1c1c1c): the theme's own colours for it */
     body div.post-action-sheet:not(#x) { background:${t[1]} !important; border-top:1px solid ${t[3]}88 !important; }
