@@ -60,6 +60,13 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
         return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
           body: fs.existsSync(f) ? fs.readFileSync(f) : '{"events":[]}' });
       }
+      // a team's squad with season stats (⚽ Fixtures → Squad): Kds-Test-Pages/espn/soccer-<league>_team<id>_roster.json
+      const ro = u.pathname.match(/soccer\/([^/]+)\/teams\/(\d+)\/roster$/);
+      if (ro) {
+        const f = (process.env.ESPN_DIR || '/home/user/kds-test-pages/espn') + '/soccer-' + ro[1] + '_team' + ro[2] + '_roster.json';
+        return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+          body: fs.existsSync(f) ? fs.readFileSync(f) : '{}' });
+      }
       const m = u.pathname.match(/soccer\/([^/]+)\/scoreboard/);
       // other sports (games panel): <sport>-<league>_now.json, or _w<week>.json for another week
       const o = !m && u.pathname.match(/sports\/([^/]+)\/([^/]+)\/(scoreboard|standings|rankings)/);

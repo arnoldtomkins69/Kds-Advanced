@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.35
+// @version      2.36
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3798,7 +3798,53 @@ const celticCss = `
       .g .sc .r { min-width:42px; height:22px; font-size:12px; }
       .g .sc .uk, .g .sc .in { display:block; font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-top:2px; }
       .g.on { background:#14251a; }
-      .g .sc .dot { font-style:normal; color:#ff6b5b; -webkit-text-fill-color:#ff6b5b; }`;
+      .g .sc .dot { font-style:normal; color:#ff6b5b; -webkit-text-fill-color:#ff6b5b; }
+      .lead { text-align:center; font-size:12px; color:#cfe8d8; -webkit-text-fill-color:#cfe8d8; line-height:1.6; margin:10px 0 4px; }
+      .lead b { color:#ffd966; -webkit-text-fill-color:#ffd966; }
+      .sq { display:grid; grid-template-columns:22px minmax(0,1fr) repeat(6, 28px); align-items:center; column-gap:2px;
+        padding:5px 2px; border-bottom:1px solid #18241c; font-size:12px; color:#e6efe9; -webkit-text-fill-color:#e6efe9; }
+      .sq > span { text-align:center; font-variant-numeric:tabular-nums; }
+      .sq .no { font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .sq .nm { text-align:left; min-width:0; overflow-wrap:anywhere; }
+      .sq .nm i { font-style:normal; font-size:10px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; margin-left:4px; }
+      .sq .z { color:#56685b; -webkit-text-fill-color:#56685b; }
+      .sq .top { color:#ffd966; -webkit-text-fill-color:#ffd966; font-weight:bold; }
+      .sq.hd { border-bottom:1px solid #2f5a3c; padding-top:8px; font:bold 10px sans-serif; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; }
+      .sq.hd span[data-s] { cursor:pointer; border-radius:4px; padding:2px 0; }
+      .sq.hd span.on { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
+      .sq.hd .card { display:inline-block; width:8px; height:11px; border-radius:1px; vertical-align:-1px; }
+      .sq.hd .card.cy { background:#f2c200; } .sq.hd .card.cr { background:#d8352a; }
+      .sq.out { opacity:.45; }
+      .grp { font:bold 11px sans-serif; color:#ffd966; -webkit-text-fill-color:#ffd966; letter-spacing:1px; text-transform:uppercase; margin:12px 0 2px; }
+      .gk { font-size:11px; color:#9fb8a7; -webkit-text-fill-color:#9fb8a7; line-height:1.6; margin-top:10px; }
+      .gk b { color:#e6efe9; -webkit-text-fill-color:#e6efe9; }
+      .src { font-size:10px; color:#6f8a77; -webkit-text-fill-color:#6f8a77; text-align:center; margin-top:10px; }`;
+// (2.36) Celtic's squad and each player's numbers this season, per competition, from ESPN's squad list for that
+// competition (site/v2/sports/soccer/<league>/teams/256/roster, CORS *, ~10KB gzipped each): athletes[] with jersey,
+// position, statistics.splits.categories[].stats[] (appearances, subIns, totalGoals, goalAssists, yellowCards, redCards,
+// saves, goalsConceded). Only competitions Celtic have played in this season (from the results): a competition they're
+// not in still answers, with an old season's numbers. Kept 30 min in sessionStorage kdsCelticSquad
+const celticSquadWait = {};
+function celticSquad(league) {
+  const all = JSON.parse(sessionStorage.getItem('kdsCelticSquad') || '{}');
+  const kept = all[league];
+  if (kept && Date.now() - kept.at < 30 * 6e4) return Promise.resolve(kept);
+  if (celticSquadWait[league]) return celticSquadWait[league];
+  return (celticSquadWait[league] = fetch(espnBase + league + '/teams/256/roster').then(r => r.ok ? r.json() : null).then(d => {
+    delete celticSquadWait[league];
+    if (!d || !d.athletes) return kept || null;
+    const players = d.athletes.map(a => {
+      const st = {};
+      (((a.statistics || {}).splits || {}).categories || []).forEach(c => (c.stats || []).forEach(x => { st[x.name] = Number(x.value) || 0; }));
+      return { id: a.id, name: a.displayName || a.fullName || '', last: a.lastName || a.displayName || '', no: a.jersey || '',
+        pos: ((a.position || {}).abbreviation || '').charAt(0), apps: st.appearances || 0, sub: st.subIns || 0, g: st.totalGoals || 0,
+        a: st.goalAssists || 0, yc: st.yellowCards || 0, rc: st.redCards || 0, sv: st.saves || 0, gc: st.goalsConceded || 0 };
+    });
+    const t = { at: Date.now(), season: (d.season || {}).displayName || '', players };
+    try { all[league] = t; sessionStorage.setItem('kdsCelticSquad', JSON.stringify(all)); } catch (e) { /* full: not kept */ }
+    return t;
+  }).catch(() => { delete celticSquadWait[league]; return kept || null; }));
+}
 // ☰ "⚽ Fixtures": next game, form, fixtures and results
 function openCeltic() {
   document.querySelectorAll('kds-celtic').forEach(x => x.remove());
@@ -3825,7 +3871,7 @@ function openCeltic() {
     <div class="back"><div class="board"><div class="hoops"></div>
       <div class="head"><span class="title">Celtic</span><button class="x" title="Close">✕</button></div>
       <div class="top"><div class="msg">Loading…</div></div>
-      <div class="tabs"><button data-t="fx">Fixtures</button><button data-t="res">Results</button></div>
+      <div class="tabs"><button data-t="fx">Fixtures</button><button data-t="res">Results</button><button data-t="sq">Squad</button></div>
       <div class="chips"></div><div class="body"></div><div class="hoops"></div></div></div>`;
   const q = s => root.querySelector(s);
   let timer;
@@ -3888,8 +3934,96 @@ function openCeltic() {
       top.append(f);
     }
   };
+  // Squad: every player's apps, goals, assists and cards in the competition picked (All: added up), sorted by a
+  // tapped heading (kdsCelticPick.sort: g, a, apps, sub, yc, rc or pos); players with no games faded at the end
+  const squads = {};
+  const drawSquad = () => {
+    const body = q('.body');
+    body.textContent = '';
+    if (!res) { q('.chips').textContent = ''; body.innerHTML = '<div class="msg">Loading…</div>'; return; }
+    const order = l => { const i = celticComps.findIndex(([re]) => re.test(l)); return i < 0 ? 99 : i; };
+    const leagues = [...new Set(res.games.filter(g => g.state === 'post' && !/friendly/.test(g.league)).map(g => g.league))]
+      .filter(Boolean).sort((a, b) => order(a) - order(b));
+    const names = leagues.map(l => celticComp(l, l) + (/_qual/.test(l) ? ' qualifying' : ''));
+    const short = n => n.replace(/^Champions League qualifying$/, 'CL qualifying');
+    const comp = names.includes(st.comp) ? st.comp : '';
+    q('.chips').innerHTML = leagues.length > 1 ? ['', ...names].map(c => `<button data-c="${moreEsc(c)}"${c === comp ? ' class="on"' : ''}>` +
+      moreEsc(short(c) || 'All') + '</button>').join('') : '';
+    q('.chips').querySelectorAll('button').forEach(b => b.onclick = () => { st.comp = b.dataset.c; save('kdsCelticPick', st); drawList(); });
+    if (!leagues.length) { body.innerHTML = '<div class="msg">No games played yet this season.</div>'; return; }
+    const want = comp ? [leagues[names.indexOf(comp)]] : leagues;
+    const missing = want.filter(l => !(l in squads));
+    if (missing.length) {
+      body.innerHTML = '<div class="msg">Loading…</div>';
+      missing.forEach(l => { squads[l] = undefined; });
+      Promise.all(missing.map(l => celticSquad(l).then(t => { squads[l] = t; }))).then(() => { if (host.isConnected && st.tab === 'sq') drawList(); });
+      return;
+    }
+    if (want.some(l => squads[l] === undefined)) { body.innerHTML = '<div class="msg">Loading…</div>'; return; }
+    // the players, added up over the competitions shown
+    const by = {};
+    want.forEach(l => ((squads[l] || {}).players || []).forEach(p => {
+      const x = by[p.id] || (by[p.id] = Object.assign({}, p, { apps: 0, sub: 0, g: 0, a: 0, yc: 0, rc: 0, sv: 0, gc: 0 }));
+      ['apps', 'sub', 'g', 'a', 'yc', 'rc', 'sv', 'gc'].forEach(k => { x[k] += p[k]; });
+      if (!x.no && p.no) x.no = p.no;
+    }));
+    const list = Object.values(by);
+    if (!list.length) { body.innerHTML = '<div class="msg">The squad couldn\'t be loaded. Try again in a minute.</div>'; return; }
+    const sort = ['g', 'a', 'apps', 'sub', 'yc', 'rc', 'pos'].includes(st.sort) ? st.sort : 'g';
+    const posOrder = { G: 0, D: 1, M: 2, F: 3 };
+    const byPos = (a, b) => (posOrder[a.pos] ?? 4) - (posOrder[b.pos] ?? 4);
+    const tie = (a, b) => b.g - a.g || b.a - a.a || b.apps - a.apps || a.last.localeCompare(b.last);
+    list.sort((a, b) => sort === 'pos' ? byPos(a, b) || b.apps - a.apps || tie(a, b) : b[sort] - a[sort] || tie(a, b));
+    const played = list.filter(p => p.apps), out = list.filter(p => !p.apps);
+    // top scorer and most assists
+    const best = k => { const m = Math.max(0, ...played.map(p => p[k])); return m ? [played.filter(p => p[k] === m), m] : null; };
+    const leadText = (label, b) => b ? `${label}: <b>${b[0].map(p => moreEsc(p.name)).join(', ')}</b> ${b[1]}` : '';
+    const lead = [leadText('Top scorer' + (best('g') && best('g')[0].length > 1 ? 's' : ''), best('g')), leadText('Most assists', best('a'))].filter(Boolean);
+    if (lead.length) { const d = document.createElement('div'); d.className = 'lead'; d.innerHTML = lead.join('<br>'); body.append(d); }
+    const cols = [['apps', 'Apps', 'Appearances'], ['sub', 'Sub', 'Off the bench'], ['g', 'G', 'Goals'], ['a', 'A', 'Assists'],
+      ['yc', '<i class="card cy"></i>', 'Yellow cards'], ['rc', '<i class="card cr"></i>', 'Red cards']];
+    const hd = document.createElement('div');
+    hd.className = 'sq hd';
+    hd.innerHTML = `<span data-s="pos" class="${sort === 'pos' ? 'on' : ''}" title="By position">#</span><span class="nm">Player</span>` +
+      cols.map(([k, h, t]) => `<span data-s="${k}" title="${t}" class="${sort === k ? 'on' : ''}">${h}</span>`).join('');
+    hd.querySelectorAll('[data-s]').forEach(x => x.onclick = () => { st.sort = x.dataset.s; save('kdsCelticPick', st); drawList(); });
+    body.append(hd);
+    const tops = {};
+    cols.forEach(([k]) => { tops[k] = Math.max(0, ...played.map(p => p[k])); });
+    const posName = { G: 'Goalkeepers', D: 'Defenders', M: 'Midfielders', F: 'Forwards' };
+    let grp = '';
+    const row = (p, faded) => {
+      if (sort === 'pos' && !faded && p.pos !== grp) {
+        grp = p.pos;
+        const g = document.createElement('div'); g.className = 'grp'; g.textContent = posName[p.pos] || 'Others'; body.append(g);
+      }
+      const r = document.createElement('div');
+      r.className = 'sq' + (faded ? ' out' : '');
+      r.innerHTML = `<span class="no">${moreEsc(p.no)}</span><span class="nm">${moreEsc(p.name)}${sort !== 'pos' && p.pos ? '<i>' + moreEsc(p.pos) + '</i>' : ''}</span>` +
+        cols.map(([k]) => `<span class="${!p[k] ? 'z' : p[k] === tops[k] && k !== 'sub' && !faded ? 'top' : ''}">${p[k]}</span>`).join('');
+      body.append(r);
+    };
+    played.forEach(p => row(p, false));
+    if (out.length) {
+      const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Not played'; body.append(g);
+      out.forEach(p => row(p, true));
+    }
+    // the goalkeepers' saves and goals let in
+    const gks = played.filter(p => p.pos === 'G');
+    if (gks.length) {
+      const d = document.createElement('div');
+      d.className = 'gk';
+      d.innerHTML = 'Goalkeepers: ' + gks.map(p => `<b>${moreEsc(p.last)}</b> ${p.apps} app${p.apps === 1 ? '' : 's'} · ${p.sv} save${p.sv === 1 ? '' : 's'} · ${p.gc} conceded`).join('<br>');
+      body.append(d);
+    }
+    const src = document.createElement('div');
+    src.className = 'src';
+    src.textContent = 'This season' + (comp ? ' · ' + comp : ', every competition') + ' · from ESPN';
+    body.append(src);
+  };
   const drawList = () => {
     root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === st.tab));
+    if (st.tab === 'sq') return drawSquad();
     const body = q('.body');
     body.textContent = '';
     const src = st.tab === 'fx' ? fx : res;
@@ -7467,7 +7601,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.35</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.36</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
