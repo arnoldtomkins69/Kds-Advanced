@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.51
+// @version      2.52
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -596,6 +596,8 @@ const classicCss = `
     border-radius:0 !important; box-shadow:none !important; }
   body .sceditor-group { background:transparent !important; border:0 !important; border-radius:0 !important; }
   body .sceditor-button { border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+  /* 2.52: the icons' own box took Classic's grey (white squares on the pale green row) */
+  body .sceditor-button div { background-color:transparent !important; }
   body .sceditor-button:hover, body .sceditor-button.active { background:#aed9a7 !important; }
   body .ttg-posting-card .pm-compose-title { font:bold 11px Verdana, sans-serif !important; color:#003000 !important;
     -webkit-text-fill-color:#003000 !important; }
@@ -1958,9 +1960,9 @@ function classicFastReply() {
                      'border-top': '1px solid #fff', 'text-align': 'center' });
       // Submit and Expand (Full Editor & Preview) as 2008-style pictures like Subscribe / Share (2.39)
       buttons.querySelectorAll('button, input[type=submit]').forEach(b => {
-        const pic = b.id === 'qr_submit' ? 'submit' : b.id === 'qr_full_editor' ? 'expand' : '';
+        const pic = b.id === 'qr_submit' ? 'submit' : b.id === 'qr_full_editor' ? 'expand' : b.dataset.kdsPrevBtn ? 'preview' : '';
         if (pic && b.tagName === 'BUTTON') {
-          oldPicture(b, oldButtons[pic], pic === 'submit' ? 'Submit' : 'Expand');
+          oldPicture(b, oldButtons[pic], pic === 'submit' ? 'Submit' : pic === 'expand' ? 'Expand' : 'Preview');
           set(b, { margin: '2px 6px', 'vertical-align': 'middle', cursor: 'pointer' });
         } else bevelButton(b);
       });
@@ -7931,11 +7933,17 @@ function replyPreview() {
   b.onclick = () => {
     const open = box.style.display === 'none';
     box.style.display = open ? 'block' : 'none';
-    b.textContent = open ? 'Hide preview' : 'Preview';
+    // Classic (2.52): the 2008 PREVIEW picture, a gold edge while open (like pressed Like / Dislike)
+    if (b.dataset.kdsPic) { b.title = open ? 'Hide preview' : 'Preview'; b.style.setProperty('outline', open ? '2px solid #e0b000' : '0', 'important'); }
+    else b.textContent = open ? 'Hide preview' : 'Preview';
     clearInterval(timer);
     if (open) { last = null; draw(); timer = setInterval(draw, 1000); }
   };
   submit.after(b);
+  if (current === 'Classic') {
+    oldPicture(b, oldButtons.preview, 'Preview');
+    set(b, { margin: '2px 6px', 'vertical-align': 'middle', cursor: 'pointer' });
+  }
   const row = submit.closest('fieldset, .submit-buttons, div') || submit.parentNode;
   row.after(box);
 }
@@ -10541,7 +10549,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.51</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.52</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
