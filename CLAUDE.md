@@ -551,7 +551,9 @@ Current version: 2.65. I use Violentmonkey on an Android phone, sometimes with t
   points, athlete.flag as a string), Men (ATP) / Women (WTA) chips, ▲▼ moves. Live format (Set n pill, no point score
   seen) guessed: no matches since Dec. Saved replies espn/tennis-atp_d20260710, tennis-wta_d20260710 (Wimbledon semi
   day), _rankings (render.js serves .../rankings as <sport>-<league>_rankings.json).
-- Own crests hosted (2.65): crests/<slug>.webp in this repository (see 2.65 below), not data: addresses in the script.
+- Own pictures hosted (2.65): crests/<slug>.webp, game-faces/<ch|ceo|fd|hr|ne|cs>-<1..5>.webp (Stand Shy, loaded crossOrigin
+  anonymous so the red tint can read them), f1-logos/<team>.webp in this repository, via ghFile() (raw.githubusercontent.com
+  refs/heads/main, CORS *); not data: addresses in the script. tools/feeds.js serves them from the checkout for tests.
 - Club crests (2.18, setting crests in Posts and threads, on by default): a 16px crest before each team in fixture rows,
   My picks and the picks reminder (crestTeam(): crest glued to the name's first word). From ESPN's team lists
   site/v2/sports/soccer/<league>/teams (crestLeagues: Scottish 1-4 and cups, English 1-5, Europe's three, the big five
@@ -1095,4 +1097,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   crests moved out of the script into this repository's crests/<slug>.webp (120px WebP q80, ~6KB each, made from the originals),
   crestOwn is [country, names, slug] and crestUrl() gives the raw.githubusercontent.com address (refs/heads/main, like the Retro banner;
   raw serves image/webp); the script went 1.42MB -> 1.15MB and every own crest is sharp big. tools/feeds.js serves crests/ from the
-  checkout for tests. Still in the script as data: addresses: Stand Shy faces (~270KB), F1 badges (~40KB), Classic buttons (~28KB).
+  checkout for tests. Then the Stand Shy faces (30) and F1 badges (11) too: game-faces/ and f1-logos/ (ghFile()); script
+  0.84MB. Only the Classic buttons (~28KB) and a few small pictures are still data: addresses.
