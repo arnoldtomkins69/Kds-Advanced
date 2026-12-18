@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.58
+// @version      2.59
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -221,6 +221,7 @@ const cfg = Object.assign({
   fabScore: true,       // (2.46) countdown to Celtic's next game / its live score beside the ☰ button
   viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
   playerCards: true,    // (2.48) tap a Celtic player in the Squad tab or the line-ups for his card
+  swipePages: true,     // (2.59) swipe sideways for the next / previous page
   livePosts: true,      // (2.58) new posts appear by themselves on a thread's last page
   catchUp: true,        // (2.48) bar in a thread with 10+ new posts since my last visit, with the most liked of them
   dimPics: true,        // (2.49) bright post pictures a bit darker on dark themes
@@ -9172,6 +9173,105 @@ function trackReading() {
   }, 1200);
 }
 
+// ---------- Swipe to turn pages (2.59) ----------
+// Touch screens, threads and topic lists (the pages ☰ Prev / Next use, pageLinks()): a sideways swipe (right to left = next page,
+// left to right = previous) of a quarter of the phone's width (in screen sizes, so desktop mode / zoom don't change it), at least
+// twice as far across as up or down. A round arrow (kds-swipe, theme colours) comes in from that side as the finger moves and fills
+// in once far enough; "Last page" / "First page" when there's none. Not from within 22 screen px of either edge (Android's back
+// gesture), not with two fingers, not while zoomed in (the screen pans sideways then), not on text boxes / the editor / video /
+// sideways-scrolling boxes, nor on anything fixed to the screen (☰ panel, boards, the viewer, the game, pop-ups).
+function swipePages() {
+  if (!cfg.swipePages || !touchScreen || !hereKey()) return;
+  const vv = window.visualViewport;
+  const scale = () => vv && screen.width ? Math.min(5, Math.max(0.2, vv.width / screen.width)) : 1;
+  let g = null, ind = null;
+  const blocked = e => e.composedPath().some(el => el instanceof Element && (
+    el.matches('input, textarea, select, button, video, iframe, [contenteditable], [contenteditable] *, .sceditor-container, .sceditor-container *') || (() => {
+      const cs = getComputedStyle(el);
+      if (cs.position === 'fixed') return true;
+      return /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2;
+    })()));
+  const target = dir => {
+    const here = hereOffset(), links = pageLinks();
+    return dir > 0 ? links.find(u => offset(u) > here) : links.filter(u => offset(u) < here).pop();
+  };
+  // its own shadow root: the themes' !important rules on the page would wipe its colours
+  const show = (dir, p, url) => {
+    const k = scale(), size = 54 * k;
+    if (!ind) {
+      ind = document.createElement('kds-swipe');
+      boardPaint(ind);
+      const root = ind.attachShadow({ mode: 'open' });
+      root.innerHTML = `<style>
+        :host { all:initial; position:fixed; z-index:2147483646; pointer-events:none; }
+        .w { display:flex; flex-direction:column; align-items:center; gap:5px; font-family:sans-serif; }
+        .a { display:flex; align-items:center; justify-content:center; border-radius:50%; font-weight:bold; line-height:1; box-sizing:border-box;
+          border:2px solid var(--k-acc); background:var(--k-card); color:var(--k-acc); box-shadow:0 2px 10px rgba(0,0,0,.4); padding-bottom:.08em; }
+        .a.ready { background:var(--k-acc); color:var(--k-onacc); }
+        .a.none { border-color:var(--k-muted); color:var(--k-muted); }
+        .l { font-weight:bold; padding:2px 8px; border-radius:10px; background:var(--k-card); color:var(--k-strong); border:1px solid var(--k-edge);
+          white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+      </style><div class="w"><div class="a"></div><div class="l"></div></div>`;
+      document.body.appendChild(ind);
+    }
+    const root = ind.shadowRoot, a = root.querySelector('.a'), l = root.querySelector('.l');
+    a.className = 'a' + (!url ? ' none' : p >= 1 ? ' ready' : '');
+    Object.assign(a.style, { width: size + 'px', height: size + 'px', fontSize: 34 * k + 'px' });
+    a.textContent = dir > 0 ? '›' : '‹';
+    l.style.fontSize = 12 * k + 'px';
+    l.textContent = url ? (dir > 0 ? 'Next page' : 'Previous page') : (dir > 0 ? 'Last page' : 'First page');
+    l.style.visibility = p >= 0.5 || !url ? 'visible' : 'hidden';
+    const left = vv ? vv.offsetLeft : 0, top = vv ? vv.offsetTop : 0, w = vv ? vv.width : innerWidth, h = vv ? vv.height : innerHeight;
+    const iw = Math.max(size, l.offsetWidth), x = Math.min(1, p) * (iw + 14 * k);
+    const put = (n, v) => ind.style.setProperty(n, v, 'important');
+    put('left', (dir > 0 ? left + w - x : left - iw + x) + 'px');
+    put('top', (top + h / 2 - size / 2) + 'px');
+    put('width', iw + 'px');
+    put('opacity', String(Math.min(1, 0.3 + p)));
+  };
+  const hide = () => { if (ind) { ind.remove(); ind = null; } };
+  document.addEventListener('touchstart', e => {
+    g = null;
+    if (e.touches.length !== 1) return;
+    const k = scale(), t = e.touches[0];
+    const left = vv ? vv.offsetLeft : 0, w = vv ? vv.width : innerWidth;
+    const xv = t.clientX - (vv ? vv.offsetLeft : 0);
+    if (xv < 22 * k || xv > w - 22 * k) return;                                                    // Android's back gesture
+    if (vv && vv.width < document.documentElement.clientWidth - 4) return;                         // zoomed in: the screen pans
+    if (blocked(e)) return;
+    g = { x: t.clientX, y: t.clientY, at: Date.now(), on: false, left };
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', e => {
+    if (!g) return;
+    if (e.touches.length !== 1) { g = null; hide(); return; }
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, k = scale();
+    if (!g.on) {
+      if (Math.abs(dy) > 24 * k && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // scrolling up / down
+      if (Math.abs(dx) < 24 * k || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+      if (String(getSelection() || '')) { g = null; return; }                            // picking words
+      g.on = true;
+      g.dir = dx < 0 ? 1 : -1;
+      g.url = target(g.dir);
+    }
+    if ((dx < 0 ? 1 : -1) !== g.dir) { hide(); return; }
+    g.p = Math.abs(dx) / k / Math.max(80, screen.width * 0.25);
+    g.ok = Math.abs(dx) > 2 * Math.abs(dy);
+    show(g.dir, g.ok ? g.p : Math.min(g.p, 0.9), g.url);
+  }, { passive: true, capture: true });
+  const end = () => {
+    const was = g;
+    g = null;
+    if (!was || !was.on) { hide(); return; }
+    if (was.p >= 1 && was.ok && was.url && !String(getSelection() || '')) {
+      if (ind) ind.shadowRoot.querySelector('.l').textContent = 'Loading…';
+      go(was.url);
+      setTimeout(hide, 4000);
+    } else hide();
+  };
+  document.addEventListener('touchend', end, { passive: true, capture: true });
+  document.addEventListener('touchcancel', () => { g = null; hide(); }, { passive: true, capture: true });
+}
+
 // ---------- New posts by themselves (2.58) ----------
 // On a thread's last page (oldest first, not locked, no "Read more posts (n remaining)"), the page that would hold the next post
 // is fetched every 30s while the tab is on show (every 2 min after 10 looks with nothing; at once on coming back to the tab).
@@ -11027,7 +11127,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.58</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.59</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -11078,6 +11178,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="dimPics"> Dim bright pictures in posts on dark themes (Midnight, Black) by
           <select id="dimLevel" style="width:auto;display:inline-block"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option></select></label>
         <label class="check"><input type="checkbox" id="playerCards"> Player cards: tap a Celtic player in ⚽ Fixtures → Squad or the line-ups</label>
+        <label class="check"><input type="checkbox" id="swipePages"> Swipe sideways for the next / previous page (threads and topic lists, touch screens)</label>
         <label class="check"><input type="checkbox" id="livePosts"> New posts appear by themselves on a thread's last page (looked for every 30s)</label>
         <label class="check"><input type="checkbox" id="catchUp"> Catch-up bar in threads with 10+ new posts since I was last there (the most liked of them)</label>
         <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
@@ -11142,7 +11243,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -12923,6 +13024,7 @@ onlyMenus();
 onlyApply();
 catchUp();
 livePosts();
+swipePages();
 dimPics();
 // (2.51)
 if (threadId) threadInfoNote(threadId, findTotal(), findPer());
