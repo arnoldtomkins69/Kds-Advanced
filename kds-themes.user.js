@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.62
+// @version      2.63
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -692,6 +692,8 @@ const oldButtons = {
   subscribed: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGsAAAAZCAYAAAA2VdDGAAACh0lEQVR42u1YPU/cQBB9jlzdSZYOdNKdFKW8vwAUoaClobsmDaRBaVOEn0BDi2hIGlJEaWhoKaCA/IMoZT4UpNNxkqW7ypIpYM16mfXs2I4Vo33S6mTPzuzbfTs7ewY8WoOghE9a0d+jIbHSNAkfncPEC9YgXmjZwjZdKAC4Pnf39a1yy7Ii/ZR+sSq6HYxhCqXw7SLB6gZQ5O9RDdvB+P4gUy9uf03Jju9fvbMKBQAr6yGuzxOsBmMc/Dz0K/sPkalw8/1P5WB1xPBwEGtqySwJ6ojhwV8wPNou1se3R4X1Kl+37vt7+Mzy0GtW2ax6civcOMLO8a6139n+KRazee5dp9fF5t5WztbpdQHA+kz5c/E5Dlz8In5cf5exTJ7OYmlfKGqDIh9P4tz7qB/hbP8UADJb1I/Q6XWtzzb/ovj6AlJ9XOJL+djslK/OUyQWlR16tqk/w0VZRMGc7M2Pv4gncfbsCpt/UXxTKH1Mc2wpP64/N1Y8iXM8KcFENWvneBdBmCAIywllYjGbI+pHGIyGIqF0f2l8U6i1N6+zJo1fhg8AcqzBaJjxW8zmuP09lR2DrhknwWA0zHYfteukGWr6S+KrRVt6uewcX8qHOlFacxvUd7u5myRQMUx/Sfyrk0tSqDKLauNj2m2iu8w/bFosyQ5zPVYk8fXMi/oRvn74TNYRqi+XXa58r04u2Vr+X2SWvvsogpxdn5zUXx17Zp8ymU0ttgtfaiwbzye384fftGotklzfKSiC1K5TdpvN1V/VJxuHOsHx5eahH88PX4aCxsUCQN50dIJFdpvN1Z/jUCc4vtw8TLEar1m225ernfOts08Tc/XfBp8psmPQL0VrtPJoA+4Ae3dDEUl6zBoAAAAASUVORK5CYII=',
   share: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAAZCAYAAACSP2gVAAAB+ElEQVR42u1Yv2vCQBR+V25KIJAWQaGzf0MzuHTo4uLm4tK6lO4FwVkQStfiUrt06ebi0rEdSv+D0rE/qCAqBHQKpEO94y7eJS9ajU3zQYh5L/e499333p0ByJAhwxpB5nc/o0LND2W/bvy7pSIck+pK47cVLC9O0Ph9tHQw36NASBUu365SJyFO0ODlU/nCxVELTxI9g/P7ZjoJGikU1K13wPdoPCXRFpxcn6aGoB2dIy45Ikndeif9BIl4fvCAUP0lt30vVQqiGHIODkGbtKiWtJGDIgh/YMCT02/3YDaZSjbDNqHcqEg+wzYBAKTncqOyEENnj4qv8q+FoGXIcYeuZLdyFvTbPQAA7rNyFhi2KT2PP0awu7+38J7KHhU/6BdjoHoQoT/lFYW4ZSUmli8WuE21slgFPt0+KpMOi8/8+WKBqxWtIGzSq/ac2WTKlaKapI40UQXu0OUKwI4X/YZtglMrrbcHxUG+WIDB65eUJCNJR4KoFF3SQRVh41s5CwBgobzQ2/xvg6mGyTuqBMLUI9pU48PA4uvKKzGC3KHLE8L2nbAEo9Qa1uPYHFQ9LDGCxEkHd6wkFoqRp+ph/HvQJg94bLsNwqmVtCu5CTi1Eu9D8wMwSaRJlxsV5WpF+f70STouVDsGxreVf1b/M7Jv0jh+MujwDb9cIzPnm66UAAAAAElFTkSuQmCC',
   searchButton: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAACJElEQVR42u2WQU8TURSFv5nSaTsgCdpgJSJVYxSs0cDGhIXAQmO6MDYmGmMIdeGf4FewMMaVazcuVFxhSIXQYkkMkiCkrSlia6HT1tKSaaczjhtkYVJobe3CeDbvbc77ck/eu+/CfzVBwt5qtoLV9mv3zHz+1yh+4S4A+7DsZqauA3Zn0+R383TIHXSOuWry7MNSa4maDEPSJSJfI9we9OF0OgkrSywGQkiGlWJPpTZYpobKHp5/wMrOCpP3JxEEgShxPK7L9A9cZHrmFe2Kxqoaq+oX64luOjKNf8zPOjGClTBZLUtBKwBwbXiURCF5oL8u2PETLr7Z0uT1PFbTimw6sGOjzziJBQtHu4/VFmMtEm0WymhISNiQOIsbYe/1aJrGD8FsXmXJXAIdHQkr54QziKKIxWJB13WUYobt9FZzYCOlXjKvUyyuBKkIOrquYxgGqqoS/B7mY3QZSW1rPMaRUi/ltSlGu+wEpkSUcYX1HjeyJJPbyRGLR/m8GkFydjQGGy33UVh7yqNbF1iY36QcekEqNEGsM4JaUbGbdlz27kNBh8JGSqcofHrMuNfN7Nw2b95tcXrIy4ZTBQSskowBJFDq6yC/66rioJR8wr3rfQTmt5lZ2KTrio+458gf98iqFyTy4S1mSSO8uMXcUpL2gZsNgQ6EeYZ9LH+Refm+iKPfS3Kwu+HuXzXGgJyCOzcA2GjSVyPSQv27sJbOIC2drn4CjxHElPin6BQAAAAASUVORK5CYII=',
+  // (2.63) the thread's sort button: three bars and a yellow arrow (classic-buttons/t_sort.png)
+  sort: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAAA4klEQVR4nO2WMQ6CQBBF/zecwwNwIWu1Mbaew9bYqLUXMtYaExu8wtiwyMIMAgtbGH+ygXyYecMwSwD+GkDMjxKDlbizk5xHo8w5AwAUsNc9AwBsputOiba3nRrn/LIK2PP6KEyRdl0l6cddcj/189VgWf5kXWXFaX6i3AeSmh2sGmxxWI0CUmHH5f5rUN+C1DY2DUhIiye9I3soaECaWq5dCx4Qt7csj2kDzKrWKoKpDqyCAOOdiYi3LLkCqknLXrnI4AHRgBrIhJH0VhegBQIG/IK0iYu6z34XFvUfJALjozdAC1BlhuZERgAAAABJRU5ErkJggg==',
   tools: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAAAqElEQVR42mNgGAVUAIxQ+j897GKBseb/X0kzWxIZwxkYGBgY4Ja9e/yW5l6DW/bixlP6WfaWDj5jomdqHLVs6FnGgk1wa8cGhm/vv8L5XILcDN4VASSLE2UZAwMDw6fXn+BsPlE+hndP3pIsLiQjPJLjjIGBgUFCTRIlDsgVx1rFJM3NQJGAxQUyEJIRJlmcgYGBYV7yDNQqBpdCSsVHS5Ch3Qaha+sKADoaQBC2+HZ9AAAAAElFTkSuQmCC',
   submit: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE0AAAAZCAYAAAB0FqNRAAACCElEQVR42u2Zv0sCYRjHnztuUhAsAoVw9G+ooaUggpa2lpZ0EcFJhMA5CMJVXLSlpa2lxbGG6D+IRisSRIUDnQ6u6b3e9+79efeWdndfEPH53vPo87nnfe8FAVKl+gsZmuq4v1h7baG5kak51k9Ry4n1oHmd3rh3ytnnxikB7OXRgZ398PXWXahfD9rsfUpc0CzVA0mdUTfg04B1Rt1AvTjJgzZ+/RQuuWapDq1hG64PL5nAWsM2tVYsoU0pk2FYjgfGdSwwLIcLrNKvUevETSbLqPRrgU0dB0gDlhSZPJMHLqnAhNBY4JIMjNjTROAG1Z63x0UB9nB1D8v5gohl8lk4vjghvEw+CwDA/CyTH6UmXoN5uJUBMKj2AhMYBpg9sYl4bivnNTB++yJirM+y+fj3qdRE/kHjCDa2N/H+DUulaR1LkdaAPbGJxmUkykcx/w2iqVAuUoGzfo+1yr1hOV8If6AoX+YG8bR7tgcAAM+3T9R4qAeBbqG7ak9s7yVqngXEP7X+ScTfeULLjxaneeaqpqtQLhIAVcGhGrz8QrkYaoIjHzl0C58uEaioPm+J/Sto/uXpX14iX3Z5rvycpkvo3ITA4OchfENm+TSP5eMQ/THaNbx4pHOaLs0+ptwNmeezPJYvyuF9r/8hEOqcpkusp5WMHyZXlKN6nQmplKXtP4IEMkulom9YKUr3A1zZOwAAAABJRU5ErkJggg==',
   expand: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAZCAYAAACfIRhSAAACQklEQVR42u1ZvWrCUBQ+kUwKAVsEhdLRV7AOOnTo4uLm4qJdpGsXX6Ag9AW62C4u3Vx8AR3ENyhd21JBNBBIpkA6nfTm5sTcXONP1A+CXpPz5d7vfuecqABnSEGRjHO2xJsYqLKBjk2HKqp9Eo5TBR1ECsSLNxvbIMuXtEx1V/7mvEeKbCkNUjwZriShpTS8qbr6WgoHP14/eNJ1NrahVP0XMApX4mvc/ONHKOD57skn2s0tgMOUNlGuoxBuSbjk9f7Ffd/ud9wxL5q35tkk17EhJdo914nW7ndOqqMKP444tuppBJRo+HoqSIleuE60U0SkB+BNRBv1hmDppu/zdDYDAOCeCxvzsbVunbwHe46/dzqbCeXnuaUdBwBQqqq+mhcFxsLwHThh0TEfO+oNyXtYugmr7yV5b0s3Q/kp7sjCzca25wj6uiUKLadBvliAfLHg7jgLyl18LC4WBaIcPR1MpObGcgeJF6oA3Sk3756WbkI6m4FyswLTwQTyxQLMP3/BWBieRUQRlo01FgZoOc3jOuo6CuxckOPi6lJcuG0Vf5w47m6tW4dRbwhaTvOcY4WlFo3XTAeTQDFlXBdrV40TmG7oJkwz3jGWbvoWzqd5uVkJdBFbw/hUDMuGrf2sFEeqso7gncamCp+uKFbQpmB8HBlBlYq9CSdSx8LA15wowBomIlrQJu1UOOyG1HMcnhMdB3HL8vFzY0WjNmlnwtW6dbLDHTp3kLN36rhN0muf3AfTVY8B+G+Uc5ZCSrczouIP7FSbEAGIfaoAAAAASUVORK5CYII=',
@@ -857,8 +859,18 @@ function classicThreadButtons() {
   });
 }
 
+// (2.63) the sort button (threads and topic lists) as a 2008 picture button, no word
+function classicSortButtons() {
+  document.querySelectorAll('.sort-tools > .dropdown-trigger').forEach(t => {
+    if (t.closest('[data-kds-tail]')) return;
+    oldPicture(t, oldButtons.sort, 'Display and sorting options');
+    set(t, { padding: '0', margin: '0', 'vertical-align': 'middle' });
+  });
+}
+
 function classicDress(all) {
   classicThreadButtons();
+  classicSortButtons();
   // the old pictures for New Topic, Post Reply and each post's Quote
   // (only on the links themselves: New Topic sits in a wrapper that also reads "New Topic")
   // the home page's New topic (a menu of forums, not a link): the same picture
@@ -1787,7 +1799,9 @@ function classicThreadFoot() {
 function classicTopicOptions() {
   if (!threadId || document.querySelector('[data-kds-options]')) return;
   const pager = document.querySelector('kds-pager');
-  if (!pager) return;
+  // (2.63) a one-page thread has no page numbers (so no kds-pager): the same line with just the post count
+  const strip = !pager && document.querySelector('.topic-pagination-bar');
+  if (!pager && !strip) return;
   const watch = document.querySelector('a[href*="watch=topic"]');
   const print = document.querySelector('a[href*="view=print"]');
   const wrap = document.createElement('div');
@@ -1833,12 +1847,18 @@ function classicTopicOptions() {
   set(line, { display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', gap: '4px 8px', width: '100%' });
   const lower = document.createElement('div');
   set(lower, { display: 'flex', 'align-items': 'center', width: '100%', 'margin-top': '2px' });
-  pager.before(wrap);
+  if (pager) pager.before(wrap); else strip.prepend(wrap);
   wrap.append(line, box, lower);
-  pager.dataset.kdsTop = '1';
-  const shadow = pager.shadowRoot;
+  if (pager) pager.dataset.kdsTop = '1';
+  const shadow = pager && pager.shadowRoot;
   const total = document.createElement('span');
-  total.textContent = shadow ? shadow.querySelector('.total').textContent : '';
+  const summary = strip && strip.querySelector('.pagination-summary');
+  total.textContent = shadow ? shadow.querySelector('.total').textContent : summary ? summary.textContent.trim() : '';
+  if (summary) {
+    set(summary, { display: 'none' });
+    const pg = summary.closest('.pagination');
+    if (pg && !showsSomething(pg)) set(pg, { display: 'none' });
+  }
   set(total, { 'margin-left': 'auto', 'font-size': '11px', 'font-family': 'Verdana, sans-serif',
                'white-space': 'nowrap' });
   line.append(button);
@@ -1850,7 +1870,7 @@ function classicTopicOptions() {
     set(unread, { 'font-size': '11px', 'font-family': 'Verdana, sans-serif', 'white-space': 'nowrap' });
     lower.appendChild(unread);
   } else set(lower, { display: 'none' });
-  set(pager, { flex: '0 1 auto', margin: '0', width: 'auto', 'min-width': '0' });
+  if (pager) set(pager, { flex: '0 1 auto', margin: '0', width: 'auto', 'min-width': '0' });
   set(wrap, { width: '100%', margin: '4px 0', 'box-sizing': 'border-box' });
   // OPTIONS starts where ADD REPLY above it starts, and the pages end as far in from the right
   const inset = () => {
@@ -1878,20 +1898,21 @@ function classicTopicOptions() {
       'min-height': '0', height: 'auto', padding: '2px 4px', 'background-color': 'transparent',
       border: '0', 'box-shadow': 'none' }));
   }
+  classicSortButtons();
   // the post count and the pages stay together on the right (on a line of their own if they must)
   const right = document.createElement('div');
   set(right, { display: 'flex', 'align-items': 'center', gap: '8px', 'margin-left': 'auto', 'flex-wrap': 'nowrap' });
   set(total, { 'margin-left': '0' });
   // (2.37, the user's layout) with a First unread post link: OPTIONS + sort left and the post count right, then
   // First unread left and the pages right on the line under it; without one, all on one line, the pages far right
-  if (lower.firstChild) {
+  if (lower.firstChild && pager) {
     right.append(total);
     line.append(right);
     set(pager, { 'margin-left': 'auto' });
     set(lower, { gap: '8px', 'flex-wrap': 'wrap' });
     lower.append(pager);
   } else {
-    right.append(total, pager);
+    right.append(...[total, pager].filter(Boolean));
     line.append(right);
   }
   // the strip it came from: no space left over
@@ -11520,7 +11541,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.62</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.63</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -13306,6 +13327,11 @@ const pageElements = () => [...document.querySelectorAll('body *')]
 function paint(t, root) {
   (root ? [root, ...root.querySelectorAll('*')] : pageElements()).forEach(el => {
     if (el.tagName === 'MARK' || el.closest('.active') || el.dataset.kdsSpoil) return;
+    // (2.63) the sort box's Go button keeps the stylesheet's white on green
+    if (el.matches('.sort-tools .dropdown input[type="submit"]')) {
+      ['color', '-webkit-text-fill-color'].forEach(p => el.style.removeProperty(p));
+      return;
+    }
     // writing a poster put on their own background colour keeps the poster's colours
     if (el.closest('.content [style*="background"]')) return;
     if (el.dataset.kds)
@@ -13363,6 +13389,38 @@ function apply() {
     input, textarea, select
       { background:${t[1]} !important; }
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
+    /* (2.63) the sort button's box (Display / Sort by / Direction / Go) in the theme's colours, kept on the screen (not Retro: kept as it is) */
+  ` + (current === 'Retro' ? '' : `
+    body .sort-tools .dropdown:not(#x) { background:${t[1]} !important; border:1px solid ${t[3]}88 !important; border-radius:${current === 'Classic' || current === 'Retro' ? '0' : '10px'} !important;
+      box-shadow:0 6px 20px rgba(0,0,0,.35) !important; max-width:calc(100vw - 24px) !important; box-sizing:border-box !important; padding:0 !important; overflow:hidden !important; }
+    body .sort-tools .dropdown:not(#x) .pointer { display:none !important; }
+    body .sort-tools .dropdown:not(#x) .dropdown-contents, body .sort-tools .dropdown:not(#x) fieldset { background:transparent !important; border:0 !important;
+      box-shadow:none !important; margin:0 !important; max-width:none !important; width:auto !important; min-width:0 !important; padding:0 !important; box-sizing:border-box !important; }
+    body .sort-tools .dropdown:not(#x) fieldset { display:grid !important; grid-template-columns:auto minmax(0,1fr) !important; gap:8px 10px !important;
+      align-items:center !important; padding:12px !important; min-inline-size:0 !important; }
+    body .sort-tools .dropdown:not(#x) label { display:contents !important; color:${t[2]} !important; -webkit-text-fill-color:${t[2]} !important; font-weight:bold !important; }
+    body .sort-tools .dropdown:not(#x) select { width:100% !important; min-width:0 !important; margin:0 !important; background:${t[0].startsWith('#') ? t[0] : t[1]} !important;
+      color:${t[2]} !important; -webkit-text-fill-color:${t[2]} !important; border:1px solid ${t[3]}88 !important; border-radius:${current === 'Classic' || current === 'Retro' ? '0' : '6px'} !important;
+      padding:4px 6px !important; height:auto !important; }
+    body .sort-tools .dropdown:not(#x) hr { grid-column:1 / -1 !important; margin:2px 0 !important; border:0 !important; border-top:1px dashed ${t[3]}66 !important; }
+    body .sort-tools .dropdown:not(#x) input[type="submit"] { grid-column:1 / -1 !important; justify-self:center !important; min-width:90px !important; margin:0 !important;
+      background:${current === 'Midnight' ? t[3] : '#018749'} !important; color:${current === 'Midnight' ? '#111' : '#fff'} !important;
+      -webkit-text-fill-color:${current === 'Midnight' ? '#111' : '#fff'} !important; border:0 !important; border-radius:${current === 'Classic' || current === 'Retro' ? '0' : '6px'} !important;
+      font-weight:bold !important; padding:6px 14px !important; height:auto !important; min-height:0 !important; line-height:1.3 !important; }
+  `) + (current !== 'Classic' ? '' : `
+    /* Classic: the 2008 look, a green title bar over a grey box, Verdana, a raised Go */
+    body .sort-tools .dropdown:not(#x) { background:#e7e7e7 !important; border:1px solid #1e3a1e !important; box-shadow:2px 2px 6px rgba(0,0,0,.3) !important; }
+    body .sort-tools .dropdown:not(#x) .dropdown-contents::before { content:'Display Options'; display:block; background:#629d68; color:#fff; -webkit-text-fill-color:#fff;
+      font:bold 11px Verdana, sans-serif; letter-spacing:1px; padding:6px 8px; }
+    body .sort-tools .dropdown:not(#x) .dropdown-contents fieldset { padding:8px !important; gap:6px 8px !important; }
+    body .sort-tools .dropdown:not(#x) label { font:bold 11px Verdana, sans-serif !important; color:#003000 !important; -webkit-text-fill-color:#003000 !important; }
+    body .sort-tools .dropdown:not(#x) select { background:#fff !important; border:1px solid #999 !important; color:#000 !important; -webkit-text-fill-color:#000 !important;
+      font:11px Verdana, sans-serif !important; padding:2px 4px !important; }
+    body .sort-tools .dropdown:not(#x) hr { border-top:1px solid #c6d9a8 !important; }
+    body .sort-tools .dropdown:not(#x) input[type="submit"] { background:#4f7f4b linear-gradient(#7fae72, #4f7f4b 55%, #3c5a3c) !important; border:1px solid !important;
+      border-color:#a9cf9f #23391f #23391f #a9cf9f !important; font:bold 11px Verdana, sans-serif !important; padding:3px 14px !important; min-width:0 !important;
+      color:#fff !important; -webkit-text-fill-color:#fff !important; }
+  `) + `
     /* (2.62) the "See who reacted to this post" pop-up: a solid box in the theme's colours */
     body .like-count .like-user-list-background:not(#x) { background-color:rgba(0,0,0,.45) !important; }
     body .like-count .like-user-list:not(#x) { background:${t[1]} !important; border:1px solid ${t[3]}88 !important;
