@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.32
+// @version      2.33
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -2603,9 +2603,10 @@ function findMatchTitle() {
                  e.offsetHeight && size(e) >= 18)   // not the hidden copy inside post #1
     .sort((a, b) => size(b) - size(a) || a.textContent.length - b.textContent.length)[0];
 }
-const isRangers = team =>
-  /\b(rangers|huns?|sevco|zombies?)\b/i.test(team) &&
-  !/queen'?s park|qpr|cove|berwick|brora|new york|\bny\b|texas/i.test(team);
+// (2.33) the name on its own, not any club with Rangers in it: Carrick, Kilwinning, Enugu, Cove, Berwick, QPR, New York...
+// were all being matched. "FC", "The", "Glasgow" and a side's B / Women / Colts / U21 / Reserves are allowed round it.
+const isRangers = team => /^(the )?(glasgow )?(rangers|huns?|sevco|zombies?)( fc)?( (b|ii|colts|women|wfc|u ?\d\d|reserves))?( fc)?$/
+  .test((team || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim());
 
 // the forum's :carrot: smiley, always after Rangers / huns / sevco / zombies (posters add one; lists built from
 // the post's writing lose it)
@@ -2621,6 +2622,24 @@ function teamNodes(raw, carrot) {
   img.style.cssText = 'height:1.25em !important;width:auto !important;vertical-align:-0.3em !important;' +
     'margin:0 0 0 3px !important;border:0 !important;display:inline !important;max-width:none !important;';
   return [name, img];
+}
+
+// (2.33) a finished game Rangers didn't win (isRangers: not Cove, QPR, Queen's Park...; the other side not Rangers too)
+const huntsDropped = (home, away, hs, as) => {
+  const h = isRangers(home || ''), a = isRangers(away || '');
+  if (h === a || hs === '' || as === '' || hs == null || as == null) return false;
+  return h ? +hs <= +as : +as <= +hs;
+};
+// the forum's :lolhuns: smiley, the size of the carrot, after a team line
+function lolhunsImg() {
+  const img = document.createElement('img');
+  img.src = lolhunsUrl;
+  img.alt = ':lolhuns:';
+  img.title = 'Dropped points';
+  img.dataset.kdsLolhuns = '1';
+  img.style.cssText = 'height:1.4em !important;width:auto !important;vertical-align:-0.35em !important;' +
+    'margin:0 0 0 6px !important;border:0 !important;display:inline !important;max-width:none !important;';
+  return img;
 }
 
 // club crests (blue allowed, the user's choice): the user's own logos, else ESPN's team list for each league: one small reply per league
@@ -5016,6 +5035,11 @@ function buildFixtures(box, items) {
           g.pickTeams.textContent = '';
           g.pickTeams.append(...crestTeam(g.home, g.league, true), ' ' + hs + ' v ' + as + ' ', ...crestTeam(g.away, g.league, true));
         }
+        // (2.33) Rangers dropped points: a :lolhuns: after the finished game, in the list and in My picks
+        if (kind === 'done' && huntsDropped(g.home, g.away, hs, as)) {
+          line.append(lolhunsImg());
+          if (g.pickTeams) g.pickTeams.append(lolhunsImg());
+        }
       }
       const st = g.row.querySelector('.st');
       st.textContent = words + ' ›';
@@ -7380,7 +7404,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.32</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.33</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
