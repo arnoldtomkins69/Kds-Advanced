@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.66
+// @version      2.67
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -419,17 +419,22 @@ function addRetroBanner() {
 function fitBanner() {
   const img = document.querySelector('img[data-kds-retro]');
   if (!img) return;
+  // (2.67) every level looked at first, then changed (changing one before looking at the next made the browser work the page out each time)
   let atTop = true;
+  const levels = [];
   for (let el = img; el && el !== document.body; el = el.parentElement) {
-    for (let n = el.previousElementSibling; n; n = n.previousElementSibling)
+    for (let n = el.previousElementSibling; n && atTop; n = n.previousElementSibling)
       if (n.offsetHeight && getComputedStyle(n).position !== 'fixed' &&
           (n.innerText.trim() || n.querySelector('img, svg, input, button'))) atTop = false;
-    if (atTop) set(el, { 'margin-top': '0' });
+    levels.push([el, atTop]);
+  }
+  levels.forEach(([el, top]) => {
+    if (top) set(el, { 'margin-top': '0' });
     if (el !== img) {
       set(el, { overflow: 'visible' });
-      if (atTop) set(el, { 'padding-top': '0' });
+      if (top) set(el, { 'padding-top': '0' });
     }
-  }
+  });
   set(img, { 'margin-left': '0', 'margin-bottom': '0', 'max-width': 'none',
              'flex-shrink': '0', 'align-self': 'flex-start' });
   if (current === 'Classic' && wide()) {
@@ -1439,16 +1444,23 @@ function classicBottom() {
   box.append(chooser, trail, forums, radio);
   // when the links need more than one line, the lines get as near the same width as they can
   // (13 links: 7 and 6, not 8 and 5); worked out again when the screen turns
-  const balance = () => box.querySelectorAll('[data-kds-linkbar]').forEach(strip => {
+  // (2.67) both strips reset, then both measured, then both laid out (measuring one straight after laying out the other
+  // made the browser work the page out twice)
+  const balance = () => [...box.querySelectorAll('[data-kds-linkbar]')].map(strip => {
     strip.querySelectorAll('[data-kds-break]').forEach(b => b.remove());
     const links = [...strip.querySelectorAll(':scope > a')];
-    if (!links.length || !strip.offsetWidth) return;
     links.forEach(a => set(a, { 'flex-grow': '0' }));
+    return { strip, links };
+  }).map(m => {
+    const { strip, links } = m;
+    if (!links.length || !strip.offsetWidth) return null;
     const lead = strip.querySelector(':scope > strong');
     const cs = getComputedStyle(strip);
-    const room = strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) -
+    m.room = strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) -
       (lead ? lead.offsetWidth : 0) - 1;
-    const widths = links.map(a => a.getBoundingClientRect().width);
+    m.widths = links.map(a => a.getBoundingClientRect().width);
+    return m;
+  }).filter(Boolean).forEach(({ strip, links, room, widths }) => {
     const total = widths.reduce((x, y) => x + y, 0);
     let rows = [links.length];
     for (let lines = Math.ceil(total / room); lines > 1 && lines <= links.length; lines++) {
@@ -1477,7 +1489,10 @@ function classicBottom() {
   });
   requestAnimationFrame(balance);
   setTimeout(balance, 800);
-  window.addEventListener('resize', () => { clearTimeout(balance.t); balance.t = setTimeout(balance, 200); });
+  // (2.67) only when the width changes: on a phone the address bar sliding in and out while scrolling is a resize too
+  let balanceW = innerWidth;
+  window.addEventListener('resize', () => { if (innerWidth === balanceW) return; balanceW = innerWidth;
+    clearTimeout(balance.t); balance.t = setTimeout(balance, 200); });
   // after the page's own content (the wrapper round it lays its parts out in its own order)
   const body = document.querySelector('#page-body');
   const footer = document.querySelector('footer#footer, footer.site-footer');
@@ -1488,6 +1503,13 @@ function classicBottom() {
 
 // the strip above the topic list (New Topic, Subscribe, search, topic count) tidied onto one neat line
 function classicActionBar() {
+  // (2.67) which bits are hidden, read before anything is changed: reading each straight after the changes before it made
+  // the browser work the whole page out again each time (12 times a load on the Celtic forum)
+  const none = new Map();
+  document.querySelectorAll('.action-bar .pagination, .action-bar .pagination > .viewforum-mark-actions, ' +
+    '.action-bar .pagination > .viewforum-topic-count, .action-bar .pagination > .viewforum-mark-actions > *, ' +
+    '.action-bar .pagination .viewforum-mark-actions a').forEach(el => none.set(el, getComputedStyle(el).display === 'none'));
+  const hidden = el => none.has(el) ? none.get(el) : getComputedStyle(el).display === 'none';
   // only the topic lists' strips (threads have their own); the bottom one is laid out like the top,
   // its page numbers first, straight under the list
   document.querySelectorAll('.action-bar.bar-top, .action-bar.bar-bottom').forEach(barTop => {
@@ -1552,7 +1574,7 @@ function classicActionBar() {
     });
     // "Mark topics read • 46974 topics" and the page numbers on one line underneath
     barTop.querySelectorAll('.pagination').forEach(p => {
-      if (getComputedStyle(p).display === 'none') return;
+      if (hidden(p)) return;
       // overflow shown: the forum's strip hides what sticks out, which cut the Jump to page box in half
       set(p, { 'flex-basis': '100%', 'font-size': '11px', margin: '0', padding: '0', 'min-height': '0', overflow: 'visible',
                display: 'flex', 'flex-wrap': 'wrap', 'align-items': 'center', 'justify-content': 'flex-end',
@@ -1561,7 +1583,7 @@ function classicActionBar() {
       p.querySelectorAll(':scope > .viewforum-mark-actions, :scope > .viewforum-topic-count, ' +
                          ':scope > .viewforum-mark-actions > *').forEach(el => {
         // left alone if hidden (the "Hide Mark topics read" setting)
-        if (getComputedStyle(el).display === 'none') return;
+        if (hidden(el)) return;
         set(el, { display: 'inline', 'font-size': '11px', margin: '0', padding: '0', float: 'none',
                   position: 'static', flex: '0 1 auto', width: 'auto', height: 'auto', 'min-height': '0',
                   'line-height': '1.4' });
@@ -1576,7 +1598,7 @@ function classicActionBar() {
       });
       const sep = p.querySelector('.viewforum-count-sep');
       const mark = p.querySelector('.viewforum-mark-actions a.mark, .viewforum-mark-actions a');
-      if (sep && mark && !cfg.hideMarkRead && getComputedStyle(mark).display !== 'none' &&
+      if (sep && mark && !cfg.hideMarkRead && !hidden(mark) &&
           !p.querySelector('[data-kds-pgroup]'))
         set(sep, { display: 'inline', margin: '0 4px' });
       // the page numbers below, as small text links like the old board's
@@ -1887,7 +1909,8 @@ function classicTopicOptions() {
   requestAnimationFrame(inset);
   setTimeout(inset, 800);
   setTimeout(inset, 2500);
-  addEventListener('resize', inset);
+  let insetW = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== insetW) { insetW = innerWidth; inset(); } });
   // the pages sit right above the first post
   const firstPost = document.querySelector('div.post');
   if (firstPost) set(firstPost, { 'margin-top': '6px' });
@@ -11558,7 +11581,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.66</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.67</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
