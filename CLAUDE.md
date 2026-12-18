@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.41. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.42. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -61,6 +61,27 @@ Current version: 2.41. I use Violentmonkey on an Android phone, sometimes with t
   ~20KB gzipped; date ranges give 400), newest first, this season only (season.year), until every table team has 5 (at most 6
   months); kept 30 min in sessionStorage kdsForm. ESPN standings have no form. Not in the scoreboard's Table tab. Saved replies
   espn/sco.1_2026MM.json and uefa.europa_2026MM.json (08-12; render.js serves <league>_<dates>.json).
+- Rangers watch (2.42, rangersWatch / rangersCard, setting rangersWatch, "Test Rangers watch"): celticSched(kind, fresh, team) now takes an
+  ESPN team id (256 Celtic -> sessionStorage kdsCeltic, 257 Rangers -> kdsRangers). Every page, every 60s: a Rangers game that kicked
+  off in the last 4h is looked up (findScore, else the schedule's score); once finished, a draw / defeat gets one goalCard (kind lol,
+  img lolhunsUrl, 15s): "<swapped Rangers> drop points!" / "lose!", the score, Draw / Defeat · competition; a win is only noted.
+  kdsGoalSeen 'r' + id. goalCard takes img (a picture in place of the icon). ⚽ Fixtures board: a line under "Last 5" with Rangers'
+  game on now or last result this week (score pill W D L, v / at opponent, day) and :lolhuns: on a draw / defeat. Saved replies
+  espn/soccer-all_team257_schedule.json / _fixtures.json.
+- Reply drafts (2.42, replyDrafts / draftKey / editorOf, setting drafts): form#postform and form#qr_postform (textarea[name=message]);
+  the forum's editor is jQuery SCEditor in WYSIWYG mode (iframe#editor over the hidden textarea, jquery.sceditor.bbcode.min.js), read
+  and written with $(textarea).sceditor('instance').val(), else the textarea. Every 3s a changed, non-empty text (not the prefilled
+  quote) goes to localStorage kdsDrafts {key: {text, subject, at}} (newest 20; offered for two weeks); keys reply-t<thread> (Fast
+  Reply uses 'reply-' + threadId, threadId is 't123', so the two share it), quote-p, edit-p, post-f. A kept draft that differs from
+  the box shows an amber bar above it (data-kds-draftbar): "📝 Unsent draft from 2h ago: "…"" + Put it back / Throw away. Submit
+  or emptying a box that was typed in drops the draft. Real SCEditor not tested (saved pages have no forum JS).
+- Mentions (2.42, openMentions / mentionsSearch / mentionsFromPost, setting mentions): ☰ "💬 Mentions (n)" (n new). Items from
+  quoteAlerts (posts quoting me seen in threads: q, read) and the forum's search for my name (search.php?keywords=<name>&sr=posts...,
+  .search-results-posts li.row: .postrow-topictitle a.topictitle (?p=), .search-result-author-inline .username, .timespan title,
+  .search-result-content.shRt_c snippet; my own posts dropped), at most every 30 min (8s after a page loads) or "Check now";
+  localStorage kdsMentions {at, seen, items [{p, title, who, when, text, url, q, read}]} newest 40; seen = newest post id when
+  the list was last opened (the first search ever counts as seen). White panel like 📍 Pinned: NEW (amber) / QUOTES YOU tags.
+  Search parsing checked with Kds-Test-Pages search1 (a "larsson" search) fed in as the reply.
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -421,7 +442,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40 and 2.41
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41 and 2.42
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -817,3 +838,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   11px bold #003000. Checked on reply2 with the editor's tool row pasted in from the "as shown" half (scratch reply2x), and reply1.
 2.41: head to head tab under the scoreboard (last meetings, both teams' form); line-ups alert card when Celtic's team is
   announced; live / full-time scores beside Celtic match threads in topic lists; Form column (last five) in 📊 Table.
+2.42: Rangers watch (a card with :lolhuns: when they drop points, their latest on the ⚽ Fixtures board); reply drafts kept and
+  offered back; ☰ 💬 Mentions (posts quoting or naming me).

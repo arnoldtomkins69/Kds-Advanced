@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.41
+// @version      2.42
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -210,7 +210,10 @@ const cfg = Object.assign({
   goalCeltic: true,     // pop-up when Celtic score (or concede) and at full time
   goalPicks: true,      // pop-up for goals and bets coming in in my starred games
   goalBuzz: true,       // buzz the phone with them
-  topicScores: true,    // (2.41) live / full-time score beside Celtic match threads in topic lists
+  topicScores: true,
+  rangersWatch: true,   // (2.42) a card when Rangers drop points (draw or defeat), with :lolhuns:
+  drafts: true,         // (2.42) keep what I'm writing in the reply boxes and offer it back
+  mentions: true,       // (2.42) ☰ Mentions: posts quoting or naming me (forum search every 30 min)    // (2.41) live / full-time score beside Celtic match threads in topic lists
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -4027,17 +4030,20 @@ const celticComp = (slug, name) => (celticComps.find(([re]) => re.test(slug || '
 const celticWait = {};
 // the round, when it says more than the competition (not "First Phase", "League Phase" or a friendly's "2026 Club Friendly")
 const celticRound = g => g.round && !/^(first phase|second phase|regular season|league phase)$|friendly/i.test(g.round) ? g.round : '';
-function celticSched(kind, fresh) {
-  const all = JSON.parse(sessionStorage.getItem('kdsCeltic') || '{}');
+// (2.42) team: ESPN id, 256 Celtic (sessionStorage kdsCeltic), 257 Rangers (kdsRangers, the Rangers watch)
+function celticSched(kind, fresh, team) {
+  team = team || '256';
+  const store = team === '256' ? 'kdsCeltic' : 'kdsRangers', wk = kind + team;
+  const all = JSON.parse(sessionStorage.getItem(store) || '{}');
   const kept = all[kind];
   if (!fresh && kept && Date.now() - kept.at < 10 * 6e4) return Promise.resolve(kept);
-  if (celticWait[kind]) return celticWait[kind];
-  return (celticWait[kind] = fetch(celticSchedUrl + (kind === 'fx' ? '?fixture=true' : '')).then(r => r.ok ? r.json() : null).then(d => {
-    delete celticWait[kind];
+  if (celticWait[wk]) return celticWait[wk];
+  return (celticWait[wk] = fetch(espnBase + 'all/teams/' + team + '/schedule' + (kind === 'fx' ? '?fixture=true' : '')).then(r => r.ok ? r.json() : null).then(d => {
+    delete celticWait[wk];
     if (!d) return kept || null;
     const games = (d.events || []).map(e => {
       const c = (e.competitions || [])[0] || {};
-      const us = (c.competitors || []).find(x => String((x.team || {}).id) === '256');
+      const us = (c.competitors || []).find(x => String((x.team || {}).id) === team);
       const them = (c.competitors || []).find(x => x !== us);
       if (!us || !them) return null;
       const st = (c.status || e.status || {});
@@ -4051,9 +4057,9 @@ function celticSched(kind, fresh) {
         venue: ((c.venue || {}).fullName || ''), note: ((c.notes || [])[0] || {}).text || '' };
     }).filter(Boolean);
     const t = { at: Date.now(), season: (d.season || {}).displayName || '', games };
-    try { all[kind] = t; sessionStorage.setItem('kdsCeltic', JSON.stringify(all)); } catch (e) { /* full: not kept */ }
+    try { all[kind] = t; sessionStorage.setItem(store, JSON.stringify(all)); } catch (e) { /* full: not kept */ }
     return t;
-  }).catch(() => { delete celticWait[kind]; return kept || null; }));
+  }).catch(() => { delete celticWait[wk]; return kept || null; }));
 }
 // W / D / L for a finished game (a shoot-out or extra time decides it: ESPN marks the winner)
 const celticWdl = g => g.won ? 'W' : g.lost ? 'L' : (Number(g.us) > Number(g.them) ? 'W' : Number(g.us) < Number(g.them) ? 'L' : 'D');
@@ -4084,6 +4090,7 @@ const celticCss = `
       .form { display:flex; justify-content:center; align-items:center; gap:4px; margin:10px 0 0; font-size:11px; color:var(--k-muted);
         -webkit-text-fill-color:var(--k-muted); }
       .form .r { margin:0; }
+      .form.rl { margin-top:6px; flex-wrap:wrap; }
       .r { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; line-height:1; border-radius:4px; font:bold 11px sans-serif;
         color:#FFF; -webkit-text-fill-color:#FFF; padding:0 4px; box-sizing:border-box; }
       .r.W { background:#01874A; } .r.D { background:#9a7a14; } .r.L { background:#b3392f; }
@@ -4188,7 +4195,7 @@ function openCeltic() {
   q('.x').onclick = close;
   q('.back').addEventListener('click', e => { if (e.target === q('.back')) close(); });
   const st = load('kdsCelticPick', { tab: 'fx', comp: '' });
-  let fx = null, res = null;
+  let fx = null, res = null, rg = null;
   const crestOf = (name, league, big) => {
     const c = cfg.crests ? crestImg(name, league, big) : [];
     if (c.length) return c[0];
@@ -4241,6 +4248,22 @@ function openCeltic() {
         r.title = (g.home ? 'Celtic ' + g.us + '-' + g.them + ' ' + swapText(g.opp) : swapText(g.opp) + ' ' + g.them + '-' + g.us + ' Celtic');
         f.append(r); });
       top.append(f);
+    }
+    // (2.42) Rangers watch: their game on now, or their last result in the past week (:lolhuns: if they dropped points)
+    const rgame = rg && rangersGames(rg[0], rg[1]).filter(g => g.state === 'in' || (g.state === 'post' && g.start > Date.now() - 7 * 864e5))
+      .sort((a, b) => b.start - a.start)[0];
+    if (rgame && rgame.us !== '') {
+      const l = document.createElement('div');
+      l.className = 'form rl';
+      const x = rgame.state === 'in' ? '' : celticWdl(rgame);
+      const w = celticWhen(rgame.start);
+      l.append(swapText('Rangers') + ':');
+      const r = document.createElement('span');
+      r.className = 'r ' + (x || 'ko');
+      r.textContent = rgame.us + '-' + rgame.them;
+      l.append(r, (rgame.home ? 'v ' : 'at ') + swapText(rgame.opp) + ' · ' + (rgame.state === 'in' ? '● ' + (rgame.detail || rgame.clock) : w.wd + ' ' + w.day + ' ' + w.mon));
+      if (x === 'D' || x === 'L') { const i = lolhunsImg(); i.style.setProperty('height', '20px', 'important'); i.style.setProperty('vertical-align', 'middle', 'important'); l.append(i); }
+      top.append(l);
     }
   };
   // Squad: every player's apps, goals, assists and cards in the competition picked (All: added up), sorted by a
@@ -4379,9 +4402,10 @@ function openCeltic() {
   const draw = () => { if (host.isConnected) { drawTop(); drawList(); } };
   root.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.t; save('kdsCelticPick', st); drawList(); });
   // a game on now, or kicking off soon: asked again every minute while the board is open
-  const tick = fresh => Promise.all([celticSched('fx', fresh), celticSched('res', fresh)]).then(([a, b]) => {
+  const tick = fresh => Promise.all([celticSched('fx', fresh), celticSched('res', fresh),
+    cfg.rangersWatch ? Promise.all([celticSched('fx', fresh, '257'), celticSched('res', fresh, '257')]) : null]).then(([a, b, c]) => {
     if (!host.isConnected) return;
-    fx = a || fx; res = b || res;
+    fx = a || fx; res = b || res; rg = c || rg;
     draw();
     const hot = games().some(g => g.state === 'in' || (g.state === 'pre' && Math.abs(g.start - Date.now()) < 20 * 6e4));
     clearTimeout(timer);
@@ -4927,6 +4951,7 @@ function quoteAlerts() {
     const heads = [...post.querySelectorAll('blockquote cite, blockquote [data-kds-qhead]')];
     if (!heads.some(h => who.test(h.textContent))) return;
     post.dataset.kdsQuoted = '1';
+    mentionsFromPost(post);
   });
   document.querySelectorAll('div.post[data-kds-quoted]').forEach(post => {
     set(post, { outline: '2px solid #d99a00', 'outline-offset': '-2px' });
@@ -5998,6 +6023,7 @@ const goalCss = `
   .card.us { border-color:#3fd46b; background:#0e2a17; }
   .card.them { border-color:#b3392f; background:#1e1210; }
   .card.won { border-color:#3fd46b; } .card.lost { border-color:#d9473b; }
+  .card.lol { border-color:#ffd966; background:#1d1a0c; }
   .card.out { animation:lift .3s ease-in forwards; }
   .ic { flex:none; width:30px; text-align:center; font-size:24px; line-height:1; }
   .tx { min-width:0; flex:1; }
@@ -6028,7 +6054,7 @@ function goalPlace(stack) {
   put('left', (vv.offsetLeft + (vv.width - Math.min(420, vv.width / k - 16) * k) / 2) + 'px');
   put('top', (vv.offsetTop + 8 * k) + 'px');
 }
-function goalCard({ kind, icon, head, line, small, url, body, wait }) {
+function goalCard({ kind, icon, img, head, line, small, url, body, wait }) {
   let host = document.querySelector('kds-goal');
   if (!host) {
     host = document.createElement('kds-goal');
@@ -6044,7 +6070,8 @@ function goalCard({ kind, icon, head, line, small, url, body, wait }) {
   card.className = 'card ' + (kind || '');
   card.innerHTML = `<span class="ic"></span><div class="tx"><div class="hd"></div><div class="ln"></div>${small ? '<div class="sm"></div>' : ''}` +
     (body ? `<div class="bd">${body}</div>` : '') + `</div>`;
-  card.querySelector('.ic').textContent = icon || '⚽';
+  if (img) { const i = document.createElement('img'); i.src = img; i.alt = ''; i.style.cssText = 'width:30px;height:auto;display:block;';
+    card.querySelector('.ic').append(i); } else card.querySelector('.ic').textContent = icon || '⚽';
   card.querySelector('.hd').textContent = head;
   card.querySelector('.ln').innerHTML = line;   // built from moreEsc'd parts
   if (small) card.querySelector('.sm').textContent = small;
@@ -6223,6 +6250,266 @@ function topicScores() {
   };
   run();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); run(); } });
+}
+
+// ---------- Rangers watch (2.42) ----------
+// Rangers' games from ESPN's team schedule (id 257, the same feed as Celtic's, kept 10 min in sessionStorage kdsRangers).
+// A game that kicked off in the last 4 hours is looked up (findScore: BBC, then ESPN; else the schedule's own score) and once
+// it's finished, a draw or a defeat gets one card with the forum's :lolhuns: (a win is just noted). kdsGoalSeen 'r' + id.
+function rangersCard({ home, away, hs, as, comp }) {
+  const rh = isRangers(home), us = rh ? +hs : +as, them = rh ? +as : +hs;
+  goalCard({ kind: 'lol', img: lolhunsUrl, head: swapText('Rangers') + (us < them ? ' lose!' : ' drop points!'), wait: 15000,
+    line: goalLine(swapText(home), swapText(away), hs, as, ''), small: (us < them ? 'Defeat' : 'Draw') + (comp ? ' · ' + comp : '') });
+}
+const rangersGames = (fx, res) => {
+  const seen = {};
+  [...(fx ? fx.games : []), ...(res ? res.games : [])].forEach(g => { if (!seen[g.id] || g.state === 'in') seen[g.id] = g; });
+  return Object.values(seen);
+};
+let rangersBusy = false;
+async function rangersWatch() {
+  if (!cfg.rangersWatch || document.hidden || rangersBusy) return;
+  rangersBusy = true;
+  try {
+    const [fx, res] = await Promise.all([celticSched('fx', false, '257'), celticSched('res', false, '257')]);
+    const now = Date.now();
+    for (const g of rangersGames(fx, res)) {
+      if (!g.timeValid || g.start > now + 6e4 || g.start < now - 4 * 36e5 || load('kdsGoalSeen', {})['r' + g.id]) continue;
+      const home = g.home ? 'Rangers' : g.opp, away = g.home ? g.opp : 'Rangers';
+      let words = null;
+      try { const f = await findScore(home, away, g.start, espnDates(g.start), [g.league]); words = f && espnWords(f); }
+      catch (e) { /* the schedule's own below */ }
+      let hs, as;
+      if (words && words[1] === 'done' && words[2] != null && words[2] !== '') [hs, as] = [words[2], words[3]];
+      else if (!words && g.state === 'post' && g.us !== '') [hs, as] = g.home ? [g.us, g.them] : [g.them, g.us];
+      else continue;
+      if (words && /postpon|cancel|abandon|suspend/i.test(words[0])) continue;
+      const seen = load('kdsGoalSeen', {});
+      seen['r' + g.id] = { at: now };
+      save('kdsGoalSeen', seen);
+      const us = g.home ? +hs : +as, them = g.home ? +as : +hs;
+      if (us <= them) rangersCard({ home, away, hs, as, comp: g.comp });
+    }
+  } finally { rangersBusy = false; }
+}
+
+// ---------- Reply drafts (2.42) ----------
+// Whatever I'm writing in the full editor (posting.php: reply, quote, new topic, edit) or Fast Reply is kept every 3s in
+// localStorage kdsDrafts {key: {text, subject, at}} (newest 20, two weeks): key reply-t<thread> (Fast Reply and the full
+// editor share it), quote-p<post>, post-f<forum>, edit-p<post>. Opening the box again with a draft that differs from what's
+// in it shows "📝 Unsent draft from 2h ago · Put it back · Throw away". Sending the form, or emptying the box, drops it.
+// The forum's editor is jQuery SCEditor (an iframe over the hidden textarea): read / written with its own val().
+function draftKey(form) {
+  const u = new URLSearchParams(location.search);
+  if (form.id === 'qr_postform') return threadId ? 'reply-' + threadId : '';   // threadId is 't123'
+  const mode = u.get('mode') || '';
+  if ((mode === 'reply' || mode === 'bump') && u.get('t')) return 'reply-t' + u.get('t');
+  if ((mode === 'quote' || mode === 'edit') && u.get('p')) return mode + '-p' + u.get('p');
+  if (mode === 'post' && u.get('f')) return 'post-f' + u.get('f');
+  return '';
+}
+function editorOf(ta) {
+  try {
+    const $ = window.jQuery;
+    const inst = $ && $.fn && $.fn.sceditor && $(ta).sceditor('instance');
+    if (inst && typeof inst.val === 'function') return { get: () => inst.val(), put: v => inst.val(v) };
+  } catch (e) { /* no editor: the textarea itself */ }
+  return { get: () => ta.value, put: v => { ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true })); } };
+}
+function replyDrafts() {
+  if (!cfg.drafts) return;
+  document.querySelectorAll('form#postform, form#qr_postform').forEach(form => {
+    if (form.dataset.kdsDraft) return;
+    const ta = form.querySelector('textarea[name="message"]');
+    const key = ta && draftKey(form);
+    if (!key) return;
+    form.dataset.kdsDraft = '1';
+    const subj = form.querySelector('input[name="subject"]');
+    const all = () => load('kdsDrafts', {});
+    const drop = () => { const d = all(); if (d[key]) { delete d[key]; save('kdsDrafts', d); } };
+    form.addEventListener('submit', drop);
+    // the forum's editor is built a moment after the page: wait for it before reading what's in the box
+    setTimeout(() => {
+      const ed = editorOf(ta);
+      const start = ed.get() || '';
+      let last = start, typed = false, offer = null;
+      const kept = all()[key];
+      if (kept && kept.text && kept.text.trim() !== start.trim() && Date.now() - kept.at < 14 * 864e5) {
+        offer = document.createElement('div');
+        offer.dataset.kdsDraftbar = '1';
+        const mins = Math.round((Date.now() - kept.at) / 6e4);
+        const when = mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : mins < 1440 ? Math.floor(mins / 60) + 'h ago' : Math.floor(mins / 1440) + 'd ago';
+        const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn;
+          set(b, { margin: '4px 8px 0 0', padding: '2px 10px', border: '1px solid #8a6200', 'border-radius': current === 'Classic' ? '0' : '10px',
+            background: '#fff', color: '#000', '-webkit-text-fill-color': '#000', font: 'bold 12px sans-serif', cursor: 'pointer' }); return b; };
+        const words = document.createElement('span');
+        words.style.display = 'block';
+        words.textContent = '📝 Unsent draft from ' + when + ': "' + kept.text.replace(/\s+/g, ' ').slice(0, 60) + (kept.text.length > 60 ? '…' : '') + '"';
+        offer.append(words, btn('Put it back', () => { ed.put(kept.text); if (subj && kept.subject && !subj.value) subj.value = kept.subject;
+          last = kept.text; typed = true; offer.remove(); offer = null; }),
+          btn('Throw away', () => { drop(); offer.remove(); offer = null; }));
+        set(offer, { display: 'block', margin: '0 0 6px', padding: '6px 8px', background: '#fff4cc', border: '1px solid #d99a00',
+          color: '#000', '-webkit-text-fill-color': '#000', font: '12px sans-serif', 'line-height': '1.8', 'border-radius': current === 'Classic' ? '0' : '8px' });
+        const spot = ta.closest('.message-box') || ta.parentNode;
+        spot.parentNode.insertBefore(offer, spot);
+      }
+      setInterval(() => {
+        if (document.hidden || !form.isConnected) return;
+        let text;
+        try { text = ed.get() || ''; } catch (e) { return; }
+        if (text === last) return;
+        last = text;
+        if (!text.trim() || text.trim() === start.trim()) { if (typed && !offer) drop(); return; }
+        typed = true;
+        const d = all();
+        d[key] = { text, subject: subj ? subj.value : '', at: Date.now() };
+        const keys = Object.keys(d).sort((a, b) => d[b].at - d[a].at);
+        keys.slice(20).forEach(k => delete d[k]);
+        save('kdsDrafts', d);
+        if (offer) { offer.remove(); offer = null; }
+      }, 3000);
+    }, 1500);
+  });
+}
+
+// ---------- Mentions (2.42) ----------
+// ☰ "💬 Mentions": posts quoting me that I've seen in threads (quoteAlerts), plus a forum search for my name (search.php,
+// posts, newest first; my own posts left out) at most every 30 min in the background and on "Check now". Kept in localStorage
+// kdsMentions {at, seen, items: [{p, title, who, when, text, url, q}]} (newest 40); seen = the newest post id when the list
+// was last opened, so newer ones are marked New and counted on the ☰ button.
+const mentionsLoad = () => Object.assign({ at: 0, seen: 0, items: [] }, load('kdsMentions', {}));
+function mentionsAdd(items) {
+  const m = mentionsLoad();
+  items.forEach(it => {
+    const old = m.items.find(x => x.p === it.p);
+    if (old) { if (it.q) old.q = true; return; }
+    m.items.push(it);
+  });
+  m.items.sort((a, b) => b.p - a.p);
+  m.items = m.items.slice(0, 40);
+  save('kdsMentions', m);
+  mentionsCount();
+}
+let mentionsBtn = null;
+function mentionsCount() {
+  if (!mentionsBtn) return;
+  const m = mentionsLoad();
+  const n = m.items.filter(x => x.p > m.seen && !x.read).length;
+  mentionsBtn.textContent = '💬 Mentions' + (n ? ' (' + n + ')' : '');
+}
+async function mentionsSearch(force) {
+  const me = myName();
+  if (!cfg.mentions || !me || me.length < 3) return 'name';
+  const m = mentionsLoad();
+  if (!force && Date.now() - m.at < 30 * 6e4) return 'wait';
+  m.at = Date.now();
+  save('kdsMentions', m);
+  const url = '/search.php?keywords=' + encodeURIComponent(me) + '&terms=all&author=&sc=1&sf=all&sr=posts&sk=t&sd=d&st=0&ch=300&t=0&submit=Search';
+  const html = await fetch(url, { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').catch(() => '');
+  const doc = new DOMParser().parseFromString(html || '', 'text/html');
+  const rows = [...doc.querySelectorAll('.search-results-posts li.row')];
+  if (!rows.length) return doc.querySelector('.search-results-posts') ? 'none' : 'failed';
+  const first = !mentionsLoad().seen;
+  mentionsAdd(rows.map(row => {
+    const a = row.querySelector('.postrow-topictitle a.topictitle') || row.querySelector('a.topictitle');
+    const who = row.querySelector('.search-result-author-inline .username') || row.querySelector('.username');
+    const p = a && +((a.getAttribute('href') || '').match(/[?&]p=(\d+)/) || [])[1];
+    if (!p || !who || who.textContent.trim().toLowerCase() === me.toLowerCase()) return null;
+    const time = row.querySelector('.search-result-author-inline ~ .topiclist-byline-time .timespan, .timespan');
+    const raw = tidy((row.querySelector('.search-result-content.shRt_c') || {}).textContent || '');
+    const text = raw.replace(/^\.\.\.\s*|\s*\.\.\.$/g, '');
+    const cut = /\.\.\.$/.test(raw) || text.length > 220;
+    return { p, title: tidy(a.textContent), who: who.textContent.trim(), when: time ? (time.getAttribute('title') || time.textContent).trim() : '',
+      text: text.slice(0, 220) + (cut ? '…' : ''), url: '/viewtopic.php?p=' + p + '#p' + p };
+  }).filter(Boolean));
+  // the first search ever: what it finds is old news, only later ones count as new
+  if (first) { const m2 = mentionsLoad(); m2.seen = Math.max(0, ...m2.items.map(x => x.p)); save('kdsMentions', m2); mentionsCount(); }
+  return 'ok';
+}
+// a post quoting me, seen in a thread: onto the list (and already seen)
+function mentionsFromPost(post) {
+  if (!cfg.mentions) return;
+  const p = +((post.id || '').match(/\d+/) || [])[0];
+  if (!p) return;
+  const who = post.querySelector('dl.postprofile .username') || post.querySelector('.username');
+  const body = (post.querySelector('.content') || post).cloneNode(true);
+  body.querySelectorAll('blockquote, kds-fixtures, script, style').forEach(x => x.remove());
+  const time = post.querySelector('time[datetime]');
+  const title = document.querySelector('h2.topic-title');
+  mentionsAdd([{ p, q: true, title: title ? tidy(title.textContent) : '', who: who ? who.textContent.trim() : '',
+    when: time ? new Date(time.getAttribute('datetime')).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '',
+    text: tidy(body.textContent).slice(0, 220), url: '/viewtopic.php?p=' + p + '#p' + p, read: true }]);
+}
+function openMentions() {
+  document.querySelectorAll('kds-mentions').forEach(x => x.remove());
+  const host = document.createElement('kds-mentions');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; }
+      .panel { background:#fff; color:#000; -webkit-text-fill-color:#000; border:3px solid #018749; border-radius:14px; padding:14px;
+        font:15px sans-serif; max-width:640px; margin:0 auto; }
+      .item { display:block; width:100%; text-align:left; margin-bottom:8px; padding:8px 10px; border-radius:10px; border:2px solid #018749;
+        background:#fff; color:#000; -webkit-text-fill-color:#000; font:14px sans-serif; cursor:pointer; }
+      .item.new { border-color:#d99a00; background:#fff8e1; }
+      .item b { display:block; }
+      .item .by { font-size:12px; color:#444; -webkit-text-fill-color:#444; margin:2px 0; }
+      .item .tx { font-size:13px; color:#222; -webkit-text-fill-color:#222; }
+      .tag { display:inline-block; font:bold 10px sans-serif; padding:0 5px; border-radius:6px; background:#d99a00; color:#000;
+        -webkit-text-fill-color:#000; margin-right:5px; vertical-align:1px; }
+      .tag.q { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
+      .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+      .row button { padding:10px; border-radius:10px; border:2px solid #018749; background:#fff; color:#000; -webkit-text-fill-color:#000; font-size:14px; }
+      .msg { font-size:13px; color:#444; -webkit-text-fill-color:#444; margin:6px 0 10px; }
+    </style>
+    <div class="back"><div class="panel">
+      <b>💬 Mentions</b><div class="msg" id="msg"></div><div id="list"></div>
+      <div class="row"><button id="check">Check now</button><button id="clear">Clear list</button><button id="close">Close</button></div>
+    </div></div>`;
+  const q = id => root.getElementById(id);
+  const m0 = mentionsLoad();
+  const seenBefore = m0.seen;
+  const draw = () => {
+    const m = mentionsLoad();
+    const list = q('list');
+    list.textContent = '';
+    if (!myName()) q('msg').textContent = 'Log in to the forum to look for posts that mention you.';
+    else q('msg').textContent = 'Posts quoting you, or with "' + myName() + '" in them' + (m.at ? ' · searched ' +
+      new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') + '.';
+    if (!m.items.length) { const e = document.createElement('div'); e.className = 'msg'; e.textContent = 'Nothing yet.'; list.append(e); }
+    m.items.forEach(it => {
+      const b = document.createElement('button');
+      b.className = 'item' + (it.p > seenBefore && !it.read ? ' new' : '');
+      b.innerHTML = '<b></b><div class="by"></div><div class="tx"></div>';
+      b.querySelector('b').textContent = swapText(it.title || 'A post');
+      b.querySelector('.by').innerHTML = (it.p > seenBefore && !it.read ? '<span class="tag">NEW</span>' : '') +
+        (it.q ? '<span class="tag q">QUOTES YOU</span>' : '');
+      b.querySelector('.by').append(it.who + (it.when ? ' · ' + it.when : ''));
+      b.querySelector('.tx').textContent = swapText(it.text || '');
+      b.onclick = () => { location.href = it.url; };
+      list.append(b);
+    });
+  };
+  const close = () => host.remove();
+  q('close').onclick = close;
+  root.querySelector('.back').addEventListener('click', e => { if (e.target === root.querySelector('.back')) close(); });
+  q('check').onclick = async () => {
+    q('check').disabled = true;
+    q('msg').textContent = 'Searching…';
+    const r = await mentionsSearch(true);
+    draw();
+    if (r === 'failed') q('msg').textContent = 'The forum\'s search didn\'t answer (it allows a search every so often). Try again in a minute.';
+    if (r === 'name') q('msg').textContent = 'Your forum name is too short for the forum\'s search (3 letters or more).';
+    q('check').disabled = false;
+  };
+  q('clear').onclick = () => { const m = mentionsLoad(); m.items = []; save('kdsMentions', m); draw(); mentionsCount(); };
+  draw();
+  // opened: everything on the list now counts as seen
+  const m = mentionsLoad();
+  m.seen = Math.max(m.seen, ...m.items.map(x => x.p), 0);
+  save('kdsMentions', m);
+  mentionsCount();
+  document.body.appendChild(host);
 }
 
 // ---------- Line-ups alert (2.41) ----------
@@ -8029,7 +8316,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.41</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.42</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8062,6 +8349,10 @@ function openSettings() {
         <button id="testGoal">Test goal alert</button>
         <label class="check"><input type="checkbox" id="goalLineups"> Line-ups alert: Celtic's team when it's announced, about an hour before kick-off</label>
         <button id="testLineups">Test line-ups alert</button>
+        <label class="check"><input type="checkbox" id="rangersWatch"> Rangers watch: a card when they drop points (draw or defeat)</label>
+        <button id="testRangers">Test Rangers watch</button>
+        <label class="check"><input type="checkbox" id="drafts"> Keep what I'm writing in reply boxes and offer it back if the page closes</label>
+        <label class="check"><input type="checkbox" id="mentions"> Mentions: look for posts quoting or naming me (forum search every 30 min)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
         <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -8120,7 +8411,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -8269,6 +8560,7 @@ function openSettings() {
   };
   q('testGoal').onclick = () => { host.remove(); goalTest(); };
   q('testLineups').onclick = () => { host.remove(); lineupTest(); };
+  q('testRangers').onclick = () => { host.remove(); rangersCard({ home: 'Hibernian', away: 'Rangers', hs: 2, as: 2, comp: 'Premiership' }); };
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
     location.href = '/';
@@ -9555,6 +9847,7 @@ const barButtons = [
   ['🍫 Game', makeButton('🍫 Game', openGame)],
   ['📊 Table', makeButton('📊 Table', openTable)],
   ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
+  ['💬 Mentions', mentionsBtn = makeButton('💬 Mentions', openMentions)],
   ['👤 Account', makeButton('👤 Account', openAccount)]
 ];
 bar.append(
@@ -9776,6 +10069,13 @@ setInterval(() => picksReminder(), 30000);
 setTimeout(goalWatch, 3000);
 setInterval(goalWatch, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(goalWatch, 500); });
+setTimeout(rangersWatch, 5000);
+setInterval(rangersWatch, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(rangersWatch, 2000); });
+replyDrafts();
+setTimeout(replyDrafts, 2500);
+mentionsCount();
+setTimeout(() => { if (!document.hidden) mentionsSearch(false); }, 8000);
 setTimeout(lineupWatch, 4000);
 setInterval(lineupWatch, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(lineupWatch, 1500); });
