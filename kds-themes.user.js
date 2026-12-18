@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.42
+// @version      2.43
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -210,10 +210,13 @@ const cfg = Object.assign({
   goalCeltic: true,     // pop-up when Celtic score (or concede) and at full time
   goalPicks: true,      // pop-up for goals and bets coming in in my starred games
   goalBuzz: true,       // buzz the phone with them
-  topicScores: true,
+  topicScores: true,    // (2.41) live / full-time score beside Celtic match threads in topic lists
   rangersWatch: true,   // (2.42) a card when Rangers drop points (draw or defeat), with :lolhuns:
   drafts: true,         // (2.42) keep what I'm writing in the reply boxes and offer it back
-  mentions: true,       // (2.42) ☰ Mentions: posts quoting or naming me (forum search every 30 min)    // (2.41) live / full-time score beside Celtic match threads in topic lists
+  mentions: true,       // (2.42) ☰ Mentions: posts quoting or naming me (forum search every 30 min)
+  goalMarkers: true,    // (2.43) bars between posts in Celtic match threads where goals went in (ESPN's timed events)
+  quoteBit: true,       // (2.43) select words in a post -> "Quote this" puts just them in Fast Reply
+  predict: true,        // (2.43) my score predictions for Celtic's games and how they went
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -3086,6 +3089,7 @@ function scoreboard(fresh) {
       .board.flash { animation:flash 1s 3; }
       @keyframes flash { 50% { box-shadow:0 0 0 4px var(--k-hi), 0 0 18px var(--k-hi); } }
       ${moreCss}
+      ${predCss}
       ${tableCss}
     </style>
     <div class="board">
@@ -3513,8 +3517,14 @@ function moreParse(d, g) {
         opp: (e.opponent || {}).displayName || '', abbr: (e.opponent || {}).abbreviation || '', comp: e.leagueName || '' };
     }).filter(e => /^[WDL]$/.test(e.res)).sort((a, b) => a.date - b.date).slice(-5);
   });
+  // (2.43) kick-off, final / current score and ESPN's timed events, for goal markers and predictions
+  const comp0 = ((d.header || {}).competitions || [])[0] || {};
+  const scoreOf = id => { const c = (comp0.competitors || []).find(x => String(x.id || (x.team || {}).id) === String(id));
+    return c && c.score != null && c.score !== '' ? +c.score : null; };
+  const start = Date.parse(comp0.date);
+  const score = [scoreOf(g.ids[0]), scoreOf(g.ids[1])];
   return {
-    h2h, form,
+    h2h, form, start, score, comp: ((d.header || {}).league || {}).name || '', events: markerParse(d, g, start, score),
     state: st.state || '', home: side(g.ids[0]), away: side(g.ids[1]),
     venue: [venue.fullName, (venue.address || {}).city].filter(Boolean).join(', '),
     crowd: info.attendance ? Number(info.attendance).toLocaleString('en-GB') : ''
@@ -3527,6 +3537,9 @@ function moreDraw(root) {
   if (!box) return;
   box.textContent = '';
   if (!sum) return;
+  // (2.43) my prediction for Celtic's game: set before kick-off, then shown with how it went
+  const pg = cfg.predict && scoreMore.game && predGame(scoreMore.game, sum);
+  const pbox = pg && predEl(pg);
   const hasStats = Object.keys(sum.home.stat).length > 0 && sum.state !== 'pre';
   const hasLineups = sum.home.players.length > 0 || sum.away.players.length > 0;
   // (2.28) the competition's table, when it has one (league or European league phase)
@@ -3534,7 +3547,7 @@ function moreDraw(root) {
   const ids = scoreMore.game ? scoreMore.game.ids.map(String) : [];
   const hasH2h = !!((sum.h2h || []).length || ids.some(id => ((sum.form || {})[id] || []).length));
   const tabs = [hasStats && 'stats', hasLineups && 'lineups', hasH2h && 'h2h', hasTable && 'table'].filter(Boolean);
-  if (!tabs.length) return;
+  if (!tabs.length) { if (pbox && pbox.firstChild) box.append(pbox); return; }
   const st = moreState();
   const tab = tabs.includes(st.tab) ? st.tab : tabs[0];
   const tabNames = { stats: 'Stats', lineups: 'Line-ups', h2h: 'Head to head', table: 'Table' };
@@ -3631,6 +3644,7 @@ function moreDraw(root) {
         `<div class="mtable"></div>`) +
       (tab !== 'table' && tab !== 'h2h' && (sum.venue || sum.crowd) ? `<div class="mfoot">${moreEsc(sum.venue)}${sum.venue && sum.crowd ? ' · ' : ''}${sum.crowd ? 'Crowd ' + sum.crowd : ''}</div>` : '') +
       `</div>` : '');
+  if (pbox && (pbox.firstChild || sum.state === 'pre')) box.prepend(pbox);
   const spot = box.querySelector('.mtable');
   // (2.37) tap ⋮ for the whole table (remembered in kdsScoreMore.full), "Show less" to trim it again
   if (spot) spot.append(tableEl(scoreMore.table, scoreMore.game ? scoreMore.game.ids : [], !st.full, full => {
@@ -3695,7 +3709,8 @@ const moreCss = `
       .hf .hp { display:flex; gap:4px; }
       .hx { display:flex; flex-direction:column; align-items:center; width:34px; text-align:center; }
       .hx i { margin-top:1px; white-space:nowrap; }
-      .mfoot { margin-top:10px; font-size:11px; text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }`;
+      .mfoot { margin-top:10px; font-size:11px; text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .more > .pdx { margin:0 0 10px; }`;
 // find the game on ESPN and fetch its summary; during a game, again every minute while the panel is open
 function moreStart(home, away, days, live) {
   if (scoreMore.started) return;
@@ -3734,6 +3749,7 @@ function moreStart(home, away, days, live) {
       scoreMore.at = Date.now();
       const host = document.querySelector('kds-score');
       if (host) moreDraw(host.shadowRoot);
+      goalMarkers();
       if (scoreMore.sum.state === 'post') clearInterval(timer);
     } finally {
       scoreMore.busy = false;
@@ -3743,10 +3759,279 @@ function moreStart(home, away, days, live) {
   if (live) timer = setInterval(() => {
     if (document.hidden) return;
     // the line-ups are there once found; while a game is on they're asked for again only with the panel open
-    if (scoreMore.sum && !moreState().open && scoreMore.sum.state !== 'pre') return;
+    if (scoreMore.sum && !moreState().open && scoreMore.sum.state !== 'pre' &&
+      !(cfg.goalMarkers && scoreMore.sum.state === 'in' && Date.now() - scoreMore.at > 110e3)) return;
     pull();
   }, 60e3);
 }
+
+// ---------- Goal markers (2.43) ----------
+// In a Celtic match thread, a bar between posts where each thing happened: kick-off, goals ("⚽ 23' Durán · Omonia 1-1
+// Celtic", green for Celtic, red against), red cards, half time, full time. From ESPN's summary keyEvents (wallclock: the
+// real time; else kick-off + minute) against each post's time[datetime] (minute only): the bar goes before the first post
+// written in that minute or later, and only when a post on this page came before it. Kept in step when posts load.
+function markerParse(d, g, start, score) {
+  const ke = d.keyEvents || [];
+  const txt = e => (e.type || {}).text || '';
+  const ko = ke.find(e => /kick ?off/i.test(txt(e)) && e.wallclock);
+  const base = ko ? Date.parse(ko.wallclock) : start;
+  const per = e => (e.period || {}).number || 0;
+  const when = e => e.wallclock ? Date.parse(e.wallclock)
+    : base + ((parseInt(((e.clock || {}).displayValue) || '', 10) || 0) + (per(e) >= 2 ? 15 : 0) + (per(e) >= 3 ? 5 : 0)) * 6e4;
+  const side = e => { const id = String((e.team || {}).id || ''); return id === String(g.ids[0]) ? 0 : id === String(g.ids[1]) ? 1 : -1; };
+  const out = [];
+  ke.forEach(e => {
+    const t = txt(e), at = when(e);
+    if (isNaN(at)) return;
+    const who = ((e.participants || [])[0] || {}).athlete || {};
+    const min = ((e.clock || {}).displayValue || '').replace(/'$/, '') + "'";
+    if (/kick ?off/i.test(t) && per(e) <= 1) out.push({ k: 'ko', at });
+    else if (/^half ?time/i.test(t)) out.push({ k: 'ht', at });
+    else if (/^(end regular time|end extra time|full ?time|end of (the )?(game|match))/i.test(t)) out.push({ k: 'end', at });
+    else if (/extra time/i.test(t) && /start|begin/i.test(t)) out.push({ k: 'et', at });
+    else if (e.scoringPlay && per(e) < 5 && !/shoot ?out/i.test(t))
+      out.push({ k: 'goal', at, min, side: side(e), og: /own goal/i.test(t), pen: /penalty/i.test(t), name: who.displayName || '' });
+    else if (/red card/i.test(t)) out.push({ k: 'red', at, min, side: side(e), name: who.displayName || '' });
+  });
+  out.sort((a, b) => a.at - b.at);
+  // the score after each goal; an own goal may be filed under the side that put it in: whichever way adds up
+  const run = flip => { let h = 0, a = 0; return out.filter(x => x.k === 'goal').map(x => {
+    const s = x.og && flip ? 1 - x.side : x.side; if (s === 0) h++; else if (s === 1) a++; return [s, h, a]; }); };
+  let goals = run(false);
+  const last = goals[goals.length - 1];
+  if (last && score[0] != null && (last[1] !== score[0] || last[2] !== score[1])) {
+    const other = run(true), l2 = other[other.length - 1];
+    if (l2[1] === score[0] && l2[2] === score[1]) goals = other;
+  }
+  let gi = 0, cur = [0, 0];
+  out.forEach((x, i) => {
+    if (x.k === 'goal') { const [s, h, a] = goals[gi++]; x.side = s; cur = [h, a]; }
+    x.score = cur.slice();
+    if (x.k === 'end') x.ft = !out.slice(i + 1).some(y => y.k === 'et' || y.k === 'end' || y.k === 'goal');
+  });
+  return out;
+}
+function goalMarkers() {
+  const sum = scoreMore.sum, game = scoreMore.game;
+  if (!cfg.goalMarkers || !sum || !game || !(sum.events || []).length || !threadId) return;
+  const posts = [...document.querySelectorAll('div.post[id^="p_"]')].map(p => {
+    const t = [...p.querySelectorAll('time[datetime]')].find(x => !x.closest('blockquote'));
+    return t ? [p, Date.parse(t.getAttribute('datetime'))] : null;
+  }).filter(x => x && !isNaN(x[1]));
+  if (posts.length < 2) return;
+  const asc = posts[0][1] <= posts[posts.length - 1][1];   // the forum can be set to newest first
+  const names = [sum.home.name, sum.away.name].map(n => swapText(n));
+  const celt = game.ids.map(String).indexOf('256');
+  const classic = current === 'Classic';
+  sum.events.forEach(e => {
+    const key = e.k + e.at;
+    const minute = Math.floor(e.at / 6e4) * 6e4;
+    const idx = posts.findIndex(([, t]) => asc ? t >= minute : t < minute);
+    let el = document.querySelector('[data-kds-gm="' + key + '"]');
+    if (idx <= 0) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.dataset.kdsGm = key;
+      const line = () => { const l = document.createElement('span'); set(l, { flex: '1 1 0', height: '1px', background: 'currentColor', opacity: '.3', 'min-width': '12px' }); return l; };
+      const pill = document.createElement('span');
+      const sc = names[0] + ' ' + e.score[0] + '-' + e.score[1] + ' ' + names[1];
+      pill.textContent = e.k === 'ko' ? 'KICK-OFF' : e.k === 'ht' ? 'HALF TIME · ' + sc : e.k === 'et' ? 'EXTRA TIME' :
+        e.k === 'end' ? (e.ft ? 'FULL TIME · ' : 'END OF 90 MINUTES · ') + sc :
+        e.k === 'goal' ? '⚽ ' + e.min + ' ' + (e.name || 'Goal') + (e.pen ? ' (pen)' : '') + (e.og ? ' (og)' : '') + ' · ' + sc :
+        '🟥 ' + e.min + ' ' + (e.name || 'Red card') + (e.side >= 0 ? ' (' + names[e.side] + ')' : '');
+      const ours = e.k === 'goal' && celt >= 0 && e.side >= 0 ? e.side === celt : null;
+      set(pill, { flex: '0 1 auto', 'max-width': '86%', 'text-align': 'center', font: 'bold 11px/1.35 ' + (classic ? 'Verdana, sans-serif' : 'sans-serif'),
+        'letter-spacing': '.3px', padding: '3px 10px', 'border-radius': classic ? '0' : '12px', 'overflow-wrap': 'anywhere',
+        background: ours === true ? '#01874A' : ours === false ? '#b3392f' : 'rgba(128,128,128,.14)',
+        color: ours !== null ? '#FFF' : 'inherit', '-webkit-text-fill-color': ours !== null ? '#FFF' : 'currentColor',
+        border: ours !== null ? '0' : '1px solid rgba(128,128,128,.4)' });
+      el.append(line(), pill, line());
+      set(el, { display: 'flex', 'align-items': 'center', gap: '8px', margin: classic ? '4px 0' : '8px 4px', padding: '0', clear: 'both' });
+    }
+    const before = posts[idx][0];
+    if (el.nextElementSibling !== before) before.before(el);
+  });
+}
+
+// ---------- Quote just a bit (2.43) ----------
+// Select words in a post: a "❝ Quote this" button under them puts just those words in Fast Reply as the forum's own quote
+// ([quote=Name post_id=1 time=2 user_id=3]…[/quote], as its Quote button writes it), after whatever is there already.
+function quoteBit() {
+  if (!cfg.quoteBit || !threadId) return;
+  let btn = null, picked = null, timer;
+  const hide = () => { if (btn) btn.style.setProperty('display', 'none', 'important'); picked = null; };
+  const check = () => {
+    const s = getSelection();
+    const text = s && s.rangeCount && !s.isCollapsed ? s.toString().trim() : '';
+    if (!text) return hide();
+    const r = s.getRangeAt(0);
+    const n = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+    const post = n && n.closest('div.post[id^="p_"]');
+    if (!post || !n.closest('.content') || n.closest('form, textarea, [contenteditable]')) return hide();
+    if (!document.querySelector('form#qr_postform textarea[name="message"]')) return hide();
+    picked = { text, post };
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.kdsQuotebit = '1';
+      btn.textContent = '❝ Quote this';
+      // done as the finger goes down: by the time a click came the phone may have dropped the selection
+      const go = e => { e.preventDefault(); e.stopPropagation(); if (picked) quoteInto(picked); hide(); try { getSelection().removeAllRanges(); } catch (x) { /* */ } };
+      btn.addEventListener('pointerdown', go);
+      btn.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+      btn.addEventListener('mousedown', e => e.preventDefault());
+      document.body.appendChild(btn);
+    }
+    const vv = window.visualViewport;
+    const k = touchScreen && vv && screen.width ? Math.min(5, Math.max(0.2, vv.width / screen.width)) : 1;
+    const rects = r.getClientRects();
+    const last = rects[rects.length - 1] || r.getBoundingClientRect();
+    set(btn, { display: 'block', position: 'fixed', 'z-index': '1000001', margin: '0', cursor: 'pointer',
+      font: 'bold ' + Math.round(14 * k) + 'px sans-serif', padding: Math.round(7 * k) + 'px ' + Math.round(14 * k) + 'px',
+      'border-radius': Math.round(18 * k) + 'px', border: '0', background: '#01874A', color: '#FFF', '-webkit-text-fill-color': '#FFF',
+      'box-shadow': '0 2px 8px rgba(0,0,0,.35)', width: 'auto', height: 'auto', 'line-height': '1.2' });
+    const w = btn.offsetWidth || 120 * k, h = btn.offsetHeight || 32 * k;
+    // under the selection, clear of the phone's handles; above it if there's no room
+    let top = last.bottom + (touchScreen ? 30 : 8) * k;
+    if (top + h > innerHeight - 4) top = Math.max(4, rects[0] ? rects[0].top - h - 12 * k : 4);
+    set(btn, { top: Math.round(top) + 'px', left: Math.round(Math.max(4, Math.min(innerWidth - w - 4, last.left))) + 'px' });
+  };
+  document.addEventListener('selectionchange', () => { clearTimeout(timer); timer = setTimeout(check, 250); });
+  window.addEventListener('scroll', () => { if (picked) { clearTimeout(timer); timer = setTimeout(check, 150); } }, { passive: true });
+}
+function quoteInto({ text, post }) {
+  const form = document.querySelector('form#qr_postform');
+  const ta = form && form.querySelector('textarea[name="message"]');
+  if (!ta) return;
+  // the poster: a follow-on post has no profile of its own, so the nearest one above
+  let link = null;
+  for (let p = post; p && !link; p = p.previousElementSibling)
+    if (p.matches && p.matches('div.post')) link = [...p.querySelectorAll('dl.postprofile a[href*="viewprofile"], [data-kds-name] a[href*="viewprofile"]')].find(a => a.textContent.trim());
+  const name = posterName(post) || (link ? link.textContent.trim() : '');
+  const uid = link && (link.href.match(/[?&]u=(\d+)/) || [])[1];
+  const t = [...post.querySelectorAll('time[datetime]')].find(x => !x.closest('blockquote'));
+  const time = t ? Math.floor(Date.parse(t.getAttribute('datetime')) / 1000) : 0;
+  const nm = /[\s\]"=]/.test(name) ? '"' + name.replace(/"/g, '') + '"' : name;
+  const tag = '[quote' + (nm ? '=' + nm : '') + (nm ? ' post_id=' + post.id.slice(2) + (time ? ' time=' + time : '') + (uid ? ' user_id=' + uid : '') : '') + ']';
+  const ed = editorOf(ta);
+  const was = ed.get() || '';
+  ed.put(was + (was && !/\n\s*$/.test(was) ? '\n' : '') + tag + text + '[/quote]\n');
+  form.scrollIntoView({ block: 'center' });
+  try {
+    const $ = window.jQuery, inst = $ && $.fn && $.fn.sceditor && $(ta).sceditor('instance');
+    if (inst && inst.focus) inst.focus(); else ta.focus();
+  } catch (e) { ta.focus(); }
+}
+
+// ---------- Predictions (2.43) ----------
+// My score for Celtic's next game, set on the ⚽ Fixtures board or the match thread scoreboard until kick-off. Kept in
+// localStorage kdsPredict {espnId: {us, them, opp, home, start, comp, at, ft: [us, them]}} (Celtic's goals first, newest 60);
+// settled from the results (⚽ Fixtures), the scoreboard's summary or the full-time alert: spot on / right result / wrong.
+const predWords = { exact: 'spot on ✓✓', right: 'right result ✓', wrong: 'wrong ✗' };
+function predAll() { return load('kdsPredict', {}); }
+function predGrade(p) {
+  if (!p || !p.ft) return '';
+  if (+p.ft[0] === p.us && +p.ft[1] === p.them) return 'exact';
+  return Math.sign(p.ft[0] - p.ft[1]) === Math.sign(p.us - p.them) ? 'right' : 'wrong';
+}
+function predSettle(id, us, them) {
+  const all = predAll(), p = all[id];
+  if (!p || us === '' || us == null || them === '' || them == null) return p || null;
+  if (!p.ft || p.ft[0] !== +us || p.ft[1] !== +them) { p.ft = [+us, +them]; save('kdsPredict', all); }
+  return p;
+}
+function predRecord() {
+  const l = Object.values(predAll()).filter(p => p.ft);
+  if (!l.length) return '';
+  const g = l.map(predGrade), ex = g.filter(x => x === 'exact').length, r = ex + g.filter(x => x === 'right').length;
+  return 'My predictions: ' + l.length + ' game' + (l.length === 1 ? '' : 's') + ' · ' + r + ' right result' + (r === 1 ? '' : 's') + ' · ' + ex + ' spot on';
+}
+// "You 2-1 ✓" (Celtic's goals first, as the results are written)
+function predShort(id) {
+  const p = predAll()[id];
+  if (!p) return '';
+  const g = predGrade(p);
+  return `<span class="pdy ${g}">You ${p.us}-${p.them}${g ? ' ' + predWords[g].split(' ').pop() : ''}</span>`;
+}
+// the scoreboard's game as predEl wants it (Celtic's games only)
+function predGame(game, sum) {
+  const ids = game.ids.map(String), c = ids.indexOf('256');
+  if (c < 0 || isNaN(sum.start)) return null;
+  if (sum.state === 'post' && sum.score[0] != null) predSettle(game.id, sum.score[c], sum.score[1 - c]);
+  return { id: game.id, start: sum.start, home: c === 0, opp: (c === 0 ? sum.away : sum.home).name, comp: sum.comp,
+    names: [sum.home.name, sum.away.name].map(n => swapText(n)), locked: sum.state !== 'pre' };
+}
+// before kick-off: − n + for each side (home first), saved on every tap; after: "My prediction: Celtic 2-1 Hibs · right result ✓"
+function predEl(g) {
+  const box = document.createElement('div');
+  box.className = 'pdx';
+  const draw = () => {
+    const all = predAll(), p = all[g.id];
+    box.textContent = '';
+    if (g.locked || Date.now() >= g.start) {
+      if (!p) return;
+      const gr = predGrade(p);
+      box.innerHTML = 'My prediction: <b>' + moreEsc(g.names[0] + ' ' + (g.home ? p.us + '-' + p.them : p.them + '-' + p.us) + ' ' + g.names[1]) + '</b>' +
+        (gr ? ` <span class="pdy ${gr}">${predWords[gr]}</span>` : '');
+      return;
+    }
+    const lbl = document.createElement('div');
+    lbl.className = 'pdl';
+    lbl.textContent = p ? 'My prediction · saved' : 'My prediction';
+    const row = document.createElement('div');
+    row.className = 'pdr';
+    const step = home => {
+      const k = home === g.home ? 'us' : 'them';
+      const s = document.createElement('span');
+      s.className = 'pds';
+      const b = (t, d) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.onclick = () => {
+        const a = predAll();
+        const cur = a[g.id] || { us: 0, them: 0, opp: g.opp, home: g.home, start: g.start, comp: g.comp };
+        if (a[g.id]) cur[k] = Math.max(0, Math.min(15, cur[k] + d)); else cur[k] = d > 0 ? 1 : 0;
+        cur.at = Date.now();
+        a[g.id] = cur;
+        Object.keys(a).sort((x, y) => (a[y].start || 0) - (a[x].start || 0)).slice(60).forEach(x => delete a[x]);
+        save('kdsPredict', a);
+        draw();
+      }; return x; };
+      const n = document.createElement('b');
+      n.textContent = p ? p[k] : '–';
+      s.append(b('−', -1), n, b('+', 1));
+      return s;
+    };
+    const dash = document.createElement('span');
+    dash.className = 'pdd';
+    dash.textContent = '-';
+    row.append(step(true), dash, step(false));
+    box.append(lbl, row);
+    if (p) {
+      const clr = document.createElement('button');
+      clr.type = 'button';
+      clr.className = 'pdc';
+      clr.textContent = 'Clear';
+      clr.onclick = () => { const a = predAll(); delete a[g.id]; save('kdsPredict', a); draw(); };
+      box.append(clr);
+    }
+  };
+  draw();
+  return box;
+}
+const predCss = `
+      .pdx { text-align:center; font-size:12px; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); line-height:1.5; }
+      .pdx b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+      .pdl { font:bold 10px sans-serif; letter-spacing:1px; text-transform:uppercase; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .pdr { display:flex; justify-content:center; align-items:center; gap:10px; margin-top:4px; }
+      .pds { display:inline-flex; align-items:center; gap:6px; }
+      .pds button { width:28px; height:28px; border-radius:var(--k-rad, 14px); border:1px solid var(--k-edge); background:var(--k-chip); color:var(--k-strong);
+        -webkit-text-fill-color:var(--k-strong); font:bold 16px sans-serif; padding:0; line-height:1; cursor:pointer; }
+      .pds b { min-width:18px; font-size:20px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+      .pdd { font-size:16px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .pdc { background:none; border:0; padding:2px 6px; margin-top:2px; font:11px sans-serif; text-decoration:underline; cursor:pointer;
+        color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .pdy { white-space:nowrap; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+      .pdy.exact { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); font-weight:bold; }
+      .pdy.right { color:var(--k-good); -webkit-text-fill-color:var(--k-good); font-weight:bold; }
+      .g .sc .pdy { display:block; font-size:10px; margin-top:2px; }`;
 
 // ---------- League tables (2.28) ----------
 // ESPN's standings (apis/v2, CORS *, ~4-7KB gzipped): the Premiership and the European league phases. ☰ "📊 Table" shows them
@@ -4183,6 +4468,9 @@ function openCeltic() {
       .body { padding:2px 10px 12px; min-height:80px; }
       .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:20px 0; }
       ${celticCss}
+      ${predCss}
+      .next .pdx { margin:2px 0 8px; }
+      .form.pr { font-size:11px; }
     </style>
     <div class="back"><div class="board"><div class="hoops"></div>
       <div class="head"><span class="title">Celtic</span><button class="x" title="Close">✕</button></div>
@@ -4237,6 +4525,12 @@ function openCeltic() {
       box.querySelector('.info').innerHTML = `<b>${moreEsc(next.comp)}</b>${celticRound(next) ? ' · ' + moreEsc(celticRound(next)) : ''}<br>${moreEsc(w.wd + ' ' + w.day + ' ' + w.mon)}${next.timeValid ? ' · ' + moreEsc(w.time) : ''}` +
         (next.timeValid && w.uk ? ` <span class="uk">${moreEsc(w.uk)}</span>` : '') +
         (!live && mins > 0 ? ' · in ' + ago(mins) : '') + (next.venue ? '<br>' + moreEsc(next.venue) : '');
+      // (2.43) my prediction, under the teams
+      if (cfg.predict) {
+        const pe = predEl({ id: next.id, start: next.start, home: ourSide, opp: next.opp, comp: next.comp, locked: !!live,
+          names: ourSide ? [swapText('Celtic'), swapText(next.opp)] : [swapText(next.opp), swapText('Celtic')] });
+        if (pe.firstChild || !live) box.querySelector('.teams').after(pe);
+      }
       top.append(box);
     }
     const done = all.filter(g => g.state === 'post').sort((a, b) => a.start - b.start).slice(-5);
@@ -4249,6 +4543,8 @@ function openCeltic() {
         f.append(r); });
       top.append(f);
     }
+    const rec = cfg.predict && predRecord();
+    if (rec) { const pr = document.createElement('div'); pr.className = 'form pr'; pr.textContent = rec; top.append(pr); }
     // (2.42) Rangers watch: their game on now, or their last result in the past week (:lolhuns: if they dropped points)
     const rgame = rg && rangersGames(rg[0], rg[1]).filter(g => g.state === 'in' || (g.state === 'post' && g.start > Date.now() - 7 * 864e5))
       .sort((a, b) => b.start - a.start)[0];
@@ -4389,12 +4685,14 @@ function openCeltic() {
       if (g.state === 'pre') {
         sc.innerHTML = /postpon|cancel|delay/i.test(g.detail) ? '<span class="r ko">P-P</span>'
           : `<span class="r ko">${g.timeValid ? moreEsc(w.time) : 'TBC'}</span>` + (g.timeValid && w.uk ? `<span class="uk">${moreEsc(w.uk)}</span>` : '');
+        if (cfg.predict) sc.insertAdjacentHTML('beforeend', predShort(g.id));
       } else {
         const x = celticWdl(g.state === 'in' ? Object.assign({}, g, { won: false, lost: false }) : g);   // live: how it stands now
         // Celtic's goals first, as the forum writes "won 3-1"
         sc.innerHTML = `<span class="r ${x}">${moreEsc(g.us + '-' + g.them)}</span>` +
           `<span class="in">${g.state === 'in' ? '<i class="dot">●</i> ' + moreEsc(g.detail || g.clock) : /AET|Pen/i.test(g.detail) ? moreEsc(g.detail) : ''}</span>`;
         if (/pen/i.test(g.detail) && g.note) row.title = g.note;
+        if (cfg.predict) { if (g.state === 'post') predSettle(g.id, g.us, g.them); sc.insertAdjacentHTML('beforeend', predShort(g.id)); }
       }
       body.append(row);
     });
@@ -4406,6 +4704,8 @@ function openCeltic() {
     cfg.rangersWatch ? Promise.all([celticSched('fx', fresh, '257'), celticSched('res', fresh, '257')]) : null]).then(([a, b, c]) => {
     if (!host.isConnected) return;
     fx = a || fx; res = b || res; rg = c || rg;
+    // (2.43) my predictions settled from the results
+    if (cfg.predict && res) { const mine = predAll(); res.games.forEach(g => { if (mine[g.id] && g.state === 'post') predSettle(g.id, g.us, g.them); }); }
     draw();
     const hot = games().some(g => g.state === 'in' || (g.state === 'pre' && Math.abs(g.start - Date.now()) < 20 * 6e4));
     clearTimeout(timer);
@@ -6157,8 +6457,10 @@ async function goalWatch() {
       if (w.celtic && done && !was.ft) {
         const us = w.celtic === 'h' ? hs : as, them = w.celtic === 'h' ? as : hs;
         const r = us > them ? 'won' : us < them ? 'lost' : '';
+        // (2.43) and how my prediction went
+        const p = cfg.predict && predSettle(w.key.slice(1), us, them);
         goalCard({ kind: r, icon: us > them ? '🍀' : '⏱', head: 'Full time' + (us > them ? ' · Celtic win' : us < them ? ' · Celtic lose' : ' · draw'),
-          line: goalLine(home, away, hs, as, '') });
+          line: goalLine(home, away, hs, as, ''), small: p && p.ft ? 'My prediction ' + p.us + '-' + p.them + ': ' + predWords[predGrade(p)] : '' });
       }
       if (w.list && w.bet) (settled[w.list] = settled[w.list] || []).push([b, was.b]);
     });
@@ -8316,7 +8618,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.42</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.43</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -8353,6 +8655,9 @@ function openSettings() {
         <button id="testRangers">Test Rangers watch</button>
         <label class="check"><input type="checkbox" id="drafts"> Keep what I'm writing in reply boxes and offer it back if the page closes</label>
         <label class="check"><input type="checkbox" id="mentions"> Mentions: look for posts quoting or naming me (forum search every 30 min)</label>
+        <label class="check"><input type="checkbox" id="goalMarkers"> Goal markers between posts in Celtic match threads (kick-off, goals, red cards, half and full time)</label>
+        <label class="check"><input type="checkbox" id="quoteBit"> Select words in a post to quote just them in Fast Reply</label>
+        <label class="check"><input type="checkbox" id="predict"> Score predictions for Celtic's games (⚽ Fixtures and the match thread scoreboard)</label>
         <label class="check"><input type="checkbox" id="quoteAlert"> Mark posts that quote me</label>
         <label class="check"><input type="checkbox" id="markMine"> Green edge on my own posts and the topics I started</label>
         <label class="check"><input type="checkbox" id="lastRead"> Offer to take me back to where I got to in a thread</label>
@@ -8411,7 +8716,7 @@ function openSettings() {
   const q = id => root.getElementById(id);
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -10074,6 +10379,7 @@ setInterval(rangersWatch, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(rangersWatch, 2000); });
 replyDrafts();
 setTimeout(replyDrafts, 2500);
+quoteBit();
 mentionsCount();
 setTimeout(() => { if (!document.hidden) mentionsSearch(false); }, 8000);
 setTimeout(lineupWatch, 4000);
@@ -10096,7 +10402,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();

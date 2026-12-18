@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.42. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.43. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -82,6 +82,26 @@ Current version: 2.42. I use Violentmonkey on an Android phone, sometimes with t
   localStorage kdsMentions {at, seen, items [{p, title, who, when, text, url, q, read}]} newest 40; seen = newest post id when
   the list was last opened (the first search ever counts as seen). White panel like 📍 Pinned: NEW (amber) / QUOTES YOU tags.
   Search parsing checked with Kds-Test-Pages search1 (a "larsson" search) fed in as the reply.
+- Goal markers (2.43, markerParse / goalMarkers, setting goalMarkers): in a match thread with the scoreboard's ESPN summary
+  (moreParse now also gives start, score [home, away], comp, events), a bar between posts: KICK-OFF, "⚽ 23' Camilo Durán (pen) ·
+  Omonia Nicosia 1-1 Celtic" (green pill for Celtic, red against, grey if Celtic aren't in it), 🟥 red cards, HALF TIME / FULL TIME
+  (END OF 90 MINUTES if extra time follows) with the score. From keyEvents (type.text, wallclock = real time, else kick-off + minute,
+  +15 in the 2nd half; scoringPlay, not shoot-outs; an own goal's team flipped if that's what adds up to the score). Placed before
+  the first post (div.post[id^=p_], its own time[datetime], minute only) written in that minute or later, only if an earlier post is
+  on this page (newest-first order handled); div[data-kds-gm=<kind><ms>], inline styles; re-placed by the MutationObserver. Live:
+  the summary is asked again every 2 min while the game is on (every minute with ▾ open). Checked on match1 with post times spread.
+- Quote just a bit (2.43, quoteBit / quoteInto, setting quoteBit): selecting words inside a post's .content shows a green "❝ Quote this"
+  button (fixed, under the selection clear of the phone's handles, scaled like ☰ on touch screens; only if Fast Reply exists); it acts
+  on pointerdown (the phone may drop the selection before a click) and adds [quote=Name post_id=N time=T user_id=U]text[/quote] (the
+  forum's own Quote format, seen in Kds-Test-Pages raw/2026-12-14-reply-quote.txt; "Name" quoted when it has spaces) after what's in
+  Fast Reply (editorOf), then scrolls there.
+- Predictions (2.43, predEl / predGame / predSettle / predRecord / predShort, setting predict): − n + per side (home first) under the
+  teams on the ⚽ Fixtures next-game card and at the top of the scoreboard's ▾ panel (.more, Celtic's games, before kick-off), saved
+  on each tap in localStorage kdsPredict {espnId: {us, them, opp, home, start, comp, at, ft}} (Celtic's goals first, newest 60), Clear.
+  After kick-off: "My prediction: Celtic 2-1 Hibs" + spot on ✓✓ / right result ✓ / wrong ✗. Settled from ⚽ Fixtures results, the
+  scoreboard summary (post) and the full-time goal card (small line "My prediction 2-1: right result ✓"). ⚽ Fixtures: "My
+  predictions: 3 games · 2 right results · 1 spot on" under Last 5, "You 2-1 ✓" under scores / kick-off times. predCss is in the
+  scoreboard's and the board's shadow CSS.
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -442,7 +462,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41 and 2.42
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42 and 2.43
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -840,3 +860,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   announced; live / full-time scores beside Celtic match threads in topic lists; Form column (last five) in 📊 Table.
 2.42: Rangers watch (a card with :lolhuns: when they drop points, their latest on the ⚽ Fixtures board); reply drafts kept and
   offered back; ☰ 💬 Mentions (posts quoting or naming me).
+2.43: goal markers between posts in match threads, quote just the words selected, score predictions for Celtic's games.
