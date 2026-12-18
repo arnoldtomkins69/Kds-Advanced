@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.36. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.37. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -330,7 +330,10 @@ Current version: 2.36. I use Violentmonkey on an Android phone, sometimes with t
   localStorage no longer loses the list. isRangers also skips Brora, New York / NY and Texas Rangers (no :carrot:). Saved weekend + midweek lists: 284 of 284 crests.
   Since 2.21 the match thread scoreboard has a 40px crest above each name (crestImg(team, '', big): ESPN's dark logo at
   120px, Celtic's own 120px one (crestOwn's fifth item); a club with none gets an empty space so the names stay level).
-  No Rangers crest anywhere (the user's rule): crestImg / crestFind give nothing when isRangers() (so sevco, huns too), the
+  Since 2.37 Rangers' badge is the :carrot: wherever badges show (carrotCrest(big) from crestImg: tables, ⚽ Fixtures, fixture
+  rows, My picks; in fixture lists it replaces the carrot after the name when crests are on), and every crest gets a faint
+  outline in the opposite shade (crestEdge: drop-shadow white on dark boards / pages, black on light) so black crests show on
+  dark and white ones on light. No Rangers crest anywhere (the user's rule): crestImg / crestFind give nothing when isRangers() (so sevco, huns too), the
   found club is never ESPN's "Rangers", and Rangers is no longer in crestOwn. Cove Rangers, QPR etc. keep theirs.
   Since 2.22 ESPN crests are loaded readable (crossOrigin anonymous) and their see-through edges cut off (crestTrim,
   crestTrimmed per address), so they sit centred and the same size as the user's tightly cut ones (Omonia sat higher than
@@ -389,7 +392,7 @@ Current version: 2.36. I use Violentmonkey on an Android phone, sometimes with t
 
 All the 2008 ideas listed so far are done (1.38). Joined date / member number can't be done (not in thread pages).
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35 and 2.36
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36 and 2.37
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -755,3 +758,14 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   the reactions sit in the bar under the buttons; decided by content only (a .like-count .box not inside .hide), no measuring.
   Real dislike line markup still not seen: tested on a scratch copy of thread2 with a made-up one (rx1).
 2.36: ⚽ Fixtures gets a Squad tab: each player's appearances, goals, assists and cards this season, per competition or all added up.
+2.37: (user's screenshots) scoreboard (with ▾ stats / line-ups / table), ☰ Table and ☰ Fixtures boards follow the theme: their CSS
+  uses var(--k-bg / card / chip / on / me / foe / line / edge / strong / body / soft / muted / faint / hi / live / good / acc /
+  onacc / score / scoretext / hoopA / hoopB / rad), set on the host by boardPaint() from boardPal() (dark green as before for
+  Black-ish dark, charcoal + amber Midnight, white + green Original / Green & White, cream + brown Sepia, grey Retro, Classic
+  #efefef with #629d68 hoops / score box and square corners), repainted in apply(); W/D/L pills (#01874A, #FFF), card and
+  zone colours stay fixed. Crests: dark logos only where boardsDark(), faint outline (crestEdge), Rangers' badge the carrot.
+  Scoreboard Table tab: tap ⋮ for the whole table, "Show less ▴" trims it again (kdsScoreMore.full; tableEl toggle).
+  Classic thread top (user's layout): with "( First unread post )": OPTIONS + sort left, post count right, then First unread
+  left and the pages right on the line under; without it one line, pages far right. Classic home page: the New topic / Mark
+  forums read row (.index-action-bar) had ~20px above and under it (#inner-wrap padding 20px, the .button's own height):
+  now 6px each side.
