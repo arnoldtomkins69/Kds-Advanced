@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.33
+// @version      2.34
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -1882,10 +1882,17 @@ function classicFastReply() {
 
 // folder pictures in topic and forum lists: green with a star for new posts, grey for none
 function classicFolders() {
+  // (2.34) every row is measured first, then all are changed: measuring a row after changing the one
+  // before made the browser lay the whole page out again each time (1.2s on a 40-topic list)
+  const rows = [];
   document.querySelectorAll('li.row dl.row-item').forEach(row => {
     const name = row.querySelector('dt.item-name');
     const item = row.closest('li.row');
     if (!name || !item || item.querySelector('[data-kds-folder]')) return;
+    rows.push([row, name, item, Math.max(0, Math.round(name.getBoundingClientRect().left -
+                                                       item.getBoundingClientRect().left)) || 16]);
+  });
+  rows.forEach(([row, name, item, inset]) => {
     const fresh = /_unread/.test(row.className) || /^unread/i.test(name.title || '');
     const hot = /_hot/.test(row.className);
     const img = document.createElement('img');
@@ -1906,8 +1913,6 @@ function classicFolders() {
     // the picture in a cell of its own down the left of the row, centred both ways, as on the old
     // board (forums: the shirt in a 56px cell; topics: the folder, and the pin for stickies, in 40px)
     const width = forum ? 56 : 40;
-    const inset = Math.max(0, Math.round(name.getBoundingClientRect().left -
-                                         item.getBoundingClientRect().left)) || 16;
     const cell = document.createElement('span');
     cell.dataset.kdsShirt = '1';
     set(cell, { position: 'absolute', top: '0', bottom: '0', left: '0', width: width + 'px',
@@ -2240,14 +2245,28 @@ function classicPinCorner() {
 // topic rows: replies and views small under the starter's picture, all three centred in that
 // column (the title gets the width); no paper clip; one fewer number in the row's page list
 function classicTopicRows() {
-  document.querySelectorAll('ul.topiclist.topics > li.row dt.item-name').forEach(dt => {
+  // (2.34) in three passes over the rows (hide, measure, then change): measuring each row straight after
+  // changing the one before made the browser lay the whole page out again every row (1.3s on a 40-topic list)
+  const dts = [...document.querySelectorAll('ul.topiclist.topics > li.row dt.item-name')];
+  const rows = dts.map(dt => {
     // the paper clip (topic has attachments) and the empty span round it
     dt.querySelectorAll('i.icon-attachment').forEach(i => {
       const holder = i.parentElement.matches('span') && !i.parentElement.textContent.trim() ? i.parentElement : i;
       set(holder, { display: 'none' });
     });
+    // (2.29) which box the forum shows depends on its stylesheet (added late by its own JS) and the width (turning the phone,
+    // desktop mode). Two avatars once showed side by side: a box picked before the stylesheet was in (both on show, so the
+    // first, the wide-screen one) was forced on and the phone one appeared beside it. Now the last pick is let go each time
+    // so the forum decides again, and nothing is picked while it shows both boxes or none
+    const boxes = [...dt.querySelectorAll(':scope > .posteravatar')];
+    boxes.forEach(b => { if (b.dataset.kdsCol) b.style.removeProperty('display'); });
+    return { dt, boxes };
+  });
+  // measuring: page numbers and avatar boxes on show
+  rows.forEach(r => {
     // "1 … 154 155 156 157 158" becomes "1 … 155 156 157 158"
-    dt.querySelectorAll('.pagination.tp-pg ul').forEach(ul => {
+    r.hide = [];
+    r.dt.querySelectorAll('.pagination.tp-pg ul').forEach(ul => {
       if (ul.dataset.kdsShort || !ul.offsetHeight) return;
       // the numbers on show (the forum itself hides some on small screens)
       const gap = ul.querySelector(':scope > li.ellipsis');
@@ -2256,19 +2275,16 @@ function classicTopicRows() {
       if (!gap || numbers.length < 5) return;
       ul.dataset.kdsShort = '1';
       const next = numbers.find(li => gap.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING);
-      if (next) set(next, { display: 'none' });
+      if (next) r.hide.push(next);
     });
-    const stats = dt.querySelector('.responsive_forumlist_row_stats');
     // the picture on show (the phone one, or the starter's on wider pages)
-    // (2.29) which box the forum shows depends on its stylesheet (added late by its own JS) and the width (turning the phone,
-    // desktop mode). Two avatars once showed side by side: a box picked before the stylesheet was in (both on show, so the
-    // first, the wide-screen one) was forced on and the phone one appeared beside it. Now the last pick is let go each time
-    // so the forum decides again, and nothing is picked while it shows both boxes or none
-    const boxes = [...dt.querySelectorAll(':scope > .posteravatar')];
-    boxes.forEach(b => { if (b.dataset.kdsCol) b.style.removeProperty('display'); });
-    const shown = boxes.filter(b => getComputedStyle(b).display !== 'none');
-    const col = boxes.length === 1 ? boxes[0] : shown.length === 1 ? shown[0] : null;
+    const shown = r.boxes.filter(b => getComputedStyle(b).display !== 'none');
+    r.col = r.boxes.length === 1 ? r.boxes[0] : shown.length === 1 ? shown[0] : null;
+  });
+  rows.forEach(({ dt, boxes, hide, col }) => {
+    hide.forEach(li => set(li, { display: 'none' }));
     if (!col) return;
+    const stats = dt.querySelector('.responsive_forumlist_row_stats');
     boxes.forEach(b => { if (b !== col) delete b.dataset.kdsCol; });
     col.dataset.kdsCol = '1';
     if (stats && !col.contains(stats)) col.appendChild(stats);
@@ -7404,7 +7420,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.33</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.34</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
