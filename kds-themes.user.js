@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.49
+// @version      2.50
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -7077,7 +7077,7 @@ function onlyMenus() {
     if (!menu || !name || menu.querySelector('[data-kds-only]')) return;
     const row = document.createElement('li');
     const link = document.createElement('a');
-    link.textContent = '👤 Only ' + name + "'s posts";
+    link.textContent = 'Only ' + name + "'s posts";   // (2.50) no 👤: it's blue on Android
     link.href = '#';
     link.dataset.kdsOnly = uid;
     link.dataset.kdsOnlyName = name;
@@ -9944,7 +9944,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.49</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.50</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -10001,7 +10001,7 @@ function openSettings() {
       </details>
       <details><summary>Page</summary>
         <label class="check"><input type="checkbox" id="hideTopBar"> <span>Hide the forum's top bar (logo, search, account)
-          <span class="note">&ndash; not on Original; ☰ has a 👤 Account button</span></span></label>
+          <span class="note">&ndash; not on Original; ☰ has a 🔑 Account button</span></span></label>
         <label class="check"><input type="checkbox" id="hideMarkRead"> Hide "Mark topics read" button</label>
         <label class="check"><input type="checkbox" id="hideMarkForums"> Hide "Mark forums read" button (home page)</label>
       </details>
@@ -10136,7 +10136,7 @@ function openSettings() {
     box.type = 'checkbox';
     box.value = name;
     box.checked = !cfg.hidden.includes(name);
-    label.append(box, ' ' + name);
+    label.append(box, ' ' + name.replace('👤', '🔑'));
     q('shown').appendChild(label);
   });
 
@@ -11489,7 +11489,7 @@ const barButtons = [
   ['📊 Table', makeButton('📊 Table', openTable)],
   ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
   ['💬 Mentions', mentionsBtn = makeButton('💬 Mentions', openMentions)],
-  ['👤 Account', makeButton('👤 Account', openAccount)]
+  ['👤 Account', makeButton('🔑 Account', openAccount)]   // (2.50) shown as 🔑 (👤 is blue on Android), kept as 👤 in cfg.hidden
 ];
 bar.append(
   ...barButtons.filter(([name]) => !cfg.hidden.includes(name)).map(([, b]) => b),
@@ -11613,6 +11613,20 @@ function apply() {
     input, textarea, select
       { background:${t[1]} !important; }
     body div.post-action-sheet-backdrop:not(#x) { background-color:rgba(0,0,0,.45) !important; }
+    /* (2.50) the forum's "..." pop-up on phones is built when it's tapped, after the theme has painted the page, so it kept the
+       forum's dark grey writing (#222 on Midnight's #1c1c1c): the theme's own colours for it */
+    body div.post-action-sheet:not(#x) { background:${t[1]} !important; border-top:1px solid ${t[3]}88 !important; }
+    body .post-action-sheet-header:not(#x), body .post-action-sheet-item:not(#x), body .post-action-sheet-item:not(#x) span,
+      body .post-action-sheet-item:not(#x) a { color:${t[2]} !important; -webkit-text-fill-color:${t[2]} !important; }
+    body .post-action-sheet-header:not(#x) { border-bottom-color:${t[3]}55 !important; }
+    body .post-action-sheet-list li.is-group-start:not(#x) { border-top-color:${t[3]}33 !important; }
+    body .post-action-sheet-item:not(#x) .icon { color:${t[3]} !important; -webkit-text-fill-color:${t[3]} !important;
+      background:${t[3]}22 !important; }
+    body .post-action-sheet-item.is-danger:not(#x) .icon { color:#e0564a !important; -webkit-text-fill-color:#e0564a !important; background:#e0564a22 !important; }
+    body .post-action-sheet-handle:not(#x) { background:${t[2]}55 !important; }
+    body:has(.post-action-sheet.is-open) [data-kds-float] { visibility:hidden !important; }   /* ☰ and its badge sat on Cancel */
+    body .post-action-sheet-cancel:not(#x) { background:${t[0]} !important; color:${t[2]} !important; -webkit-text-fill-color:${t[2]} !important;
+      border:1px solid ${t[3]}66 !important; }
     body .pagination a:not(#x), body .button:not(#x)
       { background:${t[1]} !important; }
     /* the current page number keeps the forum's white on green (it took the dark writing of the box round it) */
