@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.60
+// @version      2.61
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -8686,7 +8686,7 @@ function openViewer(list, at) {
     .msg { position:absolute; left:0; right:0; top:50%; text-align:center; font-size:.9em; opacity:.7; }
     .hide .bar, .hide .side { opacity:0; pointer-events:none; }
   </style><div class="wrap"><img class="pic" alt=""><div class="msg">Loading…</div>
-    <div class="bar"><span class="n"></span><a class="open" target="_blank" rel="noopener">Open</a><button class="x" title="Close">✕</button></div>
+    <div class="bar"><span class="n"></span><a class="go" style="display:none">Post</a><a class="open" target="_blank" rel="noopener">Open</a><button class="x" title="Close">✕</button></div>
     <button class="side l" title="Previous">‹</button><button class="side r" title="Next">›</button></div>`;
   const wrap = root.querySelector('.wrap'), pic = root.querySelector('.pic'), msg = root.querySelector('.msg');
   let W = 0, H = 0, k = 1, base = 1, s = 1, x = 0, y = 0, nw = 1, nh = 1, i = at;
@@ -8716,18 +8716,22 @@ function openViewer(list, at) {
   const show = n => {
     i = (n + list.length) % list.length;
     const img = list[i];
-    const a = img.closest('a');
-    const src = (a && imageLink(a) && a.href) || img.currentSrc || img.src;
+    const info = img.kdsInfo;   // (2.61) a picture from the gallery: {src, href, who, go}
+    const a = !info && img.closest('a');
+    const src = info ? info.src : (a && imageLink(a) && a.href) || img.currentSrc || img.src;
     msg.textContent = 'Loading…';
     msg.style.display = '';
     pic.style.visibility = 'hidden';
     pic.onload = () => { nw = pic.naturalWidth || 1; nh = pic.naturalHeight || 1; pic.style.width = nw + 'px'; pic.style.height = nh + 'px';
       msg.style.display = 'none'; pic.style.visibility = ''; reset(false); };
-    pic.onerror = () => { if (pic.src !== img.src) pic.src = img.src; else msg.textContent = 'This picture couldn\u2019t be loaded.'; };
+    pic.onerror = () => { if (!info && pic.src !== img.src) pic.src = img.src; else msg.textContent = 'This picture couldn\u2019t be loaded.'; };
     pic.src = src;
     root.querySelector('.open').href = src;
-    const post = img.closest('div.post');
-    const who = post ? posterName(post) : '';
+    const post = !info && img.closest('div.post');
+    const who = info ? info.who : post ? posterName(post) : '';
+    const goA = root.querySelector('.go');
+    goA.style.display = info && info.go ? '' : 'none';
+    if (info && info.go) goA.href = info.go;
     root.querySelector('.n').textContent = (list.length > 1 ? (i + 1) + ' / ' + list.length : '') + (who ? (list.length > 1 ? ' · ' : '') + who : '');
     root.querySelectorAll('.side').forEach(b => { b.style.visibility = list.length > 1 ? '' : 'hidden'; });
   };
@@ -8822,6 +8826,240 @@ function openViewer(list, at) {
   document.documentElement.appendChild(host);
   fit();
   show(at);
+}
+
+// ---------- Thread pictures (2.61) ----------
+// ☰ "🎞️ Pictures" in a thread: kds-gallery, a grid of the pictures posted in the thread (post pictures: [img] postimage / data-src,
+// not smilies, avatars, signatures or pictures inside quotes, which are repeats), a few pages at a time so a thread thousands of
+// pages long is never loaded whole: this page and the 4 before it first, then 5 more older ones when the bottom of the grid comes
+// on screen (at most 4 batches in a row without a tap or a scroll; "Older pages" otherwise) and "Newer pages" at the top. "Go to
+// page" starts anywhere. Each page's pictures kept in sessionStorage kdsGallery {t123: {start: [[src, href, who, n, postId]]}}
+// (one thread, 300 pages). Tiles load only when scrolled to (loading lazy); ones that turn out under 60px or fail are dropped.
+// Tap: the picture viewer, with every picture loaded so far, a Post link to the post and the poster's name.
+function galleryParse(doc) {
+  const out = [];
+  let name = '';
+  doc.querySelectorAll('div.post[id^="p_"]').forEach(post => {
+    if (post.closest('#qr_postform')) return;
+    const prof = post.querySelector('dl.postprofile');
+    if (prof) { const a = [...prof.querySelectorAll('a.username, a[href*="viewprofile"]')].find(x => x.textContent.trim() && !x.matches('.avatar, [class*="avatar"]'));
+      name = a ? a.textContent.trim() : name; }
+    const num = [...post.querySelectorAll('a.unread span, a.unread')].map(e => (e.textContent.trim().match(/^#(\d+)$/) || [])[1]).find(Boolean);
+    const content = post.querySelector('.content');
+    if (!content) return;
+    const seen = new Set();
+    content.querySelectorAll('img').forEach(img => {
+      if (img.closest('blockquote, .signature, button, kds-fixtures')) return;
+      const raw = img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('src') || '';
+      if (!raw || /^data:/i.test(raw) || /smil|emoji|avatar|reaction|icon/i.test(img.className + ' ' + raw)) return;
+      const w = +img.getAttribute('width') || 0, h = +img.getAttribute('height') || 0;
+      if (w && h && w < 60 && h < 60) return;
+      let src;
+      try { src = new URL(raw, location.href).href; } catch (e) { return; }
+      if (seen.has(src)) return;
+      seen.add(src);
+      const a = img.closest('a');
+      out.push([src, a && imageLink(a) ? a.href : '', name, +num || 0, post.id.slice(2)]);
+    });
+  });
+  return out;
+}
+const galleryStore = () => { try { return JSON.parse(sessionStorage.getItem('kdsGallery') || '{}'); } catch (e) { return {}; } };
+async function galleryPage(st) {
+  const all = galleryStore();
+  const mine = all[threadId] || {};
+  if (mine[st]) return mine[st];
+  const r = await fetch(threadPageUrl(st), { credentials: 'include' });
+  if (!r.ok) throw new Error('page');
+  const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+  if (!doc.querySelector('div.post[id^="p_"]')) throw new Error('page');   // a check page or an error page: not kept
+  const pics = galleryParse(doc);
+  const fresh = galleryStore();
+  const keep = { [threadId]: Object.assign(fresh[threadId] || {}, { [st]: pics }) };
+  const ks = Object.keys(keep[threadId]);
+  if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete keep[threadId][k]);
+  try { sessionStorage.setItem('kdsGallery', JSON.stringify(keep)); } catch (e) { /* full: not kept */ }
+  return pics;
+}
+function openGallery() {
+  document.querySelectorAll('kds-gallery').forEach(x => x.remove());
+  const host = document.createElement('kds-gallery');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; overscroll-behavior:contain; }
+    .board { max-width:720px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
+      font-family:sans-serif; color:var(--k-strong); -webkit-text-fill-color:currentColor; }
+    .hoops { height:10px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 24px, var(--k-hoopB) 24px 48px); }
+    .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 2px; }
+    .title { font:bold 13px sans-serif; letter-spacing:2px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-transform:uppercase; }
+    .x { background:none; border:0; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font-size:20px; cursor:pointer; padding:0 4px; }
+    .sub { padding:0 12px 6px; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .jump { display:flex; gap:6px; align-items:center; padding:0 12px 8px; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); flex-wrap:wrap; }
+    .jump input { width:64px; box-sizing:border-box; font:14px sans-serif; padding:4px 6px; border:1px solid var(--k-edge); border-radius:var(--k-rad); background:var(--k-card);
+      color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    button.b { font:bold 12px sans-serif; border:1px solid var(--k-edge); background:var(--k-chip); color:var(--k-body); -webkit-text-fill-color:var(--k-body);
+      border-radius:var(--k-rad); padding:6px 10px; cursor:pointer; }
+    button.b:disabled { opacity:.45; }
+    .more { display:block; margin:8px auto; }
+    .body { padding:0 10px 10px; }
+    .pg { font:bold 11px sans-serif; letter-spacing:.5px; text-transform:uppercase; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi);
+      margin:10px 2px 5px; display:flex; justify-content:space-between; }
+    .pg span { font-weight:normal; letter-spacing:0; text-transform:none; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:4px; }
+    .tile { position:relative; aspect-ratio:1; background:var(--k-card); border:1px solid var(--k-line); border-radius:var(--k-rad); overflow:hidden; cursor:pointer; padding:0; }
+    .tile img { width:100%; height:100%; object-fit:cover; display:block; }
+    .tile .w { position:absolute; left:0; right:0; bottom:0; font:10px sans-serif; padding:10px 4px 2px; color:#fff; -webkit-text-fill-color:#fff;
+      background:linear-gradient(transparent, rgba(0,0,0,.65)); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .empty { font-size:11px; color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); margin:4px 2px; }
+    .msg { padding:14px 12px; font-size:13px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); text-align:center; }
+    .end { height:1px; }
+  </style><div class="back"><div class="board"><div class="hoops"></div>
+    <div class="head"><span class="title">Pictures</span><button class="x" title="Close">✕</button></div>
+    <div class="sub"></div><div class="jump"></div><div class="body"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  const back = q('.back'), body = q('.body'), jump = q('.jump');
+  let obs = null;
+  const close = () => { if (obs) obs.disconnect(); host.remove(); };
+  q('.x').onclick = close;
+  back.addEventListener('click', e => { if (e.target === back) close(); });
+  document.documentElement.appendChild(host);
+  if (!threadId) { q('.sub').textContent = ''; body.innerHTML = '<div class="msg">Open a thread to see the pictures posted in it.</div>'; return; }
+  const title = document.querySelector('h2.topic-title');
+  q('.sub').textContent = title ? tidy(title.textContent) : '';
+  const per = findPer(), total = findTotal();
+  const last = Math.max(0, Math.floor((Math.max(total, 1) - 1) / per) * per);
+  const pageNo = st => Math.round(st / per) + 1;
+  const pics = {};       // start -> [[src, href, who, n, id]]
+  const items = new Map();   // src -> viewer item (kdsInfo), in page order when drawn
+  let lo = 0, hi = 0, busy = false, run = 0, gen = 0;
+  const drawJump = () => {
+    jump.innerHTML = `<button class="b newer">‹ Newer pages</button><span>Go to page</span><input type="number" min="1" max="${pageNo(last)}" inputmode="numeric">
+      <span>of ${pageNo(last)}</span><button class="b go">Go</button>`;
+    const newer = jump.querySelector('.newer');
+    newer.disabled = busy || hi >= last;
+    newer.style.display = hi >= last ? 'none' : '';
+    newer.onclick = () => load(1, true);
+    const inp = jump.querySelector('input');
+    const go = () => { const n = Math.min(pageNo(last), Math.max(1, parseInt(inp.value, 10) || 0)); if (n) start((n - 1) * per); };
+    jump.querySelector('.go').onclick = go;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  };
+  // newest page first, every page loaded so far
+  const draw = () => {
+    body.textContent = '';
+    items.clear();
+    const starts = Object.keys(pics).map(Number).sort((a, b) => b - a);
+    let empties = [];
+    const flush = () => {
+      if (!empties.length) return;
+      const e = document.createElement('div');
+      e.className = 'empty';
+      const a = pageNo(empties[empties.length - 1]), b = pageNo(empties[0]);
+      e.textContent = (a === b ? 'Page ' + a : 'Pages ' + a + '–' + b) + ': no pictures';
+      body.append(e);
+      empties = [];
+    };
+    starts.forEach(st => {
+      const list = pics[st];
+      if (!list || !list.length) { empties.push(st); return; }
+      flush();
+      const h = document.createElement('div');
+      h.className = 'pg';
+      const g = document.createElement('div');
+      g.className = 'grid';
+      // the count is of tiles still there: a picture that won't load (gone from its host) or is tiny is dropped
+      const count = () => { const n = g.children.length; if (!n) { h.remove(); g.remove(); return; }
+        h.innerHTML = `Page ${pageNo(st)}<span>${n} picture${n === 1 ? '' : 's'}</span>`; };
+      list.forEach(([src, href, who, n, id]) => {
+        if (items.has(src)) return;
+        const it = { kdsInfo: { src, href, who: swapText(who || ''), go: '/viewtopic.php?p=' + id + '#p' + id } };
+        items.set(src, it);
+        const t = document.createElement('button');
+        t.className = 'tile';
+        t.title = (who || '') + (n ? ' · #' + n : '');
+        const im = document.createElement('img');
+        im.loading = 'lazy';
+        im.decoding = 'async';
+        im.alt = '';
+        im.referrerPolicy = 'no-referrer';
+        im.onload = () => { if (im.naturalWidth < 60 && im.naturalHeight < 60) { items.delete(src); t.remove(); count(); } };
+        im.onerror = () => { items.delete(src); t.remove(); count(); };
+        im.src = src;
+        const w = document.createElement('span');
+        w.className = 'w';
+        w.textContent = swapText(who || '') + (n ? ' · #' + n : '');
+        t.append(im, w);
+        t.onclick = () => { const all = [...items.values()]; openViewer(all, Math.max(0, all.indexOf(it))); };
+        g.append(t);
+      });
+      body.append(h, g);
+      count();
+    });
+    flush();
+    const foot = document.createElement('div');
+    if (lo > 0) {
+      const b = document.createElement('button');
+      b.className = 'b more';
+      b.textContent = busy ? 'Loading…' : 'Older pages ›';
+      b.disabled = busy;
+      b.onclick = () => { run = 0; load(-1, true); };
+      foot.append(b);
+    } else if (!busy) foot.innerHTML = '<div class="empty" style="text-align:center">That\u2019s the first page.</div>';
+    if (busy && lo <= 0) foot.innerHTML = '<div class="msg">Loading…</div>';
+    const end = document.createElement('div');
+    end.className = 'end';
+    body.append(foot, end);
+    if (obs) obs.disconnect();
+    if (lo > 0 && !busy) {
+      obs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && run < 4) load(-1, false); }, { root: back, rootMargin: '300px' });
+      obs.observe(end);
+    }
+    if (!Object.keys(pics).length && !busy) body.insertAdjacentHTML('afterbegin', '<div class="msg">No pictures found.</div>');
+    drawJump();
+  };
+  // 5 pages either way (4 at a time); d -1 older, 1 newer
+  async function load(d, byHand) {
+    if (busy) return;
+    if (byHand) run = 0;
+    const from = d < 0 ? lo : hi;
+    const want = [];
+    for (let i = 1; i <= 5; i++) { const st = from + d * i * per; if (st >= 0 && st <= last) want.push(st); }
+    if (!want.length) return;
+    busy = true;
+    run++;
+    const my = gen;
+    draw();
+    let failed = 0;
+    for (let i = 0; i < want.length; i += 4) {
+      const got = await Promise.all(want.slice(i, i + 4).map(st => galleryPage(st).then(x => [st, x]).catch(() => [st, null])));
+      if (my !== gen || !host.isConnected) return;
+      got.forEach(([st, x]) => { if (x) pics[st] = x; else failed++; });
+      if (failed) break;
+    }
+    if (d < 0) lo = Math.min(lo, ...want.filter(st => pics[st])); else hi = Math.max(hi, ...want.filter(st => pics[st]));
+    busy = false;
+    draw();
+    if (failed) body.insertAdjacentHTML('beforeend', '<div class="msg">Some pages couldn\u2019t be loaded. Try again in a minute.</div>');
+  }
+  const start = async st => {
+    gen++;
+    Object.keys(pics).forEach(k => delete pics[k]);
+    busy = true;
+    draw();
+    const my = gen;
+    try { pics[st] = await galleryPage(st); } catch (e) { pics[st] = null; }
+    if (my !== gen || !host.isConnected) return;
+    if (!pics[st]) { delete pics[st]; busy = false; draw(); body.insertAdjacentHTML('afterbegin', '<div class="msg">That page couldn\u2019t be loaded. Try again in a minute.</div>'); return; }
+    lo = hi = st;
+    busy = false;
+    run = 0;
+    back.scrollTop = 0;
+    draw();
+    await load(-1, true);
+  };
+  back.addEventListener('scroll', () => { run = 0; }, { passive: true });
+  start(Math.round(hereOffset() / per) * per);
 }
 
 // ---------- Scores in topic lists (2.41) ----------
@@ -11222,10 +11460,17 @@ function openSettings() {
       .foot { display:flex; gap:8px; padding:12px 14px 0; }
       .foot button { flex:1; margin:0; padding:10px; font-size:15px; }
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
+      .sfind { padding:10px 14px 4px; border-bottom:1px solid #ddd; }
+      .sfind input { margin:0; }
+      #sfindNote:empty { display:none; }
+      #sfindNote { padding:4px 0 2px; }
+      .sfhide { display:none !important; }
+      mark.sfm { background:#ffd54a; color:#000; -webkit-text-fill-color:#000; border-radius:2px; }
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.60</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.61</span></div>
+      <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -11340,6 +11585,77 @@ function openSettings() {
     </div></div>`;
 
   const q = id => root.getElementById(id);
+  // (2.61) search box: each section's settings are units (a label with the controls and buttons after it); units without every
+  // typed word are hidden, sections with a match open (their open / shut state put back when the box is emptied)
+  (() => {
+    const box = q('sfind'), note = q('sfindNote');
+    // a tick row is a flex row: its words go in one span so marks don't split them into spaced-out pieces
+    root.querySelectorAll('label.check').forEach(l => {
+      const rest = [...l.childNodes].filter(n => !(n.nodeType === 1 && n.tagName === 'INPUT' && n.type === 'checkbox'));
+      if (rest.length === 1 && rest[0].nodeType === 1 && rest[0].tagName === 'SPAN') return;
+      const sp = document.createElement('span');
+      rest.forEach(n => sp.append(n));
+      l.append(sp);
+    });
+    const secs = [...root.querySelectorAll('details')].map(d => {
+      const units = [];
+      [...d.children].forEach(el => {
+        if (el.tagName === 'SUMMARY') return;
+        if (el.tagName === 'LABEL' || !units.length) units.push([el]); else units[units.length - 1].push(el);
+      });
+      return { d, head: d.querySelector('summary').textContent.toLowerCase(), units };
+    });
+    const textOf = els => els.map(el => {
+      const c = el.cloneNode(true);
+      c.querySelectorAll('select').forEach(sel => { if (sel.options.length > 20) sel.remove(); });
+      return c.textContent + ' ' + [...c.querySelectorAll('input[placeholder], textarea[placeholder]')].map(i => i.placeholder).join(' ');
+    }).join(' ').toLowerCase().replace(/\s+/g, ' ');
+    const unmark = () => root.querySelectorAll('mark.sfm').forEach(m => { const t = document.createTextNode(m.textContent); const p = m.parentNode; m.replaceWith(t); p.normalize(); });
+    const mark = (el, w) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('select, option, textarea, mark') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      const nodes = [];
+      for (let n; (n = walk.nextNode());) nodes.push(n);
+      nodes.forEach(n => {
+        const i = n.data.toLowerCase().indexOf(w);
+        if (i < 0) return;
+        const hit = n.splitText(i);
+        hit.splitText(w.length);
+        const m = document.createElement('mark');
+        m.className = 'sfm';
+        hit.replaceWith(m);
+        m.append(hit);
+      });
+    };
+    let wait = 0;
+    box.addEventListener('input', () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => {
+        const words = box.value.toLowerCase().split(/\s+/).filter(w => w.length > 1);
+        unmark();
+        let hits = 0;
+        secs.forEach(sec => {
+          if (sec.d.dataset.sfOpen === undefined) sec.d.dataset.sfOpen = sec.d.open ? '1' : '';
+          if (!words.length) {
+            sec.d.classList.remove('sfhide');
+            sec.units.flat().forEach(el => el.classList.remove('sfhide'));
+            sec.d.open = !!sec.d.dataset.sfOpen;
+            delete sec.d.dataset.sfOpen;
+            return;
+          }
+          const whole = words.every(w => sec.head.includes(w));
+          let any = false;
+          sec.units.forEach(u => {
+            const ok = whole || words.every(w => textOf(u).includes(w) || sec.head.includes(w));
+            u.forEach(el => el.classList.toggle('sfhide', !ok));
+            if (ok) { any = true; hits++; if (!whole) u.forEach(el => words.forEach(w => mark(el, w))); }
+          });
+          sec.d.classList.toggle('sfhide', !any);
+          sec.d.open = any;
+        });
+        note.textContent = !words.length ? '' : hits ? hits + ' setting' + (hits === 1 ? '' : 's') + ' found' : 'No settings match';
+      }, 200);
+    });
+  })();
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
     'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'tvChannel', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
@@ -12842,6 +13158,7 @@ const barButtons = [
   ['📍 Pinned', makeTile('📍 Pinned', openPins)],
   ['⬆️ Top', makeTile('⏫ Top', () => window.scrollTo(0, 0))],   // (2.53) ⏫ like ⏬: ⬆️ is a blue box on Android
   ['🔎 Find', makeTile('🔎 Find', () => { bar.style.display = 'none'; toggle.textContent = '☰'; if (fabHost) toggle.append(fabHost); openFind(); })],
+  ['🎞️ Pictures', makeTile('🎞️ Pictures', openGallery)],   // (2.61) 🖼️ has a blue sky on Android
   ['🍫 Game', makeTile('🍫 Game', openGame, 'f')],
   ['📊 Table', makeTile('📊 Table', openTable)],
   ['⚽ Fixtures', makeTile('⚽ Fixtures', openCeltic)],
@@ -12869,7 +13186,7 @@ themeBtn.className = 'f';
     g.append(...items);
     body.append(h, g);
   };
-  group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find']);
+  group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find', '🎞️ Pictures']);
   group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🔥 Busy', '🤐 Spoilers']);
   group('Mine', ['🔖 Bookmarks', '📍 Pinned', '💬 Mentions', '👤 Account']);
   group('Shortcuts', pages.map(([label]) => label), cfg.links.map(link => makeTile('📌 ' + link.name, goTo(link.url), 'c')), 'chips');

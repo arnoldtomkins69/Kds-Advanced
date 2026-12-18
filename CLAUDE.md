@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.60. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.61. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -244,6 +244,22 @@ Current version: 2.60. I use Violentmonkey on an Android phone, sometimes with t
   (tvIcon, 📺 avoided) + channel chip linking to the thread; Fixtures rows "Premiership · Sky Sports Football"; ☰ countdown
   "⚽ 1d 16h · Sky" (tvShort); calendar DESCRIPTION "TV: ...". ESPN (even region=gb) and the BBC feed have no UK channels.
   Checked with Kds-Test-Pages forum5 (real Aberdeen pre-match title) fetched from thread2 and on forum5 itself.
+- Thread pictures (2.61, openGallery / galleryParse / galleryPage, ☰ "🎞️ Pictures" in Getting about, hideable; 🖼️ has a blue sky on
+  Android): kds-gallery board (theme colours) of post pictures (img data-src / src: real ones are a.postlink > img.lazyload.postimage
+  data-src, linked to the ibb.co page; not in blockquote / signature, not smilies / avatars / reactions, under 60px or failed ones
+  dropped as they load and the page's count / heading follows). Never the whole thread (the user: photo threads run to thousands of
+  pages; whole-thread "top posters" was dropped for the same reason, ~30-40MB and Cloudflare's bot check): this page and 4 older,
+  then 5 at a time (4 fetches at once) when the grid's end comes on screen (IntersectionObserver, at most 4 batches without a
+  tap / scroll) or "Older pages ›", "‹ Newer pages", "Go to page n of N". Newest page first, pages with nothing joined as "Pages
+  3–5: no pictures". sessionStorage kdsGallery {t123: {start: [[src, href, who, n, postId]]}} one thread, 300 pages; a fetched page
+  with no div.post (a check page) isn't kept. Tiles loading lazy, referrerpolicy no-referrer, poster · #n on them. Tap -> openViewer
+  with plain items {kdsInfo: {src, href, who, go}} (the viewer takes those now) and a Post link (viewtopic.php?p=). Checked on thread2
+  with made-up SVG pictures put in each served page (Midnight, Classic).
+- Settings search (2.61, in openSettings): input#sfind under the header; each section's children split into units (a label and
+  the controls / buttons after it); units missing a typed word (2+ letters, any order) get .sfhide, sections with none hidden,
+  sections with a match opened (open / shut put back when emptied), a section whose heading matches shows whole; words marked
+  (mark.sfm, not in selects / textareas); "4 settings found" / "No settings match". Tick rows' words are wrapped in one span first
+  (label.check is a flex row: marks split it into spaced pieces). Save still reads by id.
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -606,7 +622,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53, 2.54, 2.55, 2.56, 2.57, 2.58, 2.59 and 2.60
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53, 2.54, 2.55, 2.56, 2.57, 2.58, 2.59, 2.60 and 2.61
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -1046,3 +1062,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   members with a letter avatar no longer name them "P".
 2.59: swipe sideways in threads and topic lists for the next / previous page (an arrow shows as you swipe).
 2.60: Celtic's TV channel (from the forum's pre-match thread title) on the ⚽ Fixtures card and list, the ☰ countdown and calendar entries.
+2.61: ☰ 🎞️ Pictures (a thread's pictures a few pages at a time, opening in the viewer); search box in Settings.
