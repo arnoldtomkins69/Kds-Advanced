@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.40. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.41. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -40,6 +40,27 @@ Current version: 2.40. I use Violentmonkey on an Android phone, sometimes with t
   again every 5 min till found), even when the score came from the BBC. Live: asked again every minute only while open (or
   before kick-off, for the line-ups). Open / tab in localStorage kdsScoreMore {open, tab}. Redrawn with every scoreboard().
   Saved replies: Kds-Test-Pages espn/summary_<league>_<event>.json (render.js); uefa.europa 401915498 = Omonia v Celtic (match1).
+- Head to head (2.41, moreParse h2h / form, moreDraw tab 'h2h'): scoreboard ▾ tab "Head to head" (also before kick-off): "Last 5
+  meetings: Celtic 4 · Draws 0 · St Johnstone 1", the meetings newest first (Celtic's W D L pill, else the home side's; date ·
+  competition without the season · round), then "Form" with both sides' last five as pills (score, opponent abbreviation, H/A).
+  From the same ESPN summary: seasonseries[] (type head-to-head, last 5 meetings across seasons before this game: competitors
+  homeAway / winner / score / team) and lastFiveGames[] (team, events[] homeTeamId, homeTeamScore, awayTeamScore, gameResult,
+  opponent, leagueName). Saved reply espn/summary_sco.1_401878319.json (Celtic v St Johnstone 5 Dec, sco.1_20261205.json);
+  scratch match page mh2h = match1 retitled. The old uefa.europa 401915498 reply has no seasonseries.
+- Line-ups alert (2.41, lineupWatch / lineupBody / lineupTest, setting goalLineups, "Test line-ups alert"): every page, from 75 min
+  before Celtic's kick-off (celticSched fx) to 15 after, ESPN's summary asked every 4 min until 11 starters; then a goalCard
+  (kind team, wait 45s, body): "Celtic team news", "v Opponent · time · competition", formation, the XI by line (surnames, ; between
+  lines), "Subs: ...". Noted in kdsGoalSeen 'l' + id. goalCard takes body and wait now.
+- Scores in topic lists (2.41, topicScores, setting topicScores): before word swaps, topic rows (ul.topiclist li.row a.topictitle)
+  whose title is a Celtic match thread (asMatch / matchTitle, or preMatchTitle "X vs Y: Pre-Match Thread"; not midweek / weekend)
+  get a pill after the title link (span[data-kds-tscore], inline styles): "● 1-0 67'" red while on, "HT 1-0", "FT 2-3" / "AET"
+  coloured W D L for Celtic, for Celtic's game v that opponent (teamLike .5, or both isRangers) that kicked off in the last 36h.
+  findScore (BBC, ESPN) else the schedule's own score; again every minute while on or within the hour of kick-off.
+- Form in 📊 Table (2.41, tableForm, tableEl(t, focus, trim, toggle, form)): openTable adds a Form column (5 tiny W D L squares,
+  newest right, title "v Opp 2-1") once the results are in: the league's scoreboard a month at a time (?dates=YYYYMM&limit=200,
+  ~20KB gzipped; date ranges give 400), newest first, this season only (season.year), until every table team has 5 (at most 6
+  months); kept 30 min in sessionStorage kdsForm. ESPN standings have no form. Not in the scoreboard's Table tab. Saved replies
+  espn/sco.1_2026MM.json and uefa.europa_2026MM.json (08-12; render.js serves <league>_<dates>.json).
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -400,7 +421,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39 and 2.40
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40 and 2.41
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -794,3 +815,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   in one centred row Preview / Save draft / Add reply on the Fast Reply's pale green (#d5f1d5); editor tool row #cfefcf with
   square #999 edges; Options a lime bar (▸ / ▾) like QUOTE headings, the ticks in a grey #e7e7e7 box under it; "Message:"
   11px bold #003000. Checked on reply2 with the editor's tool row pasted in from the "as shown" half (scratch reply2x), and reply1.
+2.41: head to head tab under the scoreboard (last meetings, both teams' form); line-ups alert card when Celtic's team is
+  announced; live / full-time scores beside Celtic match threads in topic lists; Form column (last five) in 📊 Table.
