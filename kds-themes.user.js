@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.50
+// @version      2.51
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -224,6 +224,14 @@ const cfg = Object.assign({
   catchUp: true,        // (2.48) bar in a thread with 10+ new posts since my last visit, with the most liked of them
   dimPics: true,        // (2.49) bright post pictures a bit darker on dark themes
   dimLevel: 20,         // (2.49) how much darker, in %
+  bookmarksNew: true,   // (2.51) "+n new" in 🔖 Bookmarks
+  unreadJump: true,     // (2.51) "▼ 12 new" button in threads with new posts since my last visit
+  ignoreThreads: true,  // (2.51) hide threads from the topic lists
+  watchThreads: true,   // (2.51) bell beside thread titles: a note on any page when someone posts
+  ratings: true,        // (2.51) rate Celtic's players after full time, averages on the player cards
+  replyPreview: true,   // (2.51) Preview button on Fast Reply
+  nightWarm: true,      // (2.51) warmer, dimmer screen in the night hours
+  nightWarmLevel: 'light',
   goalLineups: true,    // (2.41) a card with Celtic's team when it's announced, about an hour before kick-off
   quoteAlert: true,     // mark posts that quote me
   links: [],    // your own shortcuts
@@ -3663,6 +3671,15 @@ function moreDraw(root) {
     mb.onclick = () => motmPopup(scoreMore.game.id, scoreMore.game.league);
     box.prepend(mb);
   }
+  // (2.51) my own ratings, after full time
+  if (cfg.ratings && sum.state === 'post' && scoreMore.game && [sum.home, sum.away].some(t => t.id === '256')) {
+    const rb = document.createElement('button');
+    rb.className = 'motmgo';
+    const done = Object.keys(((load('kdsRatings', {})[String(scoreMore.game.id)] || {}).r) || {}).length;
+    rb.textContent = done ? '✎ My ratings (' + done + ' rated)' : '✎ Rate the players';
+    rb.onclick = () => ratePopup(sum, scoreMore.game);
+    box.prepend(rb);
+  }
   const spot = box.querySelector('.mtable');
   // (2.37) tap ⋮ for the whole table (remembered in kdsScoreMore.full), "Show less" to trim it again
   if (spot) spot.append(tableEl(scoreMore.table, scoreMore.game ? scoreMore.game.ids : [], !st.full, full => {
@@ -5678,6 +5695,45 @@ function openPins() {
     item.append(open, del);
     list.appendChild(item);
   });
+  // (2.51) watched threads and hidden threads, under the pins
+  const section = (head, rows, empty) => {
+    const h = document.createElement('div');
+    h.innerHTML = '<b></b>';
+    h.style.cssText = 'margin:16px 0 8px;';
+    h.firstChild.textContent = head;
+    list.after(h);
+    const box = document.createElement('div');
+    h.after(box);
+    if (!rows.length) { box.textContent = empty; box.style.fontSize = '13px'; }
+    rows.forEach(([title, sub, go, drop, dropLabel]) => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      const open = document.createElement('button');
+      open.className = 'open';
+      const b = document.createElement('b');
+      b.textContent = swapText(title);
+      const d = document.createElement('div');
+      d.textContent = sub;
+      d.style.fontSize = '12px';
+      open.append(b, d);
+      open.onclick = go;
+      const del = document.createElement('button');
+      del.textContent = dropLabel;
+      del.onclick = () => { drop(); item.remove(); };
+      item.append(open, del);
+      box.append(item);
+    });
+    return box;
+  };
+  const tail = [];
+  if (cfg.ignoreThreads) tail.push(['🙈 Hidden threads', load('kdsIgnored', []).map(x => [x.title, 'Hidden from the topic lists', () => {}, () => {
+    save('kdsIgnored', load('kdsIgnored', []).filter(y => y.id !== x.id)); ignoreRows(); }, 'Show again']),
+    'None. Tap the circle with a line through it beside a topic to hide it.']);
+  if (cfg.watchThreads) tail.push(['🔔 Watched threads', Object.entries(load('kdsWatch', {})).map(([t, w]) => [w.title, 'A note on any page when someone posts',
+    () => { location.href = threadUnread(w.url); }, () => { const all = load('kdsWatch', {}); delete all[t]; save('kdsWatch', all);
+      document.querySelectorAll('[data-kds-watch="' + t + '"]').forEach(x => { x.innerHTML = bellIcon(false, oldLook() ? '#fff' : pinColour()); }); }, '🗑️']),
+    'None. Tap the bell beside a thread\'s title to watch it.']);
+  tail.reverse().forEach(([head, rows, empty]) => section(head, rows, empty));
   root.getElementById('close').onclick = () => host.remove();
   document.body.appendChild(host);
 }
@@ -6830,7 +6886,7 @@ function goalPlace(stack) {
   put('left', (vv.offsetLeft + (vv.width - Math.min(420, vv.width / k - 16) * k) / 2) + 'px');
   put('top', (vv.offsetTop + 8 * k) + 'px');
 }
-function goalCard({ kind, icon, img, head, line, small, url, body, wait }) {
+function goalCard({ kind, icon, img, head, line, small, url, body, wait, go }) {
   let host = document.querySelector('kds-goal');
   if (!host) {
     host = document.createElement('kds-goal');
@@ -6852,7 +6908,7 @@ function goalCard({ kind, icon, img, head, line, small, url, body, wait }) {
   card.querySelector('.ln').innerHTML = line;   // built from moreEsc'd parts
   if (small) card.querySelector('.sm').textContent = small;
   const close = () => { card.classList.add('out'); setTimeout(() => { card.remove(); if (!stack.children.length) host.remove(); }, 300); };
-  card.onclick = () => { close(); if (url && url !== location.pathname + location.search) location.href = url + '#kdsPicks'; };
+  card.onclick = () => { close(); if (go) location.href = go; else if (url && url !== location.pathname + location.search) location.href = url + '#kdsPicks'; };
   stack.append(card);
   while (stack.children.length > 4) stack.firstElementChild.remove();
   setTimeout(close, wait || 10000);
@@ -7258,6 +7314,13 @@ async function openPlayer(pid, name, game) {
     rows.map(([c, p]) => line(c, p)).join('') + (rows.length > 1 ? line('All', tot, 'all') : '') + '</table>');
   const extra = [!gk && (tot.fs || tot.fc) && `Fouls won ${tot.fs} · given away ${tot.fc}`, gk && tot.g && `Goals ${tot.g}`].filter(Boolean);
   rest.insertAdjacentHTML('beforeend', `<div class="src">${extra.length ? moreEsc(extra.join(' · ')) + '<br>' : ''}This season · from ESPN</div>`);
+  // (2.51) my own ratings of him
+  const rated = Object.values(load('kdsRatings', {})).filter(g => g.r && g.r[pid]).sort((a, b) => (b.start || b.at) - (a.start || a.at));
+  if (rated.length) {
+    const avg = rated.reduce((t, g) => t + g.r[pid].v, 0) / rated.length;
+    rest.insertAdjacentHTML('beforeend', `<div class="hd">My ratings</div><div class="game"><b>${avg.toFixed(1)}</b> average over ${rated.length} game${rated.length === 1 ? '' : 's'}` +
+      '<br>' + rated.slice(0, 6).map(g => `${moreEsc(swapText(g.opp ? 'v ' + g.opp : ''))} <b>${g.r[pid].v}</b>`).join(' · ') + '</div>');
+  }
 }
 
 // ---------- Thread catch-up (2.48) ----------
@@ -7384,6 +7447,519 @@ function catchUp() {
   };
   const only = document.querySelector('kds-only');
   (only && only.parentNode === first.parentNode ? only : first).before(host);
+}
+
+// ---------- Thread addresses and sizes (2.51) ----------
+// a thread's address at a given page start (-s40.html or &start=40), and its post count / posts per page, read from this page or
+// fetched (any page of a thread has data-topic-total-posts and, past one page, data-per-page), kept 5 min in sessionStorage kdsThreadInfo
+const threadBase = url => String(url).split('#')[0].replace(/-s\d+(?=\.html)/, '').replace(/([?&])start=\d+&?/, '$1').replace(/[?&]$/, '')
+  .replace(/[?&]view=unread/, '');
+const threadAt = (url, st) => { const b = threadBase(url);
+  return /\.html$/.test(b) ? (st ? b.replace(/\.html$/, '-s' + st + '.html') : b) : b + (st ? (b.includes('?') ? '&' : '?') + 'start=' + st : ''); };
+const threadUnread = url => { const b = threadBase(url); return b + (b.includes('?') ? '&' : '?') + 'view=unread#unread'; };
+function threadInfoKept() { try { return JSON.parse(sessionStorage.getItem('kdsThreadInfo') || '{}'); } catch (e) { return {}; } }
+function threadInfoNote(t, total, per) {
+  const all = threadInfoKept();
+  all[t] = { total, per, at: Date.now() };
+  try { sessionStorage.setItem('kdsThreadInfo', JSON.stringify(all)); } catch (e) { /* full */ }
+}
+async function threadInfo(t, url) {
+  const kept = threadInfoKept()[t];
+  if (kept && Date.now() - kept.at < 5 * 6e4) return kept;
+  try {
+    const r = await fetch(threadBase(url), { credentials: 'include' });
+    if (!r.ok) return kept || null;
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const el = doc.querySelector('[data-topic-total-posts]'), pe = doc.querySelector('[data-per-page]');
+    const total = parseInt(el ? el.dataset.topicTotalPosts : '', 10);
+    if (!total) return kept || null;
+    const per = parseInt(pe ? pe.dataset.perPage : '', 10) || 20;
+    threadInfoNote(t, total, per);
+    return { total, per };
+  } catch (e) { return kept || null; }
+}
+// where post n is: this page (scroll) or its own page
+function goToNumber(url, n, per) {
+  if (postNumbers().some(l => l.textContent.trim() === '#' + n) && threadId && threadBase(url) === threadBase(location.href)) { goToPost(String(n)); return; }
+  location.href = threadAt(url, Math.floor((n - 1) / per) * per) + '#kdsPost=' + n;
+}
+
+// ---------- Bookmarks: "+n new" (2.51) ----------
+// opening 🔖 Bookmarks looks up each bookmarked thread's post count (up to 12 threads, 3 at a time) and adds "+n new" to its
+// bookmarks: posts after the bookmarked one, or after the furthest I've read there (kdsLastRead) if that's further on. Tap: the
+// first of them.
+async function bookmarksNew(root) {
+  const marks = load('kdsMarks', []);
+  const spots = load('kdsLastRead', {});
+  const threads = [...new Set(marks.map(m => m.thread))].slice(0, 12);
+  for (let i = 0; i < threads.length; i += 3) {
+    await Promise.all(threads.slice(i, i + 3).map(async t => {
+      const ms = marks.filter(m => m.thread === t);
+      const info = await threadInfo(t, ms[0].url);
+      if (!info || !root.isConnected) return;
+      ms.forEach(m => {
+        const item = root.querySelector(`[data-kds-mk="${t}|${m.number}"]`);
+        if (!item || item.querySelector('.nw')) return;
+        const from = Math.max(Number(m.number) || 0, spots[t] ? spots[t].n : 0);
+        const n = info.total - from;
+        if (n <= 0) return;
+        const b = document.createElement('button');
+        b.className = 'nw';
+        b.textContent = '+' + n + ' new';
+        b.title = 'Go to the first new post (#' + (from + 1) + ')';
+        b.onclick = () => { root.host.remove(); goToNumber(m.url, from + 1, info.per); };
+        item.insertBefore(b, item.lastElementChild);
+      });
+    }));
+  }
+}
+
+// ---------- Ignore threads (2.51) ----------
+// a "hide" button (circle with a line through) after each topic row's pin; hidden threads (localStorage kdsIgnored
+// [{id, title, at}], newest 200) are left out of every topic list (li.row display none, data-kds-ign). A note at the bottom says
+// "Hidden: title · Undo" for 6s. They are listed in 📍 Pinned under "Hidden threads", with Show again.
+const ignIcon = c => `<svg width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" stroke="${c}" stroke-width="1.8" fill="none"/>` +
+  `<path d="M4.8 15.2L15.2 4.8" stroke="${c}" stroke-width="1.8"/></svg>`;
+function ignoreRows() {
+  if (!cfg.ignoreThreads || threadId) return;
+  const ign = load('kdsIgnored', []);
+  document.querySelectorAll('ul.topiclist li.row').forEach(li => {
+    const title = li.querySelector('a.topictitle[data-topic_id]');
+    if (!title) return;
+    const id = 't' + title.dataset.topic_id;
+    const hid = ign.some(x => x.id === id);
+    if (hid && !li.dataset.kdsIgn) { li.dataset.kdsIgn = '1'; li.style.setProperty('display', 'none', 'important'); }
+    if (!hid && li.dataset.kdsIgn) { delete li.dataset.kdsIgn; li.style.removeProperty('display'); }
+    if (li.querySelector('[data-kds-ign-btn]')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.kdsIgnBtn = id;
+    b.title = 'Hide this thread from the topic lists (just for you)';
+    b.innerHTML = ignIcon(pinColour());
+    b.style.cssText = 'position:relative;z-index:5;margin:0 0 0 4px;padding:2px 3px;background:transparent;border:none;box-shadow:none;' +
+      'vertical-align:middle;cursor:pointer;line-height:0;opacity:.75;';
+    b.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const name = title.textContent.trim();
+      save('kdsIgnored', [{ id, title: name, at: Date.now() }, ...load('kdsIgnored', []).filter(x => x.id !== id)].slice(0, 200));
+      ignoreRows();
+      ignoreNote(name, () => { save('kdsIgnored', load('kdsIgnored', []).filter(x => x.id !== id)); ignoreRows(); });
+    });
+    const pin = li.querySelector('[data-kds-pin]');
+    if (pin) pin.after(b); else (li.querySelector('.topic-poster') || title.parentNode).appendChild(b);
+  });
+}
+function ignoreNote(name, undo) {
+  document.querySelectorAll('kds-ignnote').forEach(x => x.remove());
+  const host = document.createElement('kds-ignnote');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>.n { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); z-index:2147481500; max-width:90vw; box-sizing:border-box;
+    display:flex; gap:10px; align-items:center; background:var(--k-bg); color:var(--k-body); -webkit-text-fill-color:var(--k-body); border:1px solid var(--k-acc);
+    border-radius:var(--k-rad); padding:8px 12px; font:13px sans-serif; box-shadow:0 4px 14px #0006; }
+    .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60vw; }
+    button { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); border:0; border-radius:var(--k-rad); font:bold 12px sans-serif;
+      padding:5px 10px; cursor:pointer; }</style><div class="n"><span class="t"></span><button>Undo</button></div>`;
+  root.querySelector('.t').textContent = 'Hidden: ' + swapText(name);
+  root.querySelector('button').onclick = () => { undo(); host.remove(); };
+  document.documentElement.appendChild(host);
+  setTimeout(() => host.remove(), 6000);
+}
+
+// ---------- Thread watch (2.51) ----------
+// a bell beside the thread title (left of the pin): watched threads (localStorage kdsWatch {t123: {title, url, forum, last, n, at}},
+// at most 20) are looked for on their forum's first page (one fetch per forum covers them all; a thread with a new post is
+// always bumped to the first page) every 3 min (not while hidden) and 10s after a page loads. A row's "Go to last post" link
+// gives the newest post id; one newer than last gets a card on any page: "🔔 New posts", the title, "+3 · last by name" (the
+// count only when the Replies number isn't rounded, "1.6K"); tap = the thread at my first unread post (?view=unread#unread).
+// Reading the thread itself moves last on. Listed in 📍 Pinned under "Watched threads".
+const bellPath = 'M11 3a5 5 0 0 0-5 5v3.5L4.2 15h13.6L16 11.5V8a5 5 0 0 0-5-5zM9 17a2 2 0 0 0 4 0';
+const bellIcon = (on, c) => `<svg width="18" height="18" viewBox="0 0 22 22"><path d="${bellPath}" stroke="${c}" stroke-width="1.7" stroke-linejoin="round" ` +
+  `fill="${on ? c : 'none'}"/>${on ? `<path d="M9 17a2 2 0 0 0 4 0" stroke="${c}" stroke-width="1.7" fill="none"/>` : ''}</svg>`;
+const pageNewestPost = () => Math.max(0, ...[...document.querySelectorAll('div.post[id^="p_"]')].map(p => Number(p.id.slice(2)) || 0));
+function watchTitle() {
+  if (!cfg.watchThreads || !threadId) return;
+  const bar = document.querySelector('h2.topic-title');
+  if (!bar || bar.querySelector('[data-kds-watch]')) return;
+  const crumbs = [...document.querySelectorAll('.crumb[data-forum-id] a[href]')];
+  const forum = crumbs.length ? crumbs[crumbs.length - 1].href : '';
+  const link = bar.querySelector('a') || bar;
+  const url = threadBase(link.href || location.href);
+  const colour = oldLook() ? '#fff' : pinColour();
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.kdsWatch = threadId;
+  const draw = () => { const on = !!load('kdsWatch', {})[threadId]; b.innerHTML = bellIcon(on, colour);
+    b.title = on ? 'Stop watching this thread' : 'Watch this thread: a note on any page when someone posts'; };
+  draw();
+  b.style.cssText = 'position:absolute;right:28px;bottom:4px;margin:0;z-index:5;padding:2px 3px;background:transparent;border:none;box-shadow:none;cursor:pointer;line-height:0;';
+  b.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    const w = load('kdsWatch', {});
+    if (w[threadId]) delete w[threadId];
+    else {
+      const keys = Object.keys(w);
+      if (keys.length >= 20) delete w[keys.sort((a, c) => w[a].at - w[c].at)[0]];
+      w[threadId] = { title: bar.textContent.trim(), url, forum, last: pageNewestPost(), n: null, at: Date.now() };
+    }
+    save('kdsWatch', w);
+    draw();
+  });
+  set(bar, { position: 'relative', 'padding-right': '56px' });
+  bar.appendChild(b);
+  // reading it moves the newest seen post on
+  const w = load('kdsWatch', {});
+  if (w[threadId] && pageNewestPost() > (w[threadId].last || 0)) { w[threadId].last = pageNewestPost(); save('kdsWatch', w); }
+}
+let watchBusy = false;
+async function watchCheck() {
+  if (!cfg.watchThreads || watchBusy || document.hidden) return;
+  const w = load('kdsWatch', {});
+  const ids = Object.keys(w).filter(t => t !== threadId && w[t].forum);
+  if (!ids.length) return;
+  watchBusy = true;
+  try {
+    const forums = [...new Set(ids.map(t => w[t].forum))];
+    for (const f of forums) {
+      let doc;
+      try { const r = await fetch(f, { credentials: 'include' }); if (!r.ok) continue; doc = new DOMParser().parseFromString(await r.text(), 'text/html'); }
+      catch (e) { continue; }
+      const now = load('kdsWatch', {});
+      let changed = false;
+      doc.querySelectorAll('li.row').forEach(li => {
+        const a = li.querySelector('a.topictitle[data-topic_id]');
+        const t = a && 't' + a.dataset.topic_id;
+        if (!t || !now[t] || t === threadId) return;
+        const lastLink = li.querySelector('dd.lastpost a[href*="#p"]');
+        const pid = Number(((lastLink && lastLink.getAttribute('href')) || '').match(/#p(\d+)/)?.[1] || 0);
+        const rb = li.querySelector('.topic-stat[title="Replies"] b');
+        const rt = rb ? rb.textContent.trim() : ((li.querySelector('dd.posts') || {}).textContent || '').trim().split(/\s/)[0];
+        const n = /^\d+$/.test(rt) ? Number(rt) : null;
+        const who = ((li.querySelector('dd.lastpost .username') || {}).textContent || '').trim();
+        const rec = now[t];
+        if (pid && pid > (rec.last || 0)) {
+          if (rec.last) {
+            const more = n !== null && rec.n !== null && n > rec.n ? '+' + (n - rec.n) : '';
+            goalCard({ kind: 'watch', icon: '🔔', head: 'New posts', line: moreEsc(swapText(a.textContent.trim() || rec.title)),
+              small: [more, who && 'last by ' + who].filter(Boolean).join(' · '), go: threadUnread(rec.url), wait: 15000 });
+          }
+          rec.last = pid;
+          changed = true;
+        }
+        if (n !== null && rec.n !== n) { rec.n = n; changed = true; }
+        if (a.textContent.trim() && rec.title !== a.textContent.trim()) { rec.title = a.textContent.trim(); changed = true; }
+      });
+      if (changed) save('kdsWatch', now);
+    }
+  } finally { watchBusy = false; }
+}
+
+// ---------- Celtic news (2.51) ----------
+// ☰ "📰 News": kds-news, a board like the table, with BBC Sport's Celtic page stream (the page's own data:
+// web-cdn.api.bbci.co.uk/wc-poll-data/container/topic-stream?urn=urn:bbc:vivo:curation:c633fa5f-..., CORS *, ~25KB gzipped, 24 items):
+// short posts (headline object, timestampRaw, content blocks: paragraphs and lists, a contributor in header) open in the board
+// when tapped; articles and videos (url, headline text, "16:05 GMT 16 December") open on BBC Sport in a new tab. No pictures.
+// Kept 10 min in sessionStorage kdsNews; the newest time I've opened the board at in localStorage kdsNewsSeen, and every 30 min a
+// look (kdsNewsMeta {at, ts[]}) for "📰 News (3)" on the ☰ button. Words through swapText.
+const newsUrl = 'https://web-cdn.api.bbci.co.uk/wc-poll-data/container/topic-stream?pageSize=24&urn=' +
+  encodeURIComponent('urn:bbc:vivo:curation:c633fa5f-e212-4cce-90b8-fe1f7ec4dc8c');
+const newsPage = 'https://www.bbc.co.uk/sport/football/teams/celtic';
+let newsBtn = null;
+function newsWhen(stamp) {
+  const m = String(stamp || '').match(/(\d{1,2}):(\d{2})\s*(GMT|BST)(?:\s+(\d{1,2})\s+([A-Za-z]+))?/);
+  if (!m) return 0;
+  const now = new Date();
+  const mon = m[5] ? ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[5].slice(0, 3).toLowerCase()) : now.getUTCMonth();
+  const day = m[4] ? Number(m[4]) : now.getUTCDate();
+  let t = Date.UTC(now.getUTCFullYear(), mon, day, Number(m[1]) - (m[3] === 'BST' ? 1 : 0), Number(m[2]));
+  if (t > Date.now() + 864e5) t = Date.UTC(now.getUTCFullYear() - 1, mon, day, Number(m[1]) - (m[3] === 'BST' ? 1 : 0), Number(m[2]));
+  return t;
+}
+function newsParse(d) {
+  const text = h => typeof h === 'string' ? h : ((((h || {}).model || {}).blocks || [])[0] || { model: {} }).model.text || '';
+  return ((d && d.posts) || []).map(x => {
+    if (x.url) return { id: x.urn || x.url, title: text(x.headline), url: 'https://www.bbc.co.uk' + x.url, ts: newsWhen(x.timestamp),
+      kind: /video/.test(x.type || '') ? 'Video' : '' };
+    const paras = [];
+    (((x.content || {}).model || {}).blocks || []).forEach(b => {
+      if (b.type !== 'text') return;
+      (b.model.blocks || []).forEach(p => {
+        if (p.type === 'paragraph' && p.model.text) paras.push(p.model.text);
+        if (p.type === 'unorderedList') (p.model.blocks || []).forEach(li => {
+          const t = (((li.model || {}).blocks || [])[0] || { model: {} }).model.text;
+          if (t) paras.push('• ' + t);
+        });
+      });
+    });
+    const c = ((((x.header || {}).model || {}).blocks || [])[0] || {}).model;
+    return { id: x.urn, title: text(x.headline), ts: Date.parse(x.timestampRaw) || newsWhen(x.timestamp), paras,
+      by: c && c.name ? c.name + (c.subtitle ? ', ' + c.subtitle : '') : '' };
+  }).filter(n => n.title);
+}
+async function newsGet(fresh) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem('kdsNews') || 'null');
+    if (!fresh && kept && Date.now() - kept.at < 10 * 6e4) return kept.items;
+  } catch (e) { /* none */ }
+  try {
+    const r = await fetch(newsUrl);
+    if (!r.ok) return null;
+    const items = newsParse(await r.json());
+    try { sessionStorage.setItem('kdsNews', JSON.stringify({ at: Date.now(), items })); } catch (e) { /* full */ }
+    save('kdsNewsMeta', { at: Date.now(), ts: items.map(n => n.ts) });
+    if (load('kdsNewsSeen', 0) === 0 && items.length) save('kdsNewsSeen', Math.max(...items.map(n => n.ts)));
+    newsLabel();
+    return items;
+  } catch (e) { return null; }
+}
+function newsLabel() {
+  if (!newsBtn) return;
+  const meta = load('kdsNewsMeta', null), seen = load('kdsNewsSeen', 0);
+  const n = meta && seen ? meta.ts.filter(t => t > seen).length : 0;
+  newsBtn.textContent = '📰 News' + (n ? ' (' + n + ')' : '');
+}
+function newsPoll() {
+  const meta = load('kdsNewsMeta', null);
+  if (cfg.hidden.includes('📰 News') || document.hidden || (meta && Date.now() - meta.at < 30 * 6e4)) { newsLabel(); return; }
+  newsGet(true);
+}
+async function openNews() {
+  document.querySelectorAll('kds-news').forEach(x => x.remove());
+  const host = document.createElement('kds-news');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+    .board { max-width:560px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
+      font-family:sans-serif; color:var(--k-strong); -webkit-text-fill-color:currentColor; }
+    .hoops { height:10px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 24px, var(--k-hoopB) 24px 48px); }
+    .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 4px; }
+    .title { font:bold 13px sans-serif; letter-spacing:2px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-transform:uppercase; }
+    .x { background:none; border:0; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font-size:20px; cursor:pointer; padding:0 4px; }
+    .body { padding:0 10px 10px; min-height:80px; }
+    .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:20px 0; }
+    .it { padding:10px 4px; border-top:1px solid var(--k-line); cursor:pointer; }
+    .it:first-child { border-top:0; }
+    .tm { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); display:flex; gap:6px; align-items:center; }
+    .tag { font:bold 9px sans-serif; letter-spacing:.5px; text-transform:uppercase; padding:1px 5px; border-radius:3px; background:var(--k-chip);
+      color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); }
+    .tag.new { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); }
+    .hl { font:bold 15px/1.3 sans-serif; margin-top:3px; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .by { font-size:11px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); margin-top:2px; }
+    .sn { font-size:13px; line-height:1.4; margin-top:4px; color:var(--k-body); -webkit-text-fill-color:var(--k-body); overflow:hidden;
+      display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    .it.open .sn { display:none; }
+    .full { display:none; font-size:14px; line-height:1.5; color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+    .it.open .full { display:block; }
+    .full p { margin:6px 0; }
+    .go { font-size:11px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+    .foot { text-align:center; padding:8px 10px 12px; font-size:12px; }
+    .foot a { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+  </style><div class="back"><div class="board"><div class="hoops"></div>
+    <div class="head"><span class="title">Celtic news</span><button class="x" title="Close">✕</button></div>
+    <div class="body"><div class="msg">Loading…</div></div>
+    <div class="foot"><a href="${newsPage}" target="_blank" rel="noopener">More on BBC Sport's Celtic page ›</a></div><div class="hoops"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  q('.x').onclick = () => host.remove();
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) host.remove(); });
+  document.body.appendChild(host);
+  const items = await newsGet(false);
+  if (!host.isConnected) return;
+  const body = q('.body');
+  if (!items || !items.length) { body.innerHTML = '<div class="msg">The news couldn\u2019t be loaded. Try again in a minute.</div>'; return; }
+  const seen = load('kdsNewsSeen', 0);
+  const ago = t => { const m = Math.round((Date.now() - t) / 6e4);
+    return !t ? '' : m < 60 ? Math.max(1, m) + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago'
+      : new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  body.textContent = '';
+  items.slice().sort((a, b) => b.ts - a.ts).forEach(n => {
+    const it = document.createElement('div');
+    it.className = 'it';
+    it.innerHTML = `<div class="tm">${ago(n.ts)}${n.ts > seen ? '<span class="tag new">New</span>' : ''}${n.kind ? `<span class="tag">${n.kind}</span>` : ''}` +
+      `${/gossip/i.test(n.title) ? '<span class="tag">Gossip</span>' : ''}</div><div class="hl">${moreEsc(swapText(n.title))}</div>` +
+      (n.by ? `<div class="by">${moreEsc(n.by)}</div>` : '') +
+      (n.paras && n.paras.length ? `<div class="sn">${moreEsc(swapText(n.paras[0]))}</div><div class="full">` +
+        n.paras.map(t => `<p>${moreEsc(swapText(t))}</p>`).join('') + '</div>'
+        : `<div class="go">Read on BBC Sport ›</div>`);
+    it.onclick = () => { if (n.url) window.open(n.url, '_blank', 'noopener'); else it.classList.toggle('open'); };
+    body.append(it);
+  });
+  save('kdsNewsSeen', Math.max(seen, ...items.map(n => n.ts)));
+  newsLabel();
+}
+
+// ---------- My player ratings (2.51) ----------
+// after full time on the scoreboard's ▾ panel (Celtic's game), "✎ Rate the players" opens kds-rate: Celtic's players who played
+// (starters, then subs who came on), each − 6.5 + (1 to 10 in halves; the first tap gives 6), "avg 7.2 (4)" from my other games.
+// Saved on every tap in localStorage kdsRatings {espnId: {at, start, opp, comp, r: {pid: {n, v}}}} (newest 60). Just for me; the
+// player cards show "My ratings" (average, games, the latest few).
+function rateAvg(pid, skip) {
+  const vals = Object.entries(load('kdsRatings', {})).filter(([id, g]) => id !== skip && g.r && g.r[pid]).map(([, g]) => g.r[pid].v);
+  return vals.length ? { avg: vals.reduce((a, b) => a + b, 0) / vals.length, n: vals.length } : null;
+}
+function ratePopup(sum, game) {
+  const us = [sum.home, sum.away].find(t => t.id === '256');
+  const them = [sum.home, sum.away].find(t => t !== us);
+  if (!us) return;
+  const players = [...us.players.filter(p => p.start), ...us.players.filter(p => !p.start && p.on)].filter(p => p.pid);
+  document.querySelectorAll('kds-rate').forEach(x => x.remove());
+  const host = document.createElement('kds-rate');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:2147482000; background:#000b; overflow:auto; padding:14px; box-sizing:border-box; font-family:sans-serif; }
+    .card { max-width:440px; margin:0 auto; background:var(--k-bg); border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden;
+      color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+    .hoops { height:8px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 20px, var(--k-hoopB) 20px 40px); }
+    .head { display:flex; justify-content:space-between; align-items:center; padding:10px 12px 2px; }
+    .head b { font-size:15px; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .x { background:none; border:0; font-size:20px; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); cursor:pointer; }
+    .sub { font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); padding:0 12px 6px; }
+    .row { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:8px; align-items:center; padding:6px 12px; border-top:1px solid var(--k-line); }
+    .no { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); text-align:right; }
+    .nm { font-size:14px; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); overflow-wrap:anywhere; }
+    .nm i { display:block; font-style:normal; font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .st { display:flex; align-items:center; gap:4px; }
+    .st button { width:30px; height:30px; border-radius:var(--k-rad); border:1px solid var(--k-edge); background:var(--k-chip); color:var(--k-strong);
+      -webkit-text-fill-color:var(--k-strong); font:bold 16px sans-serif; cursor:pointer; padding:0; }
+    .v { width:38px; text-align:center; font:bold 17px sans-serif; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+    .v.none { color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); font-weight:normal; }
+    .sub2 { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); text-align:center; padding:8px 12px 12px; }
+    .clear { background:none; border:0; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-decoration:underline; font-size:12px; cursor:pointer; }
+  </style><div class="back"><div class="card"><div class="hoops"></div>
+    <div class="head"><b>Rate the players</b><button class="x" title="Close">✕</button></div>
+    <div class="sub"></div><div class="list"></div>
+    <div class="sub2">Just for you, kept on this phone. Averages show on each player's card. <button class="clear">Clear this game</button></div>
+    <div class="hoops"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  q('.x').onclick = () => host.remove();
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) host.remove(); });
+  q('.sub').textContent = 'v ' + swapText(them ? them.name : '') + (sum.comp ? ' · ' + sum.comp : '') +
+    (sum.start ? ' · ' + new Date(sum.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+  const gid = String(game.id);
+  const all = () => load('kdsRatings', {});
+  const saveR = (pid, name, v) => {
+    const r = all();
+    const g = r[gid] || { at: Date.now(), start: sum.start || 0, opp: them ? them.name : '', comp: sum.comp || '', r: {} };
+    if (v === null) delete g.r[pid]; else g.r[pid] = { n: name, v };
+    g.at = Date.now();
+    r[gid] = g;
+    const keys = Object.keys(r);
+    if (keys.length > 60) keys.sort((a, b) => (r[a].start || r[a].at) - (r[b].start || r[b].at)).slice(0, keys.length - 60).forEach(k => delete r[k]);
+    save('kdsRatings', r);
+  };
+  const draw = () => {
+    const mine = (all()[gid] || { r: {} }).r;
+    q('.list').textContent = '';
+    players.forEach(p => {
+      const v = mine[p.pid] ? mine[p.pid].v : null;
+      const avg = rateAvg(p.pid, gid);
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span class="no">${moreEsc(p.n)}</span><span class="nm">${moreEsc(swapText(p.name))}` +
+        `<i>${[p.start ? '' : 'Sub', avg ? 'avg ' + avg.avg.toFixed(1) + ' (' + avg.n + ')' : ''].filter(Boolean).join(' · ')}</i></span>` +
+        `<span class="st"><button class="dn">−</button><span class="v${v === null ? ' none' : ''}">${v === null ? '–' : v}</span><button class="up">+</button></span>`;
+      const step = d => { const now = v === null ? 6 : Math.min(10, Math.max(1, v + d)); saveR(p.pid, p.name, v === null ? 6 : now); draw(); };
+      row.querySelector('.dn').onclick = () => step(-0.5);
+      row.querySelector('.up').onclick = () => step(0.5);
+      q('.list').append(row);
+    });
+  };
+  q('.clear').onclick = () => { const r = all(); delete r[gid]; save('kdsRatings', r); draw(); };
+  draw();
+  document.documentElement.appendChild(host);
+}
+
+// ---------- Fast Reply preview (2.51) ----------
+// a "Preview" button beside Fast Reply's Submit (#qr_submit) opens a box under the reply showing the post as it will look: the
+// forum's BBCode ([b] [i] [u] [s], [quote=Name ...] nested as the forum's blockquote > div > cite "Name wrote:", [url], [img],
+// [color], [size], [list] [*], [spoiler], [media] as a link) and its smilies (codes from the smilies list kept in kdsSmilies).
+// Redrawn every second while open (the editor is the forum's SCEditor, read with editorOf).
+function bbHtml(src) {
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const safeUrl = u => /^https?:\/\//i.test(u.trim()) ? u.trim().replace(/"/g, '%22') : '';
+  let h = esc(src || '').replace(/\r/g, '');
+  // quotes, innermost first
+  const qre = /\[quote(?:=([^\]]*))?\]((?:(?!\[quote(?:=[^\]]*)?\])[\s\S])*?)\[\/quote\]/i;
+  for (let i = 0; i < 20 && qre.test(h); i++) h = h.replace(qre, (m, who, body) => {
+    const name = who ? (who.match(/^&quot;(.*?)&quot;/) || who.match(/^([^\s]+(?:\s+(?!\w+=)[^\s]+)*)/) || [, ''])[1] : '';
+    return '<blockquote><div>' + (name ? '<cite>' + name + ' wrote:</cite>' : '') + body.replace(/^\n+|\n+$/g, '') + '</div></blockquote>';
+  });
+  const pairs = [[/\[b\]([\s\S]*?)\[\/b\]/gi, '<b>$1</b>'], [/\[i\]([\s\S]*?)\[\/i\]/gi, '<i>$1</i>'], [/\[u\]([\s\S]*?)\[\/u\]/gi, '<u>$1</u>'],
+    [/\[s\]([\s\S]*?)\[\/s\]/gi, '<s>$1</s>']];
+  pairs.forEach(([re, out]) => { for (let i = 0; i < 5; i++) h = h.replace(re, out); });
+  h = h.replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, (m, u, t) => safeUrl(u) ? `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${t}</a>` : t)
+    .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (m, u) => safeUrl(u) ? `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${u}</a>` : u)
+    .replace(/\[img\]([\s\S]*?)\[\/img\]/gi, (m, u) => safeUrl(u) ? `<img src="${safeUrl(u)}" alt="" style="max-width:100%;height:auto;">` : '')
+    .replace(/\[(?:media|youtube|video)\]([\s\S]*?)\[\/(?:media|youtube|video)\]/gi, (m, u) => safeUrl(u) ? `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${u}</a>` : u)
+    .replace(/\[color=([#\w]+)\]([\s\S]*?)\[\/color\]/gi, '<span style="color:$1">$2</span>')
+    .replace(/\[size=(\d+)\]([\s\S]*?)\[\/size\]/gi, (m, n, t) => `<span style="font-size:${Math.min(200, Math.max(50, Number(n)))}%">${t}</span>`)
+    .replace(/\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi, '<details><summary>Spoiler</summary>$1</details>')
+    .replace(/\[list(?:=\w+)?\]([\s\S]*?)\[\/list\]/gi, (m, body) => '<ul>' + body.split(/\[\*\]/).slice(1).map(x => '<li>' + x.trim() + '</li>').join('') + '</ul>');
+  const smilies = smileyList();
+  Object.keys(smilies).sort((a, b) => b.length - a.length).forEach(code => {
+    const c = esc(code);
+    if (!c.trim() || !h.includes(c)) return;
+    h = h.split(c).join(`<img src="${String(smilies[code]).replace(/"/g, '%22')}" alt="${c}" style="height:1.4em;vertical-align:middle;">`);
+  });
+  return h.replace(/<\/blockquote>\n/g, '</blockquote>').replace(/\n/g, '<br>');
+}
+function replyPreview() {
+  if (!cfg.replyPreview) return;
+  const form = document.querySelector('form#qr_postform');
+  const submit = form && form.querySelector('#qr_submit');
+  const ta = form && form.querySelector('textarea[name="message"]');
+  if (!submit || !ta || form.querySelector('[data-kds-prev-btn]')) return;
+  fetchSmilies();
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'button2 button';
+  b.dataset.kdsPrevBtn = '1';
+  b.textContent = 'Preview';
+  b.style.marginLeft = '6px';
+  const box = document.createElement('div');
+  box.dataset.kdsPreview = '1';
+  box.style.cssText = 'display:none;margin:10px 0 4px;padding:8px 10px;border:1px dashed currentColor;border-radius:6px;text-align:left;';
+  box.innerHTML = '<div style="font-size:11px;opacity:.7;margin-bottom:6px">Preview · not sent yet</div><div class="content" data-kds-find-skip></div>';
+  let timer = 0, last = null;
+  const draw = () => {
+    const t = editorOf(ta).get();
+    if (t === last) return;
+    last = t;
+    box.querySelector('.content').innerHTML = t.trim() ? bbHtml(t) : '<i style="opacity:.6">Nothing written yet.</i>';
+  };
+  b.onclick = () => {
+    const open = box.style.display === 'none';
+    box.style.display = open ? 'block' : 'none';
+    b.textContent = open ? 'Hide preview' : 'Preview';
+    clearInterval(timer);
+    if (open) { last = null; draw(); timer = setInterval(draw, 1000); }
+  };
+  submit.after(b);
+  const row = submit.closest('fieldset, .submit-buttons, div') || submit.parentNode;
+  row.after(box);
+}
+
+// ---------- Night reading (2.51) ----------
+// in the night hours (Settings → Night theme From / To, used even with no night theme picked) a see-through layer over the
+// whole page (kds-warm, fixed, pointer-events none): a warm orange multiplied in (blues and greens down) and a little black,
+// "Light" .16 / .06, "Strong" .3 / .14. Checked every minute; Settings nightWarm (on), nightWarmLevel.
+function warmNow() {
+  const mins = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const from = mins(cfg.nightFrom || '22:00'), to = mins(cfg.nightTo || '07:00');
+  if (from === null || to === null || from === to) return false;
+  const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+  return from < to ? now >= from && now < to : now >= from || now < to;
+}
+function warmApply(force) {
+  const on = force || (cfg.nightWarm && warmNow());
+  let el = document.querySelector('kds-warm');
+  if (!on) { if (el) el.remove(); return; }
+  const [warm, dim] = (force || cfg.nightWarmLevel) === 'strong' ? [0.3, 0.14] : [0.16, 0.06];
+  if (!el) { el = document.createElement('kds-warm'); document.documentElement.appendChild(el); }
+  el.style.cssText = 'position:fixed !important;left:-50vw !important;top:-50vh !important;width:200vw !important;height:200vh !important;' +
+    'pointer-events:none !important;z-index:2147483600 !important;display:block !important;' +
+    `background:linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim})), rgba(255,140,40,${warm}) !important;mix-blend-mode:multiply !important;`;
 }
 
 // ---------- Find in this thread (2.49) ----------
@@ -8218,6 +8794,24 @@ function trackReading() {
   // a button to go back there, if it's further on than what's on screen now
   const spot = load('kdsLastRead', {})[threadId];
   if (!spot || /^#kds/.test(location.hash)) return;
+  // (2.51) new posts since then: "▼ 12 new" takes me to the first of them, and stays until it's on screen
+  const total = findTotal();
+  if (cfg.unreadJump && total > spot.n) {
+    setTimeout(() => {
+      const first = spot.n + 1;
+      const there = () => onScreenNumbers().some(n => n >= first);
+      if (there()) return;
+      const jump = makeButton('▼ ' + (total - spot.n) + ' new', () => { jump.remove(); goToNumber(location.href, first, findPer()); });
+      jump.title = 'Go to the first post since you were last here (#' + first + ')';
+      jump.style.cssText += 'position:fixed;left:12px;bottom:15px;z-index:999999;font-size:14px !important;';
+      jump.dataset.kdsFloat = 'left';
+      document.body.appendChild(jump);
+      keepOnScreen();
+      const gone = () => { if (there()) { jump.remove(); window.removeEventListener('scroll', gone); } };
+      window.addEventListener('scroll', gone, { passive: true });
+    }, 1200);
+    return;
+  }
   setTimeout(() => {
     const seen = onScreenNumbers();
     const furthest = postNumbers().map(l => Number(l.textContent.trim().slice(1)));
@@ -9872,6 +10466,7 @@ function openBookmarks() {
       button { padding:10px; border-radius:10px; border:2px solid #018749;
         background:#fff; font-size:14px; }
       .open { flex:1; text-align:left; }
+      .nw { background:#018749; color:#fff; -webkit-text-fill-color:#fff; font-weight:bold; white-space:nowrap; padding:10px 8px; }
     </style>
     <div class="back"><div class="panel">
       <div id="list"></div><button id="close">Close</button>
@@ -9882,6 +10477,7 @@ function openBookmarks() {
   marks.forEach(m => {
     const item = document.createElement('div');
     item.className = 'item';
+    item.dataset.kdsMk = m.thread + '|' + m.number;
     const open = document.createElement('button');
     open.className = 'open';
     const heading = document.createElement('b');
@@ -9908,6 +10504,7 @@ function openBookmarks() {
   });
   root.getElementById('close').onclick = () => host.remove();
   document.body.appendChild(host);
+  if (cfg.bookmarksNew) bookmarksNew(root);   // (2.51) "+n new"
 }
 
 // ---------- Settings panel ----------
@@ -9944,7 +10541,7 @@ function openSettings() {
       #save { background:#018749; color:#fff; -webkit-text-fill-color:#fff; }
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.50</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.51</span></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
         <textarea id="swaps" rows="5"></textarea>
@@ -9986,6 +10583,12 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="motm"> Man of the match: pick my three in MOTM threads (and after full time), with this game's vote count</label>
         <label class="check"><input type="checkbox" id="fabScore"> Countdown to Celtic's next game, then the live score, beside the ☰ button</label>
         <label class="check"><input type="checkbox" id="viewer"> Tap a picture in a post to see it full screen (pinch to zoom, swipe for the next)</label>
+        <label class="check"><input type="checkbox" id="bookmarksNew"> Bookmarks show how many new posts each thread has</label>
+        <label class="check"><input type="checkbox" id="unreadJump"> "▼ 12 new" button in threads with new posts since I was last there</label>
+        <label class="check"><input type="checkbox" id="ignoreThreads"> Hide button on topics (hidden threads are listed in 📍 Pinned)</label>
+        <label class="check"><input type="checkbox" id="watchThreads"> Bell beside thread titles: a note on any page when someone posts there</label>
+        <label class="check"><input type="checkbox" id="ratings"> Rate Celtic's players after full time (my own ratings, on the player cards)</label>
+        <label class="check"><input type="checkbox" id="replyPreview"> Preview button on Fast Reply</label>
         <label class="check"><input type="checkbox" id="dimPics"> Dim bright pictures in posts on dark themes (Midnight, Black) by
           <select id="dimLevel" style="width:auto;display:inline-block"><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option></select></label>
         <label class="check"><input type="checkbox" id="playerCards"> Player cards: tap a Celtic player in ⚽ Fixtures → Squad or the line-ups</label>
@@ -10011,6 +10614,9 @@ function openSettings() {
         <div style="display:flex;gap:8px;align-items:center"><span>From</span>
           <input type="time" id="nightFrom" style="width:auto;margin:0"><span>to</span>
           <input type="time" id="nightTo" style="width:auto;margin:0"></div>
+        <label class="check"><input type="checkbox" id="nightWarm"> Warmer, dimmer screen in these hours (any theme)
+          <select id="nightWarmLevel" style="width:auto;display:inline-block"><option value="light">Light</option><option value="strong">Strong</option></select></label>
+        <button type="button" id="testWarm">Try the night screen (10s)</button>
       </details>
       <details><summary>Banner</summary>
         <label>Show banner</label>
@@ -10047,9 +10653,9 @@ function openSettings() {
     </div></div>`;
 
   const q = id => root.getElementById(id);
-  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel'];
+  const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'catchUp', 'dimPics'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -10198,6 +10804,7 @@ function openSettings() {
   };
   q('testGoal').onclick = () => { host.remove(); goalTest(); };
   q('testLineups').onclick = () => { host.remove(); lineupTest(); };
+  q('testWarm').onclick = () => { host.remove(); warmApply(q('nightWarmLevel').value || 'light'); setTimeout(() => warmApply(), 10000); };
   q('testRangers').onclick = () => { host.remove(); rangersCard({ home: 'Hibernian', away: 'Rangers', hs: 2, as: 2, comp: 'Premiership' }); };
   q('testDate').onclick = () => {
     sessionStorage.setItem('kdsTest', '25-05');
@@ -11489,6 +12096,7 @@ const barButtons = [
   ['📊 Table', makeButton('📊 Table', openTable)],
   ['⚽ Fixtures', makeButton('⚽ Fixtures', openCeltic)],
   ['💬 Mentions', mentionsBtn = makeButton('💬 Mentions', openMentions)],
+  ['📰 News', newsBtn = makeButton('📰 News', openNews)],
   ['👤 Account', makeButton('🔑 Account', openAccount)]   // (2.50) shown as 🔑 (👤 is blue on Android), kept as 👤 in cfg.hidden
 ];
 bar.append(
@@ -11740,6 +12348,16 @@ onlyMenus();
 onlyApply();
 catchUp();
 dimPics();
+// (2.51)
+if (threadId) threadInfoNote(threadId, findTotal(), findPer());
+replyPreview();
+warmApply();
+setInterval(() => warmApply(), 60000);
+setTimeout(watchCheck, 10000);
+setInterval(watchCheck, 3 * 6e4);
+setTimeout(newsPoll, 7000);
+setInterval(newsPoll, 10 * 6e4);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { warmApply(); watchCheck(); } });
 mentionsCount();
 setTimeout(() => { if (!document.hidden) mentionsSearch(false); }, 8000);
 setTimeout(lineupWatch, 4000);
@@ -11762,7 +12380,7 @@ new MutationObserver(() => {
     hideVip(); hideBottom(); tightenPosts();
     // posts that load later ("Read more posts"): buttons, Share and Classic pictures
     tidyButtons(); moveShare(); retroDress(); reactionSmilies(); pinListRows(); markMine();
-    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply(); dimPics();
+    quoteAlerts(); fixtureLists(); collapseLong(); noBlueAvatars(); goalMarkers(); onlyMenus(); onlyApply(); dimPics(); ignoreRows(); replyPreview();
   }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 spaceFirstPost();
@@ -11770,6 +12388,8 @@ tidyPager();
 reactionSmilies();
 pinListRows();
 pinThreadTitle();
+watchTitle();
+ignoreRows();
 markMine();
 quoteAlerts();
 trackReading();

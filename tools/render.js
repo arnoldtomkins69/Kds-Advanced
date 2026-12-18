@@ -79,7 +79,9 @@ const paths = { deep: '/viewtopic.php?f=5&t=145493&view=unread', live: '/omonia-
     }
     // BBC scores data: saved real replies in Kds-Test-Pages/bbc/<yyyymmdd>.json (BBC_DIR), else no games
     if (u.hostname === 'web-cdn.api.bbci.co.uk') {
-      const f = (process.env.BBC_DIR || '/home/user/kds-test-pages/bbc') + '/' + (u.searchParams.get('selectedStartDate') || '').replace(/-/g, '') + '.json';
+      // the Celtic news stream (2.51): bbc/celtic_topic_stream.json
+      const f = (process.env.BBC_DIR || '/home/user/kds-test-pages/bbc') + '/' + (u.pathname.includes('/topic-stream') ? 'celtic_topic_stream'
+        : (u.searchParams.get('selectedStartDate') || '').replace(/-/g, '')) + '.json';
       return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
         body: fs.existsSync(f) ? fs.readFileSync(f) : '{"eventGroups":[]}' });
     }

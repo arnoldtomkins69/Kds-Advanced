@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.50. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.51. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -166,6 +166,35 @@ Current version: 2.50. I use Violentmonkey on an Android phone, sometimes with t
   dark (Midnight, Black) post pictures (not viewerSkip ones) get filter brightness(1 - level) inline + data-kds-dim; readable
   ones (same site) measured 16x16 and only dimmed if over 55% bright; other sites' can't be read, so dimmed. Re-run by the
   observer, on load of late pictures and on the theme button. Checked on thread2 with a white and a dark canvas picture.
+- Bookmarks "+n new" / unread jump (2.51, threadInfo / threadBase / threadAt / goToNumber, settings bookmarksNew, unreadJump): opening
+  🔖 Bookmarks fetches each bookmarked thread (up to 12, 3 at a time; data-topic-total-posts, data-per-page; sessionStorage
+  kdsThreadInfo 5 min) and adds a green "+17 new" (posts after the bookmark or kdsLastRead's n, whichever is further) that goes to
+  the first of them (its page + #kdsPost=). In a thread with posts past kdsLastRead's n, trackReading shows "▼ 22 new" (bottom left)
+  in place of "↩ Back to", gone once that post is on screen. Checked on thread2 with faked fetches.
+- Ignore threads (2.51, ignoreRows / ignoreNote, setting ignoreThreads): a circle-slash button after each topic row's pin; rows of
+  hidden threads display none (data-kds-ign), localStorage kdsIgnored [{id, title, at}] newest 200; "Hidden: title · Undo" note 6s;
+  📍 Pinned lists them under "🙈 Hidden threads" with Show again.
+- Thread watch (2.51, watchTitle / watchCheck, setting watchThreads): a bell in h2.topic-title left of the pin (right 28px, title
+  padding-right 56px); localStorage kdsWatch {t: {title, url, forum (last crumb href), last (newest post id), n (replies), at}} max 20;
+  reading the thread moves last on. Every 3 min (10s after load, on returning to the tab) each watched forum's page 1 is fetched once;
+  a row's dd.lastpost a[href*="#p"] newer than last -> goalCard kind watch 🔔 "New posts", title, "+3 · last by name" (count only
+  when Replies isn't "1.6K"), 15s, tap -> ?view=unread#unread (goalCard's new go param). 📍 Pinned: "🔔 Watched threads".
+  Checked with a forum5 row fed in.
+- Celtic news (2.51, openNews / newsGet / newsParse / newsWhen / newsPoll, ☰ "📰 News (n)", hideable): BBC Sport's Celtic page stream
+  https://web-cdn.api.bbci.co.uk/wc-poll-data/container/topic-stream?pageSize=24&urn=urn:bbc:vivo:curation:c633fa5f-e212-4cce-90b8-fe1f7ec4dc8c
+  (CORS *): posts with headline.model.blocks, timestampRaw, content blocks (paragraph / unorderedList), header contributor -> shown
+  in the board, tap to expand; promos (url, headline text, "16:05 GMT 16 December") open bbc.co.uk in a new tab (VIDEO tag).
+  sessionStorage kdsNews 10 min, localStorage kdsNewsSeen (newest seen; NEW tags, button count), kdsNewsMeta every 30 min.
+  No pictures. Saved reply Kds-Test-Pages bbc/celtic_topic_stream.json (render.js serves /topic-stream from it).
+- My player ratings (2.51, ratePopup / rateAvg, setting ratings): scoreboard ▾ after full time (Celtic's game) "✎ Rate the players"
+  -> kds-rate: Celtic's starters then subs who came on, − value + (first tap 6, halves 1-10), "avg 7.2 (4)"; localStorage kdsRatings
+  {espnId: {at, start, opp, comp, r: {pid: {n, v}}}} newest 60. Player cards: "My ratings" average + latest six. Checked on match1.
+- Fast Reply preview (2.51, replyPreview / bbHtml, setting replyPreview): button2 "Preview" after #qr_submit; a dashed box under the
+  buttons with the BBCode drawn (nested [quote=Name ...] as blockquote > div > cite "Name wrote:", b i u s, url (http only), img,
+  color, size, list, spoiler, media as a link, smilies from smileyList), redrawn every second while open. Escaped first.
+- Night reading (2.51, warmApply / warmNow, settings nightWarm on, nightWarmLevel light / strong, in Night theme; "Try the night
+  screen (10s)"): between nightFrom and nightTo (22:00-07:00 by default, night theme or not) kds-warm, a fixed see-through layer
+  (pointer-events none, mix-blend-mode multiply): orange .16 + black .06, strong .3 + .14. Checked every minute.
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -526,7 +555,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49 and 2.50
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50 and 2.51
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -939,3 +968,5 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   a faint circle, Report red, Cancel t[0] with an edge); ☰ / badge / Back hidden while it's open (body:has(.is-open)). "👤" (blue
   on Android) dropped from "Only <name>'s posts"; the ☰ Account button shows 🔑 (still '👤 Account' in cfg.hidden). Checked on
   thread2 with a sheet built from the forum's CSS classes (Midnight, Black, Sepia, Classic).
+2.51: bookmarks show "+n new", "▼ n new" jump in threads, hide threads from topic lists, watch threads (a card when someone posts),
+  ☰ 📰 News (BBC Sport's Celtic stream), my own player ratings after full time, Fast Reply preview, warmer dimmer screen at night.
