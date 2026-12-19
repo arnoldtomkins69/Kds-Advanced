@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.77
+// @version      2.78
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -649,40 +649,43 @@ const officeCss = `
   body ul.topiclist > li.row:not(#x) .topic-stat:nth-of-type(2) { grid-column:4; }
   body ul.topiclist > li.row:not(#x) .topic-stat i { display:none !important; }
   body ul.topiclist > li.row:not(#x) .topic-stat b { display:inline !important; font-weight:normal !important; color:#000 !important; -webkit-text-fill-color:#000 !important; }
-  /* posts: row number, name, then the post in a wide cell */
-  body div.post[id^="p_"]:not(#x) { counter-increment:kdsrow; display:grid !important; grid-template-columns:34px 82px minmax(0,1fr); position:relative !important;
-    padding:0 !important; margin:0 !important; border:0 !important; border-bottom:1px solid #e1e1e1 !important; background:#fff !important; }
-  body div.post[id^="p_"]:not(#x)::before { content:counter(kdsrow); grid-column:1; grid-row:1 / span 6; background:#f3f3f3; color:#555; font-size:11px;
-    display:flex; justify-content:center; padding-top:5px; border-right:1px solid #d4d4d4; }
-  body div.post[id^="p_"]:not(#x) > * { grid-column:3; min-width:0; }
+  /* posts (2.78, flat): a grey row number down the left, then one line "name  time #n 🔖 ⋮" and the post under it, edge to edge */
+  body #inner-wrap:not(#x), body #page-body:not(#x), body .viewtopic_wrapper:not(#x) { width:auto !important; }
+  body div.post[id^="p_"]:not(#x) { counter-increment:kdsrow; display:grid !important; grid-template-columns:34px auto minmax(0,1fr); align-items:start;
+    position:relative !important; padding:0 !important; margin:0 !important; border:0 !important; border-bottom:1px solid #e1e1e1 !important; background:#fff !important;
+    width:auto !important; max-width:none !important; }
+  body div.post[id^="p_"]:not(#x)::before { content:counter(kdsrow); grid-column:1; grid-row:1 / span 8; align-self:stretch !important; height:auto !important;
+    background:#f3f3f3; color:#555; font-size:11px; display:flex; justify-content:center; padding-top:4px; border-right:1px solid #d4d4d4; }
+  body div.post[id^="p_"]:not(#x) > *, body div.post[id^="p_"]:not(#x) .post_content > * { grid-column:2 / -1; min-width:0; }
   body div.post[id^="p_"]:not(#x) > i { position:absolute !important; }
-  body div.post[id^="p_"]:not(#x) > .post-profile-block { grid-column:2; grid-row:1 / span 6; border-right:1px solid #e1e1e1 !important; padding:4px 4px !important;
-    margin:0 !important; overflow:hidden; background:#fff !important; }
-  body div.post[id^="p_"]:not(#x) > .postbody { grid-row:1; }
+  body div.post[id^="p_"]:not(#x) > .postbody, body div.post[id^="p_"]:not(#x) .post_content { display:contents !important; }
+  body div.post[id^="p_"]:not(#x) > .post-profile-block { grid-column:2; grid-row:1; padding:3px 0 0 6px !important; margin:0 !important; overflow:hidden;
+    background:transparent !important; border:0 !important; white-space:nowrap; max-width:46vw; text-overflow:ellipsis; }
+  body div.post[id^="p_"]:not(#x) .pb1 { grid-column:3 !important; grid-row:1; }
+  body div.post[id^="p_"]:not(#x) .pb2 { grid-row:2; padding:0 6px !important; margin:0 !important; }
+  body div.post[id^="p_"]:not(#x) .pb3 { grid-row:3; padding:0 6px 3px !important; margin:0 !important; }
+  body div.post[id^="p_"]:not(#x):not(:has(> .post-profile-block)) .pb1 { grid-column:2 / -1 !important; }
   body div.post[id^="p_"]:not(#x) .post-profile-block *:not(.username):not(.username *) { display:block !important; padding:0 !important; margin:0 !important;
     min-height:0 !important; height:auto !important; width:auto !important; background:transparent !important; border:0 !important; }
   body div.post[id^="p_"]:not(#x) .post-profile-block .avatar-container, body div.post[id^="p_"]:not(#x) .post-profile-block .profile-rank,
     body div.post[id^="p_"]:not(#x) .post-profile-block .online_indicator { display:none !important; }
   body div.post[id^="p_"]:not(#x) .post-profile-block a[class^="username"], body div.post[id^="p_"]:not(#x) .post-profile-block a[class^="username"] * { display:inline !important;
     font-size:12px !important; font-weight:bold !important; color:#000 !important; -webkit-text-fill-color:#000 !important; word-break:break-word; }
-  body div.post[id^="p_"]:not(#x) .post_content, body div.post[id^="p_"]:not(#x) .postbody { padding:0 !important; margin:0 !important; border:0 !important;
-    background:#fff !important; }
-  body div.post[id^="p_"]:not(#x) .post_content { padding:3px 6px 2px !important; display:block !important; }
   body div.post[id^="p_"]:not(#x) .pb1 { display:flex !important; flex-direction:row-reverse; justify-content:space-between; align-items:center; margin:0 !important;
-    padding:0 !important; min-height:0 !important; }
+    padding:2px 2px 0 8px !important; min-height:0 !important; }
   body div.post[id^="p_"]:not(#x) .pb1 p.author { margin:0 !important; padding:0 !important; font-size:11px !important; color:#777 !important; }
   body div.post[id^="p_"]:not(#x) .pb1 p.author * { font-size:11px !important; color:#777 !important; -webkit-text-fill-color:#777 !important; }
   body div.post[id^="p_"]:not(#x) .pb1 .fa-clock-o { display:none !important; }
   body div.post[id^="p_"]:not(#x) ul.post-buttons { position:static !important; margin:0 !important; float:none !important; }
   body div.post[id^="p_"]:not(#x) ul.post-buttons a.dropdown-trigger { width:22px !important; height:18px !important; min-width:0 !important; min-height:0 !important;
     padding:0 !important; background:transparent !important; border:0 !important; color:#777 !important; }
-  body div.post[id^="p_"]:not(#x) .content { font-size:13px !important; line-height:1.35 !important; color:#000 !important; }
+  body div.post[id^="p_"]:not(#x) .content { font-size:13px !important; line-height:1.35 !important; color:#000 !important; padding:1px 0 2px !important; margin:0 !important; }
+  body div.post[id^="p_"]:not(#x) .pb3 > div, body div.post[id^="p_"]:not(#x) .like-count { margin:0 !important; padding:0 !important; min-height:0 !important; }
   body div.post[id^="p_"]:not(#x) .content * { color:#000; }
   body div.post[id^="p_"]:not(#x) .content blockquote { background:#f3f3f3 !important; border:0 !important; border-left:2px solid #c8c8c8 !important;
     margin:3px 0 !important; padding:2px 6px !important; font-size:12px !important; color:#444 !important; }
   body div.post[id^="p_"]:not(#x) .content blockquote * { color:#444 !important; -webkit-text-fill-color:#444 !important; background:transparent !important; }
   body div.post[id^="p_"]:not(#x) .content blockquote cite { font-size:11px !important; font-weight:bold !important; font-style:normal !important; display:block; }
-  body div.post[id^="p_"]:not(#x) .pb3 { margin:0 !important; padding:0 !important; }
   body div.post[id^="p_"]:not(#x) .postcontent_footer { display:flex !important; gap:12px !important; padding:2px 0 !important; margin:0 !important; min-height:0 !important;
     background:transparent !important; border:0 !important; }
   body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_button, body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_button > a,
@@ -12716,7 +12719,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.77</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.78</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
