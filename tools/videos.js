@@ -24,10 +24,16 @@ const headers = {
   // skips the "before you continue" consent page
   Cookie: 'CONSENT=YES+cb; SOCS=CAI'
 };
+// YouTube sometimes answers 503 / 429 / 500 for a minute or two: asked again after 5s, 15s and 30s
 const get = async url => {
-  const r = await fetch(url, { headers, redirect: 'follow' });
-  if (!r.ok) throw new Error(r.status + ' ' + url);
-  return r.text();
+  for (let i = 0; ; i++) {
+    let r;
+    try { r = await fetch(url, { headers, redirect: 'follow' }); }
+    catch (e) { if (i < 3) { await new Promise(ok => setTimeout(ok, [5, 15, 30][i] * 1000)); continue; } throw e; }
+    if (r.ok) return r.text();
+    if (i < 3 && (r.status === 429 || r.status >= 500)) { await new Promise(ok => setTimeout(ok, [5, 15, 30][i] * 1000)); continue; }
+    throw new Error(r.status + ' ' + url);
+  }
 };
 const unxml = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&').trim();
@@ -105,7 +111,13 @@ async function feed(id) {
     out.videos.push(...vids);
   }
   out.videos.sort((a, b) => b.at - a.at);
+  // nothing came through: the last good file stays up (nothing written, nothing published); the run only fails (and GitHub
+  // emails) once that file is a day old, so a short YouTube outage doesn't send a failure email
+  if (!out.channels.some(c => c.ok)) {
+    const age = (Date.now() - (Number(prev.at) || 0)) / 36e5;
+    console.log('No channel came through; the last good file is ' + (prev.at ? age.toFixed(1) + 'h old' : 'missing') + ', kept as it is');
+    if (!prev.at || age > 24) process.exit(1);
+    return;
+  }
   fs.writeFileSync(outPath, JSON.stringify(out));
-  // fail the run only when nothing at all came through (the script then keeps reading the last good file)
-  if (!out.channels.some(c => c.ok)) process.exit(1);
 })();

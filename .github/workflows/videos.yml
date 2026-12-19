@@ -26,7 +26,9 @@ jobs:
           else echo '{}' > prev.json; fi
       - name: Fetch the channels
         run: node tools/videos.js prev.json videos.json
+      # nothing new (a short YouTube outage): the last good file stays up
       - name: Publish on the feeds branch
+        if: hashFiles('videos.json') != ''
         env:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
