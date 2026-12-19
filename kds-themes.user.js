@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.76
+// @version      2.77
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -149,7 +149,8 @@ const themes = { // name: [background, panels, text, links]
   Black:    ['#000000','#111111','#d0d0d0','#4ade80'],
   Sepia:    ['#f4ecd8','#fbf5e6','#3b2f20','#8a4b08'],
   Retro:    ['#ffffff','#e6e6e6','#000000','#000000'],  // the old 2005-2014 look
-  Classic:  ['#ffffff','#efefef','#000000','#000000']   // closer copy of the 2008 board
+  Classic:  ['#ffffff','#efefef','#000000','#000000'],  // closer copy of the 2008 board
+  Office:   ['#ffffff','#ffffff','#000000','#000000']   // (2.77) a dull work spreadsheet, to hide the forum at work
 };
 // themes that swap the title for the old banner and change the layout
 const oldLook = () => current === 'Retro' || current === 'Classic';
@@ -351,6 +352,8 @@ function removeBanner() {
 let iconRow;
 
 function paintBanner() {
+  // (2.77) Office: no banner, no forum title, no icon row
+  if (current === 'Office') { if (iconRow === undefined) iconRow = removeBanner(); if (header) set(header, { display: 'none' }); if (iconRow) set(iconRow, { display: 'none' }); return; }
   const retro = oldLook();
   // the title area takes you home too (it's the way back once the top bar is hidden)
   if (header && !header.dataset.kdsHome && current !== 'Original') {
@@ -545,6 +548,329 @@ function retroDress() {
       set(row, { 'margin-top': (parseFloat(getComputedStyle(row).marginTop) - gap) + 'px' });
   });
   if (classic) classicDress(all);
+}
+
+// ---------- Office theme (2.77): the forum dressed as a dull work spreadsheet ----------
+// The old site had an office skin to hide the forum at work. Topic lists and posts are spreadsheet rows (grey row numbers,
+// thin gridlines, Calibri, no avatars / pictures / signatures), a spreadsheet's title bar, ribbon and formula bar sit on top
+// (kds-office) and its sheet tabs (= the page numbers) and status bar along the bottom (kds-office-foot). The giveaways go:
+// ☰ (File opens it), scoreboards, goal cards, fixture lists, badges, sport panels, the banner, smilies in grey. View swaps the
+// page for a sheet of budget figures (kds-office-boss); View again brings the forum back. The tab says "Q4 Budget Review.xlsx".
+const officeFont = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif';
+const officeGreen = '#217346';
+const officeCss = `
+  html, body { background:#fff !important; }
+  body { padding:0 0 54px !important; margin:0 !important; font-family:${officeFont} !important; counter-reset:kdsrow 1; }
+  body :not(i):not(.fa):not([class*="fa-"]):not(.icon):not(svg):not(svg *) { font-family:${officeFont} !important; }
+  div, ul, li, dl, dt, dd, table, tr, td, th, header, footer, nav, section, article, blockquote { border-color:#dadada !important; }
+  body *:not(kds-office):not(kds-office-foot):not([data-kds-float]) { border-radius:0 !important; box-shadow:none !important; text-shadow:none !important; }
+  body #wrap, body .wrap, body #page-body, body #inner-wrap, body #contentcolumn, body #page-header { padding-left:0 !important; padding-right:0 !important;
+    margin-left:0 !important; margin-right:0 !important; max-width:none !important; border:0 !important; }
+  /* the giveaways */
+  [data-kds-float=right], [data-kds-float=left], kds-score, kds-sport, kds-pthread, kds-motm, kds-catch, kds-picknote, kds-pager, kds-warm,
+    kds-goal, kds-fixtures, [data-kds-gm], [data-kds-tscore], [data-kds-livepill], body .pagination:not(#x), body .signature,
+    body .avatar-container, body .profile-rank, body .online_indicator, body .post-client-type, body .float-arrow-block, body .posteravatar,
+    body .topic-status-chip, body .icon-attachment, body .content iframe, body .content video, body img.avatar, body .headerbar,
+    body li.row [data-kds-pin], body li.row [data-kds-ign-btn], body li.row:not(#x) .posteravatar, body li.row:not(#x) .avatar-bg,
+    body div.post[id^="p_"]:not(#x) .post-profile-block *:not(:has(.username, .username-coloured)):not(.username):not(.username *):not(.username-coloured):not(.username-coloured *)
+    { display:none !important; }
+  body .content img:not(.smilies):not([data-kds-smiley]) { display:none !important; }
+  body .content a:has(> img:not(.smilies))::after { content:'▦ Picture'; color:${officeGreen}; -webkit-text-fill-color:${officeGreen}; text-decoration:underline; font-size:12px; }
+  body img.smilies, body [data-kds-smiley], body .reaction-emoji, body .emotion-icons { filter:grayscale(1) !important; opacity:.75; }
+  body img.smilies { max-height:1.2em !important; width:auto !important; vertical-align:middle; }
+  /* buttons: plain grey */
+  body .button:not(#x), body .specialbutton:not(#x):not(#y), body input.button1, body input.button2, body button.button1, body button.button2 {
+    background:#f3f3f3 !important; border:1px solid #c8c8c8 !important; color:#222 !important; -webkit-text-fill-color:#222 !important; font-size:12px !important; }
+  body .specialbutton:not(#x) *, body .button:not(#x) *, body .action-bar .button:not(#x), body .action-bar .button:not(#x) * { color:#222 !important;
+    -webkit-text-fill-color:#222 !important; background-color:transparent !important; }
+  body .action-bar .button:not(#x), body .action-bar .specialbutton:not(#x):not(#y) { background:#f3f3f3 !important; }
+  body .action-bar .button:not(#x), body .topic-action-bar .button:not(#x) { min-height:0 !important; height:26px !important; padding:0 8px !important; line-height:24px !important;
+    min-width:26px !important; }
+  body input.inputbox:not(#x), body input[type="search"]:not(#x), body .search-box input:not(#x) { height:24px !important; min-height:0 !important; font-size:12px !important;
+    padding:0 6px !important; border:1px solid #c8c8c8 !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner > .topic-poster { line-height:21px !important; }
+  body .breadcrumbs:not(#x), body .breadcrumbs:not(#x) * { font-size:12px !important; background:transparent !important; border:0 !important; padding-top:0 !important; padding-bottom:0 !important; }
+  body .like-count .icon, body .like-count .icon * { filter:grayscale(1) !important; width:14px !important; height:14px !important; min-width:0 !important;
+    background-size:contain !important; }
+  body h2.topic-title:not(#x), body h2.forum-title:not(#x), body h2:not(#x) { font-size:15px !important; font-weight:bold !important; color:#000 !important;
+    background:#fff !important; padding:4px 8px !important; margin:0 !important; border:0 !important; border-bottom:1px solid #d4d4d4 !important; }
+  body h2:not(#x) a, body h2:not(#x) span { color:#000 !important; -webkit-text-fill-color:#000 !important; }
+  body a { text-decoration:none !important; }
+  /* the column headings and rows: [data-kds-office-cols] is put before the first list */
+  [data-kds-office-cols] { display:block; font-size:12px; border-top:1px solid #d4d4d4; }
+  [data-kds-office-cols] > div { display:grid; grid-template-columns:34px minmax(0,1fr) 80px 46px 56px; }
+  [data-kds-office-cols] > div > span { border-right:1px solid #d4d4d4; border-bottom:1px solid #d4d4d4; height:20px; line-height:20px; padding:0 4px;
+    overflow:hidden; white-space:nowrap; text-overflow:ellipsis; box-sizing:border-box; }
+  [data-kds-office-cols] .l > span { background:#f3f3f3; color:#555; text-align:center; font-size:11px; }
+  [data-kds-office-cols] .h > span { font-weight:bold; color:#000; background:#fff; }
+  [data-kds-office-cols] .h > span:first-child { background:#f3f3f3; color:#555; font-weight:normal; text-align:center; font-size:11px; }
+  [data-kds-office-cols] .r { text-align:right; }
+  body ul.topiclist:not(#x) { margin:0 !important; padding:0 !important; border:0 !important; background:#fff !important; }
+  body ul.topiclist > li.header:not(#x) { position:relative !important; padding:0 0 0 34px !important; margin:0 !important; border:0 !important;
+    border-bottom:1px solid #d4d4d4 !important; background:#f7f7f7 !important; min-height:0 !important; }
+  body ul.topiclist > li.header:not(#x)::before { content:''; position:absolute; left:0; top:0; bottom:0; width:33px; background:#f3f3f3; border-right:1px solid #d4d4d4; }
+  body ul.topiclist > li.header:not(#x) * { font-size:12px !important; font-weight:bold !important; color:#000 !important; -webkit-text-fill-color:#000 !important;
+    background:transparent !important; padding-top:0 !important; padding-bottom:0 !important; margin-top:0 !important; margin-bottom:0 !important; line-height:20px !important;
+    text-transform:none !important; letter-spacing:0 !important; }
+  body ul.topiclist > li.row:not(#x) { counter-increment:kdsrow; position:relative !important; padding:0 0 0 34px !important; margin:0 !important; border:0 !important;
+    border-bottom:1px solid #e1e1e1 !important; background:#fff !important; min-height:0 !important; height:auto !important; }
+  body ul.topiclist > li.row:not(#x)::before { content:counter(kdsrow); position:absolute; left:0; top:0; bottom:-1px; width:33px; background:#f3f3f3; color:#555;
+    font-size:11px; display:flex; align-items:center; justify-content:center; border-right:1px solid #d4d4d4; border-bottom:1px solid #d4d4d4; box-sizing:border-box; }
+  body ul.topiclist > li.row:not(#x) dl.row-item, body ul.topiclist > li.row:not(#x) dt { display:block !important; padding:0 !important; margin:0 !important;
+    min-height:0 !important; height:auto !important; width:auto !important; float:none !important; background:none !important; border:0 !important; }
+  body ul.topiclist > li.row:not(#x) dd { display:none !important; }
+  body ul.topiclist > li.row:not(#x) .unread-mark, body ul.topiclist > li.row:not(#x) .forum-unread-mark { background:none !important; width:0 !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner { display:grid !important; grid-template-columns:minmax(0,1fr) 80px 46px 56px; margin:0 !important;
+    padding:0 !important; min-height:0 !important; width:auto !important; float:none !important; font-size:12px !important; line-height:21px !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner > * { display:none !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner > a.topictitle, body ul.topiclist > li.row:not(#x) .list-inner > a.forumtitle {
+    display:block !important; grid-column:1; grid-row:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px !important; margin:0 !important;
+    font-size:12px !important; font-weight:normal !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-right:1px solid #e1e1e1;
+    line-height:21px !important; height:21px; }
+  body ul.topiclist > li.row:not(#x) .list-inner > .forum-name-description { display:contents !important; }
+  body ul.topiclist > li.row:not(#x) .forum-name-description > * { display:none !important; }
+  body ul.topiclist > li.row:not(#x) .forum-name-description > a.forumtitle { display:block !important; grid-column:1 / 3; grid-row:1; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; padding:0 4px !important; margin:0 !important; font-size:12px !important; font-weight:normal !important; color:#000 !important;
+    -webkit-text-fill-color:#000 !important; border-right:1px solid #e1e1e1; line-height:21px !important; height:21px; }
+  body ul.topiclist > li.row:not(#x) .forum-name-description > .responsive_forumlist_row_stats { display:contents !important; }
+  body ul.topiclist > li.row:not(#x) dt > a.row-item-link { display:none !important; }
+  body:has(ul.topiclist.topics) ul.topiclist:not(#x) > li.header, body #sidebar_right { display:none !important; }
+  body ul.topiclist > li.row.unread:not(#x) .list-inner > a.topictitle, body ul.topiclist > li.row:not(#x) [class*="_unread"] a.topictitle { font-weight:bold !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner > .topic-poster { display:block !important; grid-column:2; grid-row:1; font-size:0 !important; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; padding:0 4px !important; margin:0 !important; border-right:1px solid #e1e1e1; height:21px; }
+  body ul.topiclist > li.row:not(#x) .topic-poster > * { display:none !important; }
+  body ul.topiclist > li.row:not(#x) .topic-poster > :first-child { display:inline !important; }
+  body ul.topiclist > li.row:not(#x) .topic-poster a[class^="username"], body ul.topiclist > li.row:not(#x) .topic-poster a[class^="username"] * { font-size:12px !important;
+    font-weight:normal !important; color:#222 !important; -webkit-text-fill-color:#222 !important; }
+  body ul.topiclist > li.row:not(#x) .list-inner > .responsive_forumlist_row_stats { display:contents !important; }
+  body ul.topiclist > li.row:not(#x) .topic-stat { display:block !important; grid-row:1; text-align:right; padding:0 4px !important; margin:0 !important;
+    border-right:1px solid #e1e1e1; height:21px; overflow:hidden; font-size:12px !important; }
+  body ul.topiclist > li.row:not(#x) .topic-stat:nth-of-type(1) { grid-column:3; }
+  body ul.topiclist > li.row:not(#x) .topic-stat:nth-of-type(2) { grid-column:4; }
+  body ul.topiclist > li.row:not(#x) .topic-stat i { display:none !important; }
+  body ul.topiclist > li.row:not(#x) .topic-stat b { display:inline !important; font-weight:normal !important; color:#000 !important; -webkit-text-fill-color:#000 !important; }
+  /* posts: row number, name, then the post in a wide cell */
+  body div.post[id^="p_"]:not(#x) { counter-increment:kdsrow; display:grid !important; grid-template-columns:34px 82px minmax(0,1fr); position:relative !important;
+    padding:0 !important; margin:0 !important; border:0 !important; border-bottom:1px solid #e1e1e1 !important; background:#fff !important; }
+  body div.post[id^="p_"]:not(#x)::before { content:counter(kdsrow); grid-column:1; grid-row:1 / span 6; background:#f3f3f3; color:#555; font-size:11px;
+    display:flex; justify-content:center; padding-top:5px; border-right:1px solid #d4d4d4; }
+  body div.post[id^="p_"]:not(#x) > * { grid-column:3; min-width:0; }
+  body div.post[id^="p_"]:not(#x) > i { position:absolute !important; }
+  body div.post[id^="p_"]:not(#x) > .post-profile-block { grid-column:2; grid-row:1 / span 6; border-right:1px solid #e1e1e1 !important; padding:4px 4px !important;
+    margin:0 !important; overflow:hidden; background:#fff !important; }
+  body div.post[id^="p_"]:not(#x) > .postbody { grid-row:1; }
+  body div.post[id^="p_"]:not(#x) .post-profile-block *:not(.username):not(.username *) { display:block !important; padding:0 !important; margin:0 !important;
+    min-height:0 !important; height:auto !important; width:auto !important; background:transparent !important; border:0 !important; }
+  body div.post[id^="p_"]:not(#x) .post-profile-block .avatar-container, body div.post[id^="p_"]:not(#x) .post-profile-block .profile-rank,
+    body div.post[id^="p_"]:not(#x) .post-profile-block .online_indicator { display:none !important; }
+  body div.post[id^="p_"]:not(#x) .post-profile-block a[class^="username"], body div.post[id^="p_"]:not(#x) .post-profile-block a[class^="username"] * { display:inline !important;
+    font-size:12px !important; font-weight:bold !important; color:#000 !important; -webkit-text-fill-color:#000 !important; word-break:break-word; }
+  body div.post[id^="p_"]:not(#x) .post_content, body div.post[id^="p_"]:not(#x) .postbody { padding:0 !important; margin:0 !important; border:0 !important;
+    background:#fff !important; }
+  body div.post[id^="p_"]:not(#x) .post_content { padding:3px 6px 2px !important; display:block !important; }
+  body div.post[id^="p_"]:not(#x) .pb1 { display:flex !important; flex-direction:row-reverse; justify-content:space-between; align-items:center; margin:0 !important;
+    padding:0 !important; min-height:0 !important; }
+  body div.post[id^="p_"]:not(#x) .pb1 p.author { margin:0 !important; padding:0 !important; font-size:11px !important; color:#777 !important; }
+  body div.post[id^="p_"]:not(#x) .pb1 p.author * { font-size:11px !important; color:#777 !important; -webkit-text-fill-color:#777 !important; }
+  body div.post[id^="p_"]:not(#x) .pb1 .fa-clock-o { display:none !important; }
+  body div.post[id^="p_"]:not(#x) ul.post-buttons { position:static !important; margin:0 !important; float:none !important; }
+  body div.post[id^="p_"]:not(#x) ul.post-buttons a.dropdown-trigger { width:22px !important; height:18px !important; min-width:0 !important; min-height:0 !important;
+    padding:0 !important; background:transparent !important; border:0 !important; color:#777 !important; }
+  body div.post[id^="p_"]:not(#x) .content { font-size:13px !important; line-height:1.35 !important; color:#000 !important; }
+  body div.post[id^="p_"]:not(#x) .content * { color:#000; }
+  body div.post[id^="p_"]:not(#x) .content blockquote { background:#f3f3f3 !important; border:0 !important; border-left:2px solid #c8c8c8 !important;
+    margin:3px 0 !important; padding:2px 6px !important; font-size:12px !important; color:#444 !important; }
+  body div.post[id^="p_"]:not(#x) .content blockquote * { color:#444 !important; -webkit-text-fill-color:#444 !important; background:transparent !important; }
+  body div.post[id^="p_"]:not(#x) .content blockquote cite { font-size:11px !important; font-weight:bold !important; font-style:normal !important; display:block; }
+  body div.post[id^="p_"]:not(#x) .pb3 { margin:0 !important; padding:0 !important; }
+  body div.post[id^="p_"]:not(#x) .postcontent_footer { display:flex !important; gap:12px !important; padding:2px 0 !important; margin:0 !important; min-height:0 !important;
+    background:transparent !important; border:0 !important; }
+  body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_button, body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_button > a,
+    body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_button > span > a { background:transparent !important; border:0 !important; padding:0 !important;
+    margin:0 !important; height:auto !important; min-height:0 !important; width:auto !important; min-width:0 !important; }
+  body div.post[id^="p_"]:not(#x) .postcontent_footer i { display:none !important; }
+  body div.post[id^="p_"]:not(#x) .postcontent_footer span, body div.post[id^="p_"]:not(#x) .postcontent_footer a { font-size:11px !important; color:#666 !important;
+    -webkit-text-fill-color:#666 !important; font-weight:normal !important; }
+  body div.post[id^="p_"]:not(#x) .postcontent_footer .postcontent_action_share { display:none !important; }
+  body div.post[id^="p_"]:not(#x) .like-count, body div.post[id^="p_"]:not(#x) .like-count * { font-size:11px !important; color:#666 !important;
+    -webkit-text-fill-color:#666 !important; background:transparent !important; }
+  body div.post[id^="p_"]:not(#x) .like-count .box { padding:0 !important; min-height:0 !important; border:0 !important; }
+  body hr.divider { display:none !important; }
+`;
+const officeIcon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="4" fill="' +
+  officeGreen + '"/><path d="M6 11h20M6 18h20M6 25h20M13 5v24M21 5v24" stroke="#fff" stroke-width="2"/></svg>');
+const officeName = 'Q4 Budget Review.xlsx';
+const officeTitleWas = document.title;
+const officeChromeCss = `
+  :host { all:initial; display:block; font:12px ${officeFont}; color:#222; }
+  * { box-sizing:border-box; }
+  .tb { background:${officeGreen}; color:#fff; padding:5px 10px; display:flex; align-items:center; gap:8px; }
+  .tb .nm { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tb .sv { opacity:.8; font-size:11px; }
+  .rib { background:${officeGreen}; color:#e8f3ec; display:flex; gap:14px; padding:0 10px 5px; overflow:hidden; white-space:nowrap; }
+  .rib span { cursor:pointer; padding-bottom:1px; }
+  .rib span.on { color:#fff; font-weight:bold; border-bottom:2px solid #fff; }
+  .tools { background:#f3f3f3; border-bottom:1px solid #d4d4d4; padding:5px 10px; display:flex; gap:6px; font-size:11px; color:#444; overflow:hidden; white-space:nowrap; }
+  .tools span { border:1px solid #ccc; background:#fff; padding:1px 6px; cursor:pointer; }
+  .fx { display:flex; border-bottom:1px solid #d4d4d4; background:#fff; }
+  .fx .cell { width:56px; border-right:1px solid #d4d4d4; padding:3px 6px; flex:none; }
+  .fx i { color:#888; padding:3px 6px; border-right:1px solid #d4d4d4; flex:none; }
+  .fx .f { padding:3px 6px; color:#333; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; }
+  .foot { position:fixed; left:0; right:0; bottom:0; z-index:999990; }
+  .tabs { display:flex; background:#f3f3f3; border-top:1px solid #d4d4d4; font-size:11px; overflow:hidden; white-space:nowrap; }
+  .tabs span { padding:4px 9px; border-right:1px solid #d4d4d4; color:#444; cursor:pointer; flex:none; }
+  .tabs span.on { background:#fff; color:${officeGreen}; font-weight:bold; box-shadow:inset 0 -2px 0 ${officeGreen}; }
+  .tabs span.gap { cursor:default; }
+  .status { background:${officeGreen}; color:#fff; font-size:10px; padding:3px 10px; display:flex; justify-content:space-between; gap:10px; white-space:nowrap; }
+  .boss { position:fixed; inset:0; background:#fff; overflow:auto; }
+  table { border-collapse:collapse; table-layout:fixed; width:100%; font-size:12px; }
+  th { background:#f3f3f3; color:#555; font-weight:normal; font-size:11px; border:1px solid #d4d4d4; height:19px; }
+  td { border:1px solid #e1e1e1; height:20px; padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  td.n { background:#f3f3f3; color:#555; text-align:center; font-size:11px; border-color:#d4d4d4; width:34px; }
+  td.r { text-align:right; } tr.h td:not(.n) { font-weight:bold; } td.sel { outline:2px solid ${officeGreen}; outline-offset:-2px; }
+`;
+const officeTop = boss => `
+  <div class="tb"><span>▦</span><span class="nm">${officeName}</span><span class="sv">Saved</span><span>—&nbsp; ▢ &nbsp;✕</span></div>
+  <div class="rib"><span data-a="file">File</span><span class="on" data-a="home">Home</span><span data-a="insert">Insert</span><span>Page Layout</span>
+    <span>Formulas</span><span>Data</span><span>Review</span><span data-a="view">View</span></div>
+  <div class="tools"><span>Calibri ▾</span><span>11 ▾</span><span><b>B</b></span><span><i>I</i></span><span><u>U</u></span><span>Σ AutoSum</span>
+    <span data-a="sort">Sort &amp; Filter</span><span>Conditional Formatting</span></div>
+  <div class="fx"><div class="cell">${boss ? 'D7' : 'A1'}</div><i>fx</i><div class="f">${boss ? '=SUM(D2:D6)' : ''}</div></div>`;
+// the page's own title (for the formula bar), without the forum's name
+function officeHeading() {
+  const h = document.querySelector('h2.topic-title, h2.forum-title, h2');
+  return (h ? h.textContent : officeTitleWas).replace(/\s+/g, ' ').replace(/\s*[-|•]\s*Kerrydale Street.*$/i, '').trim();
+}
+// page numbers: [current, last, url for page n]
+function officePages() {
+  const links = new Map();
+  [...document.querySelectorAll('.pagination a[href]')].forEach(a => {
+    const n = Number(a.textContent.trim());
+    if (n > 0 && !links.has(n)) links.set(n, new URL(a.href, location));
+  });
+  const act = document.querySelector('.pagination li.active');
+  let cur = act ? Number(act.textContent.replace(/\D/g, '')) || 1 : 1;
+  let last = Math.max(cur, ...links.keys());
+  let urlFor = n => links.get(n);
+  if (threadId && postNumbers().length) {
+    const per = findPer(), total = Math.max(findTotal(), hereOffset() + postNumbers().length);
+    cur = Math.floor(hereOffset() / per) + 1;
+    last = Math.max(cur, Math.floor((total - 1) / per) + 1, last);
+    urlFor = n => links.get(n) || new URL(threadPageUrl((n - 1) * per), location);
+  } else {
+    const sample = [...links.entries()].find(([n, u]) => n > 1 && offset(u) > 0);
+    if (sample) {
+      const step = offset(sample[1]) / (sample[0] - 1);
+      urlFor = n => links.get(n) || (() => { const u = new URL(sample[1].href);
+        u.href = u.href.replace(/(-s|[?&]start=)\d+/, (m, a) => a + (n - 1) * step); return u; })();
+    }
+  }
+  return [cur, last, urlFor];
+}
+function officeAction(a) {
+  if (a === 'file') toggle.click();
+  else if (a === 'home') location.href = '/';
+  else if (a === 'insert') {
+    const qr = document.querySelector('#qr_postform');
+    if (qr) { qr.scrollIntoView({ block: 'center' }); const t = qr.querySelector('textarea'); if (t) setTimeout(() => t.focus(), 300); }
+    else { const n = document.querySelector('a[href*="mode=reply"], a[href*="mode=post"]'); if (n) n.click(); }
+  } else if (a === 'view') officeBoss();
+  else if (a === 'sort') { const s = document.querySelector('.sort-tools .dropdown-trigger'); if (s) s.click(); }
+}
+const officeWire = root => root.querySelectorAll('[data-a]').forEach(e => e.addEventListener('click', ev => { ev.stopPropagation(); officeAction(e.dataset.a); }));
+// View: a plain sheet of budget figures over everything; View again takes it away
+function officeBoss() {
+  const was = document.querySelector('kds-office-boss');
+  if (was) { was.remove(); return; }
+  const host = document.createElement('kds-office-boss');
+  const sh = host.attachShadow({ mode: 'open' });
+  const heads = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
+  const lines = ['Salaries', 'Travel & subsistence', 'Software licences', 'Office supplies', 'Training', 'Total', '', 'Forecast Q1', 'Variance',
+    'Contractors', 'Equipment', 'Marketing', 'Facilities', 'Insurance', 'Consultancy', 'Recruitment', 'Utilities', 'Telecoms', 'Postage', 'Subscriptions',
+    'Catering', 'Maintenance', 'Legal fees', 'Audit', 'Depreciation', 'Contingency'];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const money = v => v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rows = [['Cost centre', 'Oct', 'Nov', 'Dec', 'Q4 total', 'Budget']].concat(lines.map(l => {
+    if (!l) return ['', '', '', '', '', ''];
+    const m = [0, 0, 0].map(() => Math.round(rnd() * 40000 + 900) + rnd());
+    const tot = m[0] + m[1] + m[2];
+    return [l, ...m.map(money), money(tot), money(Math.round(tot * (0.9 + rnd() * 0.25)))];
+  }));
+  sh.innerHTML = `<style>${officeChromeCss}</style><div class="boss">${officeTop(true)}
+    <table><tr>${heads.map(h => `<th${h ? '' : ' style="width:34px"'}>${h}</th>`).join('')}</tr>${rows.map((r, i) => `<tr class="${i ? '' : 'h'}"><td class="n">${i + 1}</td>${
+      r.map((c, j) => `<td class="${j ? 'r' : ''}${i === 6 && j === 4 ? ' sel' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table>
+    <div style="height:50px"></div>
+    <div class="foot"><div class="tabs"><span>◀ ▶</span><span class="on">Q4 Budget</span><span>Forecast</span><span>Notes</span><span>+</span></div>
+    <div class="status"><span>Ready</span><span>Sum: 1,284,602.17 &nbsp; ▦ ▤ ▥ &nbsp; 100%</span></div></div></div>`;
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:block;';
+  officeWire(sh);
+  document.documentElement.appendChild(host);
+}
+function officeDress() {
+  const on = current === 'Office';
+  if (!on) { document.querySelectorAll('kds-office, kds-office-foot, kds-office-boss, [data-kds-office-cols]').forEach(e => e.remove()); return; }
+  if (document.title !== officeName) document.title = officeName;
+  if (!document.querySelector('link[data-kds-office-icon]')) {
+    document.querySelectorAll('link[rel~="icon"]').forEach(l => l.remove());
+    const l = document.createElement('link');
+    l.rel = 'icon'; l.href = officeIcon; l.dataset.kdsOfficeIcon = '1';
+    document.head.appendChild(l);
+  }
+  let top = document.querySelector('kds-office');
+  if (!top) {
+    top = document.createElement('kds-office');
+    top.attachShadow({ mode: 'open' }).innerHTML = `<style>${officeChromeCss}</style>${officeTop(false)}`;
+    officeWire(top.shadowRoot);
+    document.body.prepend(top);
+  }
+  top.shadowRoot.querySelector('.f').textContent = officeHeading();
+  // column letters and headings over the first topic list
+  const list = document.querySelector('ul.topiclist.topics');
+  if (list && !document.querySelector('[data-kds-office-cols]')) {
+    const cols = document.createElement('div');
+    cols.dataset.kdsOfficeCols = '1';
+    cols.innerHTML = '<div class="l"><span></span><span>A</span><span>B</span><span>C</span><span>D</span></div>' +
+      '<div class="h"><span>1</span><span>Topic</span><span>Started by</span><span class="r">Replies</span><span class="r">Views</span></div>';
+    const head = list.previousElementSibling && list.previousElementSibling.matches('ul.topiclist:not(.topics)') ? list.previousElementSibling : list;
+    head.before(cols);
+  }
+  // sheet tabs (the page numbers) and the status bar
+  let foot = document.querySelector('kds-office-foot');
+  if (!foot) {
+    foot = document.createElement('kds-office-foot');
+    foot.attachShadow({ mode: 'open' }).innerHTML = `<style>${officeChromeCss}</style><div class="foot"><div class="tabs"></div><div class="status"></div></div>`;
+    document.documentElement.appendChild(foot);
+  }
+  const [cur, last, urlFor] = officePages();
+  const tabs = foot.shadowRoot.querySelector('.tabs');
+  tabs.textContent = '';
+  const tab = (text, n, cls) => {
+    const s = document.createElement('span');
+    s.textContent = text;
+    if (cls) s.className = cls;
+    const u = n && urlFor(n);
+    if (u && n !== cur) s.addEventListener('click', () => go(new URL(u.href)));
+    tabs.appendChild(s);
+  };
+  tab('◀', cur > 1 ? cur - 1 : 0);
+  tab('▶', cur < last ? cur + 1 : 0);
+  const want = [...new Set([1, cur - 1, cur, cur + 1, last])].filter(n => n >= 1 && n <= last).sort((a, b) => a - b);
+  want.forEach((n, i) => {
+    if (i && n - want[i - 1] > 1) tab('…', 0, 'gap');
+    tab('Sheet' + n, n, n === cur ? 'on' : '');
+  });
+  tab('+', last > cur ? last : 0);
+  const rows = document.querySelectorAll('ul.topiclist.topics > li.row').length;
+  const posts = postNumbers().length;
+  const num = s => { const m = (s || '').replace(/,/g, '').match(/([\d.]+)\s*([kKmM]?)/); return m ? Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : 0; };
+  const sum = [...document.querySelectorAll('ul.topiclist.topics > li.row .topic-stat:first-of-type b')].reduce((t, b) => t + num(b.textContent), 0);
+  foot.shadowRoot.querySelector('.status').innerHTML = `<span>Ready</span><span>${rows ? 'Count: ' + rows + ' &nbsp; Sum: ' + Math.round(sum).toLocaleString('en-GB')
+    : posts ? 'Count: ' + posts : ''} &nbsp; ▦ ▤ ▥ &nbsp; 100%</span>`;
+}
+if (current === 'Office') {
+  setInterval(() => { if (document.title !== officeName) document.title = officeName; }, 1500);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('kds-office-boss')) officeBoss(); });
 }
 
 // ---------- Classic theme: the 2008 board ----------
@@ -3601,6 +3927,9 @@ function boardPal() {
   if (current === 'Classic') return Object.assign({}, light, { bg: '#efefef', card: '#e7e7e7', chip: '#e7e7e7', on: '#cfefcf',
     me: '#cfefcf', foe: '#f3ecc8', line: '#dadada', edge: '#9fbf9c', strong: '#000', body: '#000', soft: '#222', muted: '#555',
     faint: '#888', hi: '#003000', acc: '#629d68', score: '#629d68', scoretext: '#fff', hoopA: '#629d68', hoopB: '#fff', rad: '0' });
+  if (current === 'Office') return Object.assign({}, light, { bg: '#ffffff', card: '#f3f3f3', chip: '#f3f3f3', on: '#e6f2ea',
+    me: '#dcefe3', foe: '#f5f0dc', line: '#e1e1e1', edge: '#c8c8c8', strong: '#000', body: '#222', soft: '#333', muted: '#666',
+    faint: '#999', hi: '#217346', acc: '#217346', score: '#217346', scoretext: '#fff', hoopA: '#217346', hoopB: '#fff', rad: '2px' });
   return light;   // Original, Green & White
 }
 function boardPaint(host) {
@@ -6426,7 +6755,7 @@ function fxPoint(line, at) {
 }
 
 function fixtureLists() {
-  if (!cfg.fixtures) return;
+  if (!cfg.fixtures || current === 'Office') return;   // (2.77) left as posted in Office
   document.querySelectorAll('div.post[id^="p_"] .content').forEach(box => {
     if (box.dataset.kdsFixtures || box.closest('#qr_postform') || box.querySelector('blockquote')) return;
     box.dataset.kdsFixtures = 'no';
@@ -7383,6 +7712,7 @@ function goalPlace(stack) {
   put('top', (vv.offsetTop + 8 * k) + 'px');
 }
 function goalCard({ kind, icon, img, head, line, small, url, body, wait, go }) {
+  if (current === 'Office') return;   // (2.77) a pop-up card would give the game away
   let host = document.querySelector('kds-goal');
   if (!host) {
     host = document.createElement('kds-goal');
@@ -12386,7 +12716,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.76</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.77</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -14060,7 +14390,7 @@ const themeBtn = makeTile('🎨 Theme', () => {
   if (isNight()) save('kdsNightPick', { theme: current, until: nightEnds() });
   else localStorage.setItem('kdsTheme', current);
   // Retro and Classic change the layout, so they need a fresh page
-  if (['Retro', 'Classic'].includes(before) || oldLook()) location.reload();
+  if (['Retro', 'Classic', 'Office'].includes(before) || oldLook() || current === 'Office') location.reload();
   else { apply(); trimAvatars(); dimPics(); }
 });
 
@@ -14215,7 +14545,7 @@ function paint(t, root) {
       if (c && !(c[3] < 0.5) && 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 190) panel = true;
     }
     // buttons on the forum's own green (New message, Copy link...) keep white writing
-    if (!old && !panel && el.matches('a, button, .button, [class*="theme-background"]') &&
+    if (!old && current !== 'Office' && !panel && el.matches('a, button, .button, [class*="theme-background"]') &&
         bg() === 'rgb(53, 134, 57)') green = true;
     return { el, panel, green };
   });
@@ -14229,7 +14559,7 @@ function paint(t, root) {
     const link = el.closest('a');
     // the forum's green New Topic button keeps white writing
     const colour = el.closest('[data-kds-on-green]') ||
-      !old && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
+      !old && current !== 'Office' && el.closest('.specialbutton') && !el.closest('.dropdown') ? '#fff' : link ? t[3] : t[2];
     set(el, { color: colour, '-webkit-text-fill-color': colour, 'text-shadow': 'none' });
     if (link) set(el, { opacity: '1' });
     el.dataset.kds = '1';
@@ -14318,7 +14648,7 @@ function apply() {
       -webkit-text-fill-color:${t[3]} !important; }
     body .nav-item.active svg, body .nav-item.active svg * { stroke:${t[3]} !important; }
     body .nav-item.active { box-shadow:inset 0 -3px 0 ${t[3]} !important; }
-  ` : '') + (!oldLook() ? `
+  ` : '') + (!oldLook() && current !== 'Office' ? `
     /* the forum's green buttons (New Topic, Post Reply...) stay green, arrow part included */
     body .specialbutton:not(#x):not(#y)
       { background:#358639 !important; border-color:#358639 !important; }
@@ -14326,12 +14656,13 @@ function apply() {
       { background-color:transparent !important; }
     /* the light grey edge on Share and ... (glaring on the dark themes) */
     body span.button:not(#x) { border-color:${t[3]}55 !important; }
-  ` : '') + scaleFonts(current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : '') : '';
+  ` : '') + scaleFonts(current === 'Retro' ? retroCss : current === 'Classic' ? retroCss + classicCss : current === 'Office' ? officeCss : '') : '';
   paint(t);
   paintBanner();
   // the forum's own KDS logo stays on every theme (unless you put your own in myLogo)
   logos.forEach(img => img.src = t && myLogo ? myLogo : img.dataset.old);
   retroDress();
+  officeDress();
   setLabel(themeBtn, '🎨 ' + current);
   boardPaint(bar);   // (2.53) the ☰ panel follows the theme
 }
