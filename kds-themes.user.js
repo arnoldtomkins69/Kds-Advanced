@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.69
+// @version      2.70
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -3125,6 +3125,23 @@ function addEmote(box) {
     .catch(() => {});
 }
 
+// (2.70) the scoreboard made small: one line with the teams and score, − / + remembered in localStorage kdsScoreMin
+function scoreMin(root) {
+  const board = root.querySelector('.board'), btn = root.querySelector('.mn'), lv = root.querySelector('.lv');
+  const set = () => {
+    const min = !!load('kdsScoreMin', false);
+    board.classList.toggle('min', min);
+    btn.textContent = min ? '+' : '−';
+    btn.title = min ? 'Show the whole scoreboard' : 'Make the scoreboard small';
+    const st = (root.querySelector('.status').textContent || '').trim();
+    lv.textContent = /^LIVE/.test(st) ? '● LIVE' : /HALF/.test(st) ? 'HT' : /EXTRA/.test(st) ? 'AET' : /FULL/.test(st) ? 'FT' : '';
+  };
+  const flip = e => { e.stopPropagation(); save('kdsScoreMin', !load('kdsScoreMin', false)); set(); };
+  btn.addEventListener('click', flip);
+  root.querySelector('.row').addEventListener('click', e => { if (board.classList.contains('min')) flip(e); });
+  set();
+  new MutationObserver(set).observe(root.querySelector('.status'), { childList: true, characterData: true, subtree: true });
+}
 function scoreboard(fresh) {
   if (cfg.board === 'off' || !/-t\d+|viewtopic/.test(location.href)) return;
   const heading = findMatchTitle();
@@ -3155,7 +3172,7 @@ function scoreboard(fresh) {
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
-      .board { margin:10px 0; border-radius:var(--k-rad); overflow:hidden;
+      .board { position:relative; margin:10px 0; border-radius:var(--k-rad); overflow:hidden;
         border:3px solid var(--k-acc); background:var(--k-bg); text-align:center;
         font-family:sans-serif; color:var(--k-strong);
         -webkit-text-fill-color:currentColor; text-shadow:none; }
@@ -3187,11 +3204,26 @@ function scoreboard(fresh) {
       .spoilbar { display:none; }
       .board.spoil .spoilbar { display:block; margin:0 10px 10px; padding:6px; font-size:12px; border-radius:var(--k-rad); cursor:pointer;
         background:var(--k-card); color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); border:1px dashed var(--k-edge); }
+      /* (2.70) − shrinks the board to one slim line (kdsScoreMin), + brings it back */
+      .mn { position:absolute; top:13px; right:6px; z-index:2; width:26px; height:26px; padding:0; border-radius:50%; cursor:pointer;
+        border:1px solid var(--k-edge); background:var(--k-card); color:var(--k-muted); -webkit-text-fill-color:var(--k-muted);
+        font:bold 16px/24px sans-serif; text-align:center; }
+      .board.min .mn { top:50%; margin-top:-8px; width:20px; height:20px; font-size:14px; line-height:18px; }
+      .board.min .hoops:last-child, .board.min .status, .board.min .names, .board.min .emote, .board.min .clips,
+        .board.min .more, .board.min .spoilbar, .board.min .team .crest, .board.min .team .nocrest { display:none !important; }
+      .board.min .hoops { height:5px; }
+      .board.min .row { padding:5px 32px 7px; gap:6px; cursor:pointer; }
+      .board.min .team { font-size:12px !important; align-self:center !important; }
+      .board.min .score { font-size:16px; padding:2px 7px; border-radius:5px; }
+      .board.min .lv { display:inline; }
+      .lv { display:none; font:bold 10px sans-serif; letter-spacing:1px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi);
+        position:absolute; left:8px; top:50%; margin-top:-5px; }
       ${moreCss}
       ${predCss}
       ${tableCss}
     </style>
     <div class="board">
+      <button class="mn" type="button" title="Make the scoreboard small">−</button><span class="lv"></span>
       <div class="hoops"></div>
       <div class="status"></div>
       <div class="row">
@@ -3280,6 +3312,7 @@ function scoreboard(fresh) {
   }
 
   (heading.closest('h1, h2, h3, h4') || heading).before(host);
+  scoreMin(root);
   moreDraw(root);
   // (2.22) a long word ("MONCHENGLADBACH") pushed Celtic's side off the board: names shrink until their longest word
   // fits the column (down to 10px), again when the screen turns
@@ -4176,6 +4209,9 @@ const predCss = `
 // Picks kept in localStorage kdsMotm {espnId: {picks: [athlete ids], at}} (newest 20).
 const motmTitle = /\bMOTM\b|\bman of the match\b/i;
 const motmNick = { 'cameron carter-vickers': 'CCV', 'yang hyun-jun': 'Yang' };
+// (2.70) the user's list of what posters call them (matched on part of ESPN's full name); two letters allowed here (KT, AJ)
+const motmAlias = [['mcgregor', ['calmac']], ['tierney', ['kt']], ['oxlade', ['ox', 'theox']], ['nygren', ['benji']], ['baur', ['bauer']],
+  ['van den berg', ['vdb']], ['ralston', ['bricky', 'thebricky']], ['alistair johnston', ['aj']], ['carter-vickers', ['bigcam']]];
 const motmNorm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ß/g, 'ss');
 function motmPlayers(d) {
   const t = (d.rosters || []).find(r => String((r.team || {}).id) === '256');
@@ -4198,6 +4234,7 @@ function motmKeys(players) {
     if (words.length > 1) add(words.map(w => w[0]).join(''), p.id);
     const sur = n.split(' ').slice(1).join('');
     if (sur) add(sur.replace(/[^a-z]/g, ''), p.id);
+    motmAlias.forEach(([part, al]) => { if (n.includes(part)) al.forEach(k => (keys[k] = keys[k] || new Set()).add(p.id)); });
   });
   const out = {};
   Object.entries(keys).forEach(([k, ids]) => { if (ids.size === 1) out[k] = [...ids][0]; });
@@ -4216,7 +4253,7 @@ function motmMatch(keys, line) {
   if (!t) return '';
   const whole = t.replace(/[^a-z]/g, '');
   const words = t.split(/\s+/).map(w => w.replace(/[^a-z]/g, '')).filter(Boolean);
-  const tries = [whole, words[0], (words[0] || '') + (words[1] || '')].filter(x => x && x.length >= 3);
+  const tries = [whole, words[0], (words[0] || '') + (words[1] || '')].filter(x => x && x.length >= 2);
   for (const k of tries) if (keys[k]) return keys[k];
   // a letter out (Donavan, Nygen): the whole line or its first word, five letters or more
   for (const k of [whole, words[0]]) {
@@ -4234,7 +4271,17 @@ function motmLines(content) {
   c.querySelectorAll('p, div, li').forEach(x => x.append('\n'));
   return c.textContent.split(/\n|,|\s\/\s/).map(x => x.trim()).filter(x => x && !/^sent from /i.test(x));
 }
-// votes on one page: [{uid, name, p, picks: [ids], raw: {id: text}}]
+// (2.70) could this line be a name nobody matched? one to three words, no sentence
+const motmStop = /\b(is|was|were|are|he|his|him|i|im|me|my|you|we|our|us|they|them|a|an|and|but|for|of|to|in|on|at|it|its|that|this|what|who|why|how|not|no|yes|today|game|goal|goals|vote|votes|voting|motm|match|lol|class|good|great|well|very|so|just|should|would|could|be|been|have|has|had|get|got|one|all|easy|team|played|play|half|first|second|second|win|won|lost|draw|ref|fans|thread)\b/;
+function motmNameLike(l) {
+  const t = motmNorm(l).replace(/\([^)]*\)?/g, ' ').replace(/^\s*(\d+\s*[.):-]|[-*•])\s*/, '').replace(/^the\s+/, '').trim();
+  if (!t || t.length > 22 || /[?!:;"]|\d|https?|www/.test(t)) return '';
+  const w = t.split(/\s+/);
+  if (w.length > 3 || motmStop.test(t)) return '';
+  return l.replace(/\(.*$/, '').replace(/^\s*(\d+\s*[.):-]|[-*•])\s*/, '').trim();
+}
+// votes on one page: [{uid, name, p, picks: [ids], first, odd: [texts not matched], raw: {id: text}}]
+// (2.70) a vote with a name that isn't recognised still counts the others; the rest go in odd
 function motmVotes(doc, keys) {
   const out = [];
   let uid = '', name = '';
@@ -4243,13 +4290,22 @@ function motmVotes(doc, keys) {
     if (prof) { uid = prof.dataset.uid || ''; const a = prof.querySelector('a.username'); name = a ? a.textContent.trim() : ''; }
     const content = post.querySelector('.content');
     if (!content) return;
-    const picks = [], raw = {};
-    for (const l of motmLines(content).slice(0, 10)) {
-      const id = motmMatch(keys, l);
-      if (id && !picks.includes(id)) { picks.push(id); raw[id] = l.replace(/\(.*$/, '').trim(); }
-      if (picks.length === 3) break;
-    }
-    if (picks.length === 3) out.push({ uid: uid || name, name, p: +post.id.slice(2), picks, raw });
+    const picks = [], raw = {}, lines = motmLines(content).slice(0, 10);
+    const ids = lines.map(l => motmMatch(keys, l));
+    for (let i = 0; i < lines.length && picks.length < 3; i++)
+      if (ids[i] && !picks.includes(ids[i])) { picks.push(ids[i]); raw[ids[i]] = lines[i].replace(/\(.*$/, '').trim(); }
+    if (picks.length === 3) { out.push({ uid: uid || name, name, p: +post.id.slice(2), picks, first: picks[0], odd: [], raw }); return; }
+    // fewer than three known: the first three name-like lines in a row (a header line before them allowed)
+    const cand = lines.map((l, i) => ids[i] || motmNameLike(l) ? i : -1).filter(i => i >= 0);
+    if (!cand.length) return;
+    const run = cand.filter(i => i < cand[0] + 4).slice(0, 3);
+    const got = [], odd = [], rw = {};
+    run.forEach(i => {
+      if (ids[i]) { if (!got.includes(ids[i])) { got.push(ids[i]); rw[ids[i]] = lines[i].replace(/\(.*$/, '').trim(); } }
+      else odd.push(motmNameLike(lines[i]));
+    });
+    if (got.length && got.length + odd.length >= 2)
+      out.push({ uid: uid || name, name, p: +post.id.slice(2), picks: got, first: ids[run[0]] || '', odd, raw: rw });
   });
   return out;
 }
@@ -4311,6 +4367,13 @@ const motmCss = `
   .mt .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .mt .n small { font-size:10px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); margin-left:4px; }
   .mm .msg { font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); padding:6px 0; }
+  .mo { margin-top:10px; border-top:2px solid #c62828; padding-top:6px; font-size:12px; color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+  .mo summary { cursor:pointer; font-weight:bold; color:#e05555; -webkit-text-fill-color:#e05555; }
+  .mo summary i { font-weight:normal; font-style:normal; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+  .mo div { display:flex; gap:6px; align-items:baseline; padding:3px 0 3px 14px; border-bottom:1px solid var(--k-line); }
+  .mo div b { color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+  .mo div span { font-weight:bold; color:#e05555; -webkit-text-fill-color:#e05555; }
+  .mo div small { flex:1; text-align:right; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
   .mx { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); margin-top:6px; }`;
 // the panel: players to pick, the action, and (in the thread) the tally. ctx: {game, players, labels, tally, mine, act, actLabel}
 function motmDraw(box, ctx) {
@@ -4383,6 +4446,13 @@ function motmDraw(box, ctx) {
       body.insertAdjacentHTML('beforeend', '<div class="mt">' + t.rows.map(r => `<span class="${r.n === top ? 'lead' : ''}">${moreEsc(lab(byId[r.id]))}</span>` +
         `<span class="bar"><i style="width:${Math.round(r.n / top * 100)}%"></i></span><span class="n">${r.n}<small>${r.first ? r.first + ' first' : ''}</small></span>`).join('') + '</div>');
     }
+    if (t.odd && t.odd.length) {
+      const all = t.odd.reduce((a, o) => a + o.n, 0);
+      body.insertAdjacentHTML('beforeend', `<details class="mo"${ctx.oddOpen ? ' open' : ''}><summary>${all} vote${all === 1 ? '' : 's'} for names not recognised ` +
+        `<i>(the rest of those votes are counted)</i></summary>` + t.odd.map(o => `<div><b>${moreEsc(o.t)}</b> <span>${o.n}</span>` +
+        `<small>${o.who.map(moreEsc).join(', ')}</small></div>`).join('') + '</details>');
+      body.querySelector('.mo').addEventListener('toggle', e => { ctx.oddOpen = e.target.open; });
+    }
     body.insertAdjacentHTML('beforeend', `<div class="mx">Each poster's last vote, from ${t.pages} page${t.pages === 1 ? '' : 's'} · ${t.at}</div>`);
   }
 }
@@ -4426,7 +4496,7 @@ async function motmThread() {
     docs.forEach(d => d && motmVotes(d, keys).forEach(v => { if (!votes[v.uid] || votes[v.uid].p < v.p) votes[v.uid] = v; }));
     const list = Object.values(votes);
     const n = {}, f = {}, raw = {};
-    list.forEach(v => v.picks.forEach((id, i) => { n[id] = (n[id] || 0) + 1; if (!i) f[id] = (f[id] || 0) + 1;
+    list.forEach(v => v.picks.forEach(id => { n[id] = (n[id] || 0) + 1; if (v.first === id) f[id] = (f[id] || 0) + 1;
       const r = raw[id] = raw[id] || {}; const w = v.raw[id]; if (w && w.length <= 20) r[w] = (r[w] || 0) + 1; }));
     // how the thread writes each player (used twice or more), for the picker's labels too
     ctx.labels = {};
@@ -4434,7 +4504,11 @@ async function motmThread() {
       if (best && best[1] >= 2) ctx.labels[id] = best[0].length <= 3 ? best[0].toUpperCase() : best[0][0].toUpperCase() + best[0].slice(1); });
     const mine = me && list.find(v => v.name.toLowerCase() === me.toLowerCase());
     ctx.mine = mine ? mine.picks : null;
-    ctx.tally = { voters: list.length, pages: docs.filter(Boolean).length, rows: Object.keys(n).map(id => ({ id, n: n[id], first: f[id] || 0 }))
+    // (2.70) names nobody matched: how often, and who wrote them
+    const odd = {};
+    list.forEach(v => v.odd.forEach(t => { const k = motmNorm(t).replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+      if (!k) return; const o = odd[k] = odd[k] || { t, n: 0, who: [] }; o.n++; if (!o.who.includes(v.name)) o.who.push(v.name); }));
+    ctx.tally = { odd: Object.values(odd).sort((a, b) => b.n - a.n), voters: list.length, pages: docs.filter(Boolean).length, rows: Object.keys(n).map(id => ({ id, n: n[id], first: f[id] || 0 }))
       .sort((a, b) => b.n - a.n || b.first - a.first), at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) };
   };
   count();
@@ -7759,6 +7833,8 @@ async function openPlayer(pid, name, game) {
     .card i.cy, .card i.cr { display:inline-block; width:7px; height:10px; border-radius:1px; vertical-align:-1px; }
     .card i.cy { background:#f2c200; } .card i.cr { background:#d8352a; }
     .msg { text-align:center; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); padding:16px; }
+    .tl { padding:0 12px 8px; font-size:12px; }
+    .tl a { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); font-weight:bold; text-decoration:none; }
     .src { text-align:center; font-size:10px; color:var(--k-faint); -webkit-text-fill-color:var(--k-faint); padding:0 0 10px; }
   </style><div class="back"><div class="card"><div class="hoops"></div>
     <div class="top"><span class="no"></span><div class="who"><div class="nm"></div><div class="ps"></div></div><button class="x" title="Close">✕</button></div>
@@ -7793,6 +7869,11 @@ async function openPlayer(pid, name, game) {
   }
   if (!q('.no').textContent) q('.no').style.display = 'none';
   playerPic(q('.no'), (me && me.name) || name);
+  // (2.70) his thread in the Celtic forum
+  const pn = (me && me.name) || name, pt = playerThreadOf(pn);
+  if (!(pt && threadId && new RegExp('-' + threadId + '[-.]|[?&]t=' + threadId.slice(1) + '\\b').test(pt.url))) {
+    const t = document.createElement('div'); t.className = 'tl'; rest.append(t); playerThreadLink(t, pn);
+  }
   if (game) {
     const g = document.createElement('div');
     g.className = 'game';
@@ -7857,6 +7938,71 @@ async function celticSeason() {
   const lists = (await Promise.all(leagues.map(l => celticSquad(l).catch(() => null)))).filter(Boolean);
   return { res, lists };
 }
+// (2.70) the player a thread title is about: the part before "||" / ":" / ";" is his whole name
+const playerHead = title => playerSlug(String(title || '').split(/\|\||[:;]/)[0]);
+function playerFor(title, all) {
+  const head = playerHead(title);
+  if (!head) return null;
+  return all.find(p => playerSlug(p.name) === head) || all.find(p => playerSlug(p.name).includes('-') && head.startsWith(playerSlug(p.name) + '-')) || null;
+}
+// player threads seen (his own thread, the Celtic forum's topic lists, a forum search): localStorage kdsPlayerThreads {slug: {url, title, at}}
+function playerThreadSave(name, url, title) {
+  const all = load('kdsPlayerThreads', {}), k = playerSlug(name);
+  if (!k || !url) return;
+  const was = all[k];
+  if (was && was.url === url && Date.now() - was.at < 864e5) return;
+  url = url.replace(/[?&](view=unread|sid=[^&#]*)/g, '').replace(/#.*$/, '');
+  all[k] = { url, title: String(title || '').trim().slice(0, 120), at: Date.now() };
+  Object.keys(all).sort((a, b) => all[b].at - all[a].at).slice(80).forEach(x => delete all[x]);
+  save('kdsPlayerThreads', all);
+}
+const playerThreadOf = name => load('kdsPlayerThreads', {})[playerSlug(name)] || null;
+// the Celtic forum's topic list: any row that is a player's thread is noted (once the squad lists are to hand)
+async function playerThreadRows() {
+  if (!cfg.playerThreads || threadId) return;
+  const rows = [...document.querySelectorAll('ul.topiclist li.row a.topictitle')];
+  const in5 = /-f5\/|[?&]f=5\b/.test(location.href) || [...document.querySelectorAll('.crumb[data-forum-id]')].some(c => c.dataset.forumId === '5');
+  if (!rows.length || !in5) return;
+  const list = rows.map(a => [a, a.getAttribute('data-kds-title') || a.textContent]).filter(([, t]) => playerHead(t) &&
+    !motmTitle.test(t) && !matchTitle.test(asMatch(t)) && !/pre-?match/i.test(t));
+  if (!list.length) return;
+  const { lists } = await celticSeason();
+  const all = lists.flatMap(t => t.players || []);
+  list.forEach(([a, t]) => { const me = playerFor(t, all); if (me) playerThreadSave(me.name, (a.getAttribute('href') || '').replace(/[?&]sid=[^&#]*/, '').replace(/#.*$/, ''), t); });
+}
+// the forum's own search, titles in the Celtic forum only: his thread if it finds one
+async function playerThreadFind(name) {
+  // one look per player per session (the forum makes searches wait between each other)
+  const miss = JSON.parse(sessionStorage.getItem('kdsPlayerFind') || '{}');
+  if (miss[playerSlug(name)]) return null;
+  miss[playerSlug(name)] = Date.now();
+  sessionStorage.setItem('kdsPlayerFind', JSON.stringify(miss));
+  const words = [String(name).split(' ').slice(-1)[0], String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o').split(' ').slice(-1)[0]];
+  for (const w of [...new Set(words)]) {
+    const html = await fetch('/search.php?keywords=' + encodeURIComponent(w) + '&terms=all&sf=titleonly&fid%5B%5D=5&sr=topics&sc=1', { credentials: 'include' })
+      .then(r => r.ok ? r.text() : '').catch(() => '');
+    if (!html) continue;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const hit = [...doc.querySelectorAll('a.topictitle')].find(a => { const t = a.textContent; return playerHead(t) &&
+      (playerHead(t) === playerSlug(name) || playerHead(t).startsWith(playerSlug(name) + '-')) && !motmTitle.test(t) && !matchTitle.test(asMatch(t)); });
+    if (hit) { playerThreadSave(name, (hit.getAttribute('href') || '').replace(/^\.\//, '/').replace(/[?&]sid=[^&#]*/, ''), hit.textContent); return playerThreadOf(name); }
+  }
+  return null;
+}
+const playerSearchUrl = name => '/search.php?keywords=' + encodeURIComponent(String(name).split(' ').slice(-1)[0]) + '&terms=all&sf=titleonly&fid%5B%5D=5&sr=topics&sc=1';
+// a "His thread ›" link in a box (found now or looked for)
+function playerThreadLink(box, name, cls) {
+  const a = document.createElement('a');
+  a.className = cls || 'thr';
+  a.addEventListener('click', e => e.stopPropagation());
+  const known = playerThreadOf(name);
+  const show = t => { a.href = t ? t.url : playerSearchUrl(name); a.textContent = t ? '💬 His thread ›' : 'Search for his thread ›';
+    a.title = t ? t.title : 'Forum search, thread titles in the Celtic forum'; };
+  show(known);
+  box.append(a);
+  if (!known) playerThreadFind(name).then(t => { if (t) show(t); });
+  return a;
+}
 async function playerThread() {
   if (!cfg.playerThreads || !threadId) return;
   const heading = document.querySelector('h2.topic-title');
@@ -7865,12 +8011,12 @@ async function playerThread() {
   if (crumbs.length && !crumbs.includes('5')) return;
   const title = heading.getAttribute('data-kds-title') || heading.textContent;
   if (motmTitle.test(title) || matchTitle.test(asMatch(title)) || /pre-?match/i.test(title)) return;
-  const head = playerSlug(title.split(/\|\||[:;]/)[0]);
-  if (!head) return;
+  if (!playerHead(title)) return;
   const { res, lists } = await celticSeason();
   const all = lists.flatMap(t => t.players || []);
-  const me = all.find(p => playerSlug(p.name) === head) || all.find(p => playerSlug(p.name).includes('-') && head.startsWith(playerSlug(p.name) + '-'));
+  const me = playerFor(title, all);
   if (!me || document.querySelector('kds-pthread')) return;
+  playerThreadSave(me.name, location.pathname.replace(/-s\d+\.html$/, '.html') + (/viewtopic/.test(location.pathname) ? '?t=' + threadId.slice(1) : ''), title);
   const mine = all.filter(p => String(p.id) === String(me.id));
   const tot = {};
   ['apps', 'g', 'a', 'sh', 'sv', 'gc', 'sf'].forEach(k => { tot[k] = mine.reduce((n, p) => n + (p[k] || 0), 0); });
@@ -7901,6 +8047,82 @@ async function playerThread() {
   playerPic(root.querySelector('.pic'), me.name);
   root.querySelector('.c').onclick = () => openPlayer(me.id, me.name);
   (heading.closest('h1, h2, h3, h4') || heading).after(host);
+}
+
+// ---------- ☘️ Players (2.70) ----------
+// ☰ "☘️ Players" (Celtic group, hideable): the squad by position (Goalkeepers / Defenders / Midfielders / Forwards, by shirt number)
+// with their pictures (players/<slug>.webp, else the number), this season's Apps and Goals (keepers: Apps and Saves) over every
+// competition, and "💬 Thread" when his thread is known (kdsPlayerThreads); tap a player -> openPlayer.
+async function openPlayers() {
+  document.querySelectorAll('kds-players').forEach(x => x.remove());
+  const host = document.createElement('kds-players');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+    .board { max-width:560px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
+      font-family:sans-serif; color:var(--k-strong); -webkit-text-fill-color:currentColor; }
+    .hoops { height:10px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 24px, var(--k-hoopB) 24px 48px); }
+    .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 4px; }
+    .title { font:bold 13px sans-serif; letter-spacing:2px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-transform:uppercase; }
+    .sub { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); padding:0 12px 4px; }
+    .x { background:none; border:0; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font-size:20px; cursor:pointer; padding:0 4px; }
+    .body { padding:0 10px 10px; min-height:80px; }
+    .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:20px 0; }
+    .grp { font:bold 10px sans-serif; letter-spacing:1px; text-transform:uppercase; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted);
+      padding:10px 2px 4px; border-bottom:1px solid var(--k-edge); }
+    .it { display:flex; gap:10px; align-items:center; padding:6px 2px; border-bottom:1px solid var(--k-line); cursor:pointer; }
+    .pic { flex:0 0 40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--k-acc);
+      color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); font:bold 15px sans-serif; }
+    .tx { flex:1; min-width:0; }
+    .nm { font:bold 14px sans-serif; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .nm i { font-style:normal; font-weight:normal; font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); margin-right:5px; }
+    .st { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); margin-top:1px; }
+    .st b { color:var(--k-body); -webkit-text-fill-color:var(--k-body); }
+    .it.none { opacity:.55; }
+    .thr { flex:0 0 auto; font:bold 11px sans-serif; text-decoration:none; padding:4px 8px; border-radius:calc(var(--k-rad) + 2px); background:var(--k-chip);
+      color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+  </style><div class="back"><div class="board"><div class="hoops"></div>
+    <div class="head"><span class="title">Celtic players</span><button class="x" title="Close">✕</button></div>
+    <div class="sub"></div><div class="body"><div class="msg">Loading…</div></div><div class="hoops"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  q('.x').onclick = () => host.remove();
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) host.remove(); });
+  document.body.appendChild(host);
+  const { res, lists } = await celticSeason();
+  if (!host.isConnected) return;
+  const by = {};
+  lists.flatMap(t => t.players || []).forEach(p => {
+    const k = String(p.id), o = by[k] = by[k] || { id: p.id, name: p.name, no: p.no, pos: p.pos, apps: 0, g: 0, a: 0, sv: 0 };
+    ['apps', 'g', 'a', 'sv'].forEach(x => { o[x] += p[x] || 0; });
+    if (!o.no && p.no) o.no = p.no;
+    if (!o.pos && p.pos) o.pos = p.pos;
+  });
+  const all = Object.values(by);
+  const body = q('.body');
+  if (!all.length) { body.innerHTML = '<div class="msg">The squad couldn\u2019t be loaded. Try again in a minute.</div>'; return; }
+  q('.sub').textContent = ((((res && res.season) || '').match(/\d{4}-\d{2}/) || [''])[0] + ' season · all competitions · tap a player for his card').trim();
+  body.textContent = '';
+  const num = p => +p.no || 999;
+  [['G', 'Goalkeepers'], ['D', 'Defenders'], ['M', 'Midfielders'], ['F', 'Forwards'], ['', 'Others']].forEach(([pos, title]) => {
+    const list = all.filter(p => pos ? p.pos === pos : !'GDMF'.includes(p.pos || 'x')).sort((a, b) => num(a) - num(b));
+    if (!list.length) return;
+    body.insertAdjacentHTML('beforeend', `<div class="grp">${title}</div>`);
+    list.forEach(p => {
+      const it = document.createElement('div');
+      it.className = 'it' + (p.apps ? '' : ' none');
+      const pl = (n, w) => `<b>${n}</b> ${w}${n === 1 ? '' : 's'}`;
+      const st = p.pos === 'G' ? pl(p.apps, 'app') + ' · ' + pl(p.sv, 'save') : pl(p.apps, 'app') + ' · ' + pl(p.g, 'goal') + ' · ' + pl(p.a, 'assist');
+      it.innerHTML = `<div class="pic">${moreEsc(p.no || '')}</div><div class="tx"><div class="nm">${p.no ? `<i>#${moreEsc(p.no)}</i>` : ''}${moreEsc(swapText(p.name))}</div>` +
+        `<div class="st">${p.apps ? st : 'No games yet this season'}</div></div>`;
+      playerPic(it.querySelector('.pic'), p.name);
+      const t = playerThreadOf(p.name);
+      if (t) { const a = document.createElement('a'); a.className = 'thr'; a.href = t.url; a.title = t.title; a.textContent = '💬 Thread';
+        a.addEventListener('click', e => e.stopPropagation()); it.append(a); }
+      it.onclick = () => openPlayer(p.id, p.name);
+      body.append(it);
+    });
+  });
 }
 
 // ---------- Thread catch-up (2.48) ----------
@@ -11806,7 +12028,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.69</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.70</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -13503,6 +13725,7 @@ const barButtons = [
   ['💬 Mentions', mentionsBtn = makeTile('💬 Mentions', openMentions)],
   ['📰 News', newsBtn = makeTile('📰 News', openNews)],
   ['🎬 Videos', videosBtn = makeTile('🎬 Videos', openVideos)],
+  ['☘️ Players', makeTile('☘️ Players', openPlayers)],
   ['🔥 Busy', makeTile('🔥 Busy', openBusy)],
   ['🤐 Spoilers', makeTile(spoilOn() ? '🤐 Scores off' : '🤐 Hide scores', () => {
     if (spoilOn()) spoilAsk();
@@ -13526,7 +13749,7 @@ themeBtn.className = 'f';
     body.append(h, g);
   };
   group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find', '🎞️ Pictures']);
-  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🎬 Videos', '🔥 Busy', '🤐 Spoilers']);
+  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🎬 Videos', '☘️ Players', '🔥 Busy', '🤐 Spoilers']);
   group('Mine', ['🔖 Bookmarks', '📍 Pinned', '💬 Mentions', '👤 Account']);
   group('Shortcuts', pages.map(([label]) => label), cfg.links.map(link => makeTile('📌 ' + link.name, goTo(link.url), 'c')), 'chips');
   const settingsBtn = makeTile('⚙️ Settings', openSettings, 'f set');
@@ -13833,6 +14056,7 @@ setTimeout(replyDrafts, 2500);
 quoteBit();
 motmThread();
 playerThread();
+setTimeout(playerThreadRows, 4000);
 setTimeout(motmArrive, 1500);
 setTimeout(fabScore, 2000);
 setInterval(fabScore, 30000);
