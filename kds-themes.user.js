@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.70
+// @version      2.71
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -8053,6 +8053,8 @@ async function playerThread() {
 // ☰ "☘️ Players" (Celtic group, hideable): the squad by position (Goalkeepers / Defenders / Midfielders / Forwards, by shirt number)
 // with their pictures (players/<slug>.webp, else the number), this season's Apps and Goals (keepers: Apps and Saves) over every
 // competition, and "💬 Thread" when his thread is known (kdsPlayerThreads); tap a player -> openPlayer.
+// (2.71) still on ESPN's squad lists but away from the club (the user: Kenny at Preston, Balikwisha on loan at Gent): left off the list
+const playersAway = ['johnny-kenny', 'michel-ange-balikwisha'];
 async function openPlayers() {
   document.querySelectorAll('kds-players').forEach(x => x.remove());
   const host = document.createElement('kds-players');
@@ -8098,7 +8100,7 @@ async function openPlayers() {
     if (!o.no && p.no) o.no = p.no;
     if (!o.pos && p.pos) o.pos = p.pos;
   });
-  const all = Object.values(by);
+  const all = Object.values(by).filter(p => !playersAway.includes(playerSlug(p.name)));
   const body = q('.body');
   if (!all.length) { body.innerHTML = '<div class="msg">The squad couldn\u2019t be loaded. Try again in a minute.</div>'; return; }
   q('.sub').textContent = ((((res && res.season) || '').match(/\d{4}-\d{2}/) || [''])[0] + ' season · all competitions · tap a player for his card').trim();
@@ -12028,7 +12030,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.70</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.71</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
