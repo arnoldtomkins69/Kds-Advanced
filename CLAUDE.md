@@ -2,7 +2,7 @@
 
 A single userscript, `kds-themes.user.js`, that changes how https://kerrydalestreet.co.uk/
 (a Tapatalk-hosted Celtic forum, phpBB-like) looks and behaves for me only.
-Current version: 2.73. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
+Current version: 2.74. I use Violentmonkey on an Android phone, sometimes with the site in desktop mode.
 
 ## How I want you to work
 
@@ -328,6 +328,13 @@ Current version: 2.73. I use Violentmonkey on an Android phone, sometimes with t
   card. collapseLong is off while sideways (folded posts opened out). Arrow keys on desktop. Page links for ‹ › exclude
   watch / unwatch / print links (the saved page's unwatch link has start=). swipePages leaves the row alone (it scrolls sideways).
   Checked on thread2 (Classic, Midnight, Original, Sepia; phone + 1280 desktop) with a made-long post, wkend1.
+  2.74 (user's screenshots, Classic): the whole card scrolled, so the poster strip / avatar went out of view and the trim under
+  the buttons only showed at the end. Now only the words scroll: fit() gives the post's .content holder (the highest ancestor of
+  .content without the .postcontent_footer, pb2 on the real page; data-kds-side-scroll) a max-height so the card is --kds-side-h
+  (undo all, measure all, set all; inner scroll position kept; again on picture loads, new posts, height changes, 2.5s after
+  start); no holder or under 120px left -> the old whole-card scroll (data-kds-side-over). The sticky button row is gone. A second
+  bar (mkBar(true): ‹ text › ⇅ Down, no progress / dots) sits under the cards, above Fast Reply; --kds-side-h leaves room for both
+  bars and ☰ (h - top - bottom - 32 - 64 on touch).
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -693,7 +700,7 @@ All the 2008 ideas listed so far are done (1.38). Joined date / member number ca
   smiley favourites). Needs first: an upload with the smilies panel open (built by the forum's JS, markup not seen), the
   pictures, and whether [img] shows in posts.
 
-## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53, 2.54, 2.55, 2.56, 2.57, 2.58, 2.59, 2.60, 2.61, 2.62, 2.63, 2.64, 2.65, 2.66, 2.67, 2.68, 2.69, 2.70, 2.71, 2.72 and 2.73
+## Waiting on feedback for 1.13, 1.14, 1.16, 1.17, 1.23, 1.26, 1.38, 1.39, 1.40, 1.41, 1.42, 1.43, 1.44, 1.45, 1.46, 1.47, 1.48, 1.49, 1.50, 1.51, 1.52, 1.53, 1.54, 1.55, 1.56, 1.57, 1.58, 1.59, 1.60, 1.61, 1.62, 1.63, 1.64, 1.65, 1.66, 1.67, 1.68, 1.69, 1.70, 1.71, 1.72, 1.73, 1.74, 1.75, 1.76, 1.77, 1.78, 1.79, 1.80, 1.81, 1.82, 1.83, 1.84, 1.85, 1.86, 1.87, 1.88, 1.89, 1.90, 1.91, 1.92, 1.93, 1.94, 1.95, 1.96, 1.97, 1.98, 1.99, 2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06, 2.07, 2.08, 2.09, 2.10, 2.11, 2.12, 2.13, 2.14, 2.15, 2.16, 2.17, 2.18, 2.19, 2.20, 2.21, 2.22, 2.23, 2.24, 2.25, 2.26, 2.27, 2.28, 2.29, 2.30, 2.31, 2.32, 2.33, 2.34, 2.35, 2.36, 2.37, 2.38, 2.39, 2.40, 2.41, 2.42, 2.43, 2.44, 2.45, 2.46, 2.47, 2.48, 2.49, 2.50, 2.51, 2.52, 2.53, 2.54, 2.55, 2.56, 2.57, 2.58, 2.59, 2.60, 2.61, 2.62, 2.63, 2.64, 2.65, 2.66, 2.67, 2.68, 2.69, 2.70, 2.71, 2.72, 2.73 and 2.74
 
 Green avatar trim, Retro row gaps, gaps between posts in desktop mode, white space around
 the Retro banner, readable text under usernames on dark themes.
@@ -1172,3 +1179,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
 2.71: Johnny Kenny, Michel-Ange Balikwisha and Reo Hatate left off ☘️ Players; long thread titles wrap instead of running under the bell and pin.
 2.72: "Tony Ralston" threads count as Anthony Ralston's; the ☰ countdown shows Celtic's badge instead of ⚽.
 2.73: ⇆ Sideways reading in threads: one post at a time as cards, swipe along, the next page opens after the last post.
+2.74: sideways: only a long post's words scroll (poster, avatar, buttons and trim stay in view); a second ‹ › bar under the posts.

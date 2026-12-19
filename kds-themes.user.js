@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.73
+// @version      2.74
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -10175,7 +10175,7 @@ function swipePages() {
 // ☰ "⇆ Sideways" (localStorage kdsSideways {on}): a thread's posts become cards side by side, one on screen with the next and
 // previous peeking in; swipe (or ‹ ›, arrow keys, the dots) to move along. The forum's own posts are moved into a scrolling row
 // (div[data-kds-side=track]), so the theme, Quote, Like and reactions stay as they are; a long post scrolls up and down inside
-// its card with its button row kept at the card's foot. A bar above (kds-side, board colours) says "Post 5 of 20 · #821",
+// its card (only the words: the poster strip, buttons and trim stay put); a second ‹ › bar sits under the cards. A bar above (kds-side, board colours) says "Post 5 of 20 · #821",
 // "Page 42 of 81" with a progress line for the whole thread. Past the last post a card for the next page: once it's on
 // screen that page opens (and before the first, the previous page, opened at its last post: #kdsEnd). Where I was on a page
 // is kept in sessionStorage kdsSide {k, p}. Ads, dividers, goal markers and the Classic page bar inside the row are hidden.
@@ -10199,13 +10199,13 @@ function sideways() {
       [data-kds-side=track]::-webkit-scrollbar { display:none; }
       [data-kds-side=track] > :not(div.post[id^="p_"]):not([data-kds-side-end]) { display:none !important; }
       [data-kds-side=track] > div.post[id^="p_"] { flex:0 0 calc(100% - 44px) !important; width:auto !important; max-width:none !important;
-        min-width:0 !important; height:auto !important; max-height:var(--kds-side-h) !important; min-height:0 !important;
-        overflow-x:hidden !important; overflow-y:auto !important; scroll-snap-align:center; scroll-snap-stop:always;
+        min-width:0 !important; height:auto !important; max-height:none !important; min-height:0 !important;
+        overflow:hidden !important; scroll-snap-align:center; scroll-snap-stop:always;
         margin:0 !important; box-sizing:border-box !important; float:none !important; transition:opacity .2s;
         box-shadow:0 2px 10px rgba(0,0,0,.28) !important; border-radius:var(--kds-side-rad) !important; }
       [data-kds-side=track] > div.post[id^="p_"]:not([data-kds-side-cur]) { opacity:.5; }
-      [data-kds-side=track] > div.post [data-kds-side-foot] { position:sticky !important; bottom:calc(0px - var(--kds-side-pb, 0px)) !important; z-index:3 !important; }
-      [data-kds-side=track] > div.post [data-kds-side-fbg] { background-color:var(--kds-side-bg) !important; }
+      [data-kds-side=track] > div.post[data-kds-side-over] { max-height:var(--kds-side-h) !important; overflow-y:auto !important; }
+      [data-kds-side-scroll] { overflow-y:auto !important; overflow-x:hidden !important; overscroll-behavior-y:contain; }
       [data-kds-side-end] { flex:0 0 calc(100% - 44px); height:min(320px, var(--kds-side-h)); scroll-snap-align:center; box-sizing:border-box;
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:20px;
         border-radius:var(--kds-side-rad); font:15px/1.4 sans-serif; }
@@ -10255,7 +10255,8 @@ function sideways() {
   const tail = endCard(1, nextUrl);
   track.appendChild(tail);
 
-  // the bar above the cards
+  // the bar above the cards, and a second one under them (above Fast Reply) without the progress line and dots
+  const mkBar = low => {
   const host = document.createElement('kds-side');
   boardPaint(host);
   const root = host.attachShadow({ mode: 'open' });
@@ -10280,40 +10281,64 @@ function sideways() {
   </style><div class="b"><button class="p" title="Previous post">‹</button><div class="m"><div class="t"></div><div class="s"></div></div>
     <button class="n" title="Next post">›</button><button class="x" title="Back to reading down the page">⇅ Down</button></div>
     <div class="pr"><i></i></div><div class="d"></div>`;
+  if (low) {
+    root.querySelectorAll('.pr, .d').forEach(e => e.remove());
+    root.querySelector('.b').style.borderRadius = 'var(--k-rad)';
+    host.style.setProperty('margin', '0 0 8px', 'important');
+  }
+  return host;
+  };
+  const host = mkBar(false), low = mkBar(true);
   wrap.insertBefore(host, track);
-  const q = s => root.querySelector(s);
+  track.after(low);
+  const bars = [host, low];
+  const q = s => host.shadowRoot.querySelector(s);
+  const qa = s => bars.map(b => b.shadowRoot.querySelector(s)).filter(Boolean);
   const cards = () => [...track.children].filter(c => (c.matches('div.post[id^="p_"]') || c.dataset.kdsSideEnd) && c.style.display !== 'none' && !c.dataset.kdsOnlyHid);
   const postsNow = () => cards().filter(c => !c.dataset.kdsSideEnd);
   let cur = null, timer = 0;
   const size = () => {
     const h = document.documentElement.clientHeight || innerHeight;
     // the card ends above the ☰ button (bottom right), so the button row at its foot isn't under it
-    const v = Math.max(260, Math.round(h - host.offsetHeight - 24 - (touchScreen ? 76 : 16)));
-    if (Math.abs((parseFloat(track.style.getPropertyValue('--kds-side-h')) || 0) - v) > 40) track.style.setProperty('--kds-side-h', v + 'px');
+    // room for the bar under the cards too, so both bars and the whole card fit on screen
+    const v = Math.max(260, Math.round(h - host.offsetHeight - low.offsetHeight - 32 - (touchScreen ? 64 : 8)));
+    if (Math.abs(maxH - v) > 40) { maxH = v; track.style.setProperty('--kds-side-h', v + 'px'); fit(); }
   };
-  // the button row stays at the card's foot: it needs the card's own colour behind it when it has none of its own
-  const footers = () => {
-    // sticky works inside its parent only: the row's wrapper that sits beside the post's words is the one made to stick
-    const todo = postsNow().map(p => {
-      let f = p.querySelector('.postcontent_footer');
-      if (!f || f.dataset.kdsSideFoot != null) return null;
-      while (f.parentElement && f.parentElement !== p && !f.parentElement.querySelector('.content')) f = f.parentElement;
-      return [p, f];
-    }).filter(Boolean);
-    // the card's own bottom padding is left out of where sticky things may sit, so the row goes down over it
-    const read = todo.map(([p, f]) => {
-      const pad = parseFloat(getComputedStyle(p).paddingBottom) || 0;
-      return [f, getComputedStyle(f).backgroundColor, getComputedStyle(p).backgroundColor, pad];
+  // a post taller than the screen: only its words scroll (the part holding .content, not the poster strip, the buttons or the
+  // card's trim), so the avatar, Quote / Like and the edges stay put; all undone, then all measured, then all set
+  let maxH = 0;
+  const scrollerOf = p => {
+    const c = p.querySelector('.content');
+    if (!c) return null;
+    let e = c;
+    while (e.parentElement && e.parentElement !== p && !e.parentElement.querySelector('.postcontent_footer')) e = e.parentElement;
+    return e.parentElement === p ? null : e;
+  };
+  const fit = () => {
+    if (!maxH) return;
+    const ps = postsNow().map(p => [p, scrollerOf(p)]);
+    const was = new Map();
+    ps.forEach(([p, sc]) => {
+      if (sc && sc.dataset.kdsSideScroll) { was.set(sc, sc.scrollTop); sc.style.removeProperty('max-height'); delete sc.dataset.kdsSideScroll; }
+      if (p.dataset.kdsSideOver) { was.set(p, p.scrollTop); delete p.dataset.kdsSideOver; }
     });
-    read.forEach(([f, fb, pb, pad]) => {
-      f.dataset.kdsSideFoot = '1';
-      if (pad) f.style.setProperty('--kds-side-pb', Math.round(pad) + 'px');
-      if (/rgba\(.*,\s*0\)|transparent/.test(fb)) {
-        f.dataset.kdsSideFbg = '1';
-        f.style.setProperty('--kds-side-bg', /rgba\(.*,\s*0\)|transparent/.test(pb) ? pal.bg : pb);
+    const read = ps.map(([p, sc]) => [p, sc, p.offsetHeight, sc ? sc.offsetHeight : 0]);
+    read.forEach(([p, sc, ph, sh]) => {
+      const over = ph - maxH;
+      if (over <= 0) return;
+      if (sc && sh - over >= 120) {
+        sc.style.setProperty('max-height', (sh - over) + 'px', 'important');
+        sc.dataset.kdsSideScroll = '1';
+        if (was.has(sc)) sc.scrollTop = was.get(sc);
+      } else {
+        p.dataset.kdsSideOver = '1';
+        if (was.has(p)) p.scrollTop = was.get(p);
       }
     });
   };
+  let fitT = 0;
+  const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fit, 250); };
+  track.addEventListener('load', fitSoon, true);     // pictures arriving make posts taller
   const centre = c => c.offsetLeft + c.offsetWidth / 2;
   const show = (c, smooth) => {
     if (!c) return;
@@ -10324,14 +10349,14 @@ function sideways() {
     const i = ps.indexOf(cur);
     all.forEach(c => { if (c === cur) c.dataset.kdsSideCur = '1'; else delete c.dataset.kdsSideCur; });
     const n = cur && !cur.dataset.kdsSideEnd ? postNum(cur) : 0;
-    q('.t').textContent = cur && cur.dataset.kdsSideEnd ? (cur.dataset.kdsSideEnd === 'next' ? (nextUrl ? 'Next page' : 'The end, for now') : 'Page before')
-      : 'Post ' + (i + 1) + ' of ' + ps.length + (n ? ' · #' + n : '');
-    q('.s').textContent = 'Page ' + page + ' of ' + pages;
+    qa('.t').forEach(e => { e.textContent = cur && cur.dataset.kdsSideEnd ? (cur.dataset.kdsSideEnd === 'next' ? (nextUrl ? 'Next page' : 'The end, for now') : 'Page before')
+      : 'Post ' + (i + 1) + ' of ' + ps.length + (n ? ' · #' + n : ''); });
+    qa('.s').forEach(e => { e.textContent = 'Page ' + page + ' of ' + pages; });
     const at = n || (here + Math.max(0, i) + 1);
     q('.pr i').style.width = Math.min(100, Math.max(0, at / Math.max(total, at) * 100)) + '%';
     const ai = all.indexOf(cur);
-    q('.p').disabled = ai <= 0;
-    q('.n').disabled = ai < 0 || ai >= all.length - 1;
+    qa('.p').forEach(b => { b.disabled = ai <= 0; });
+    qa('.n').forEach(b => { b.disabled = ai < 0 || ai >= all.length - 1; });
     const d = q('.d');
     if (d.childElementCount !== ps.length) {
       d.innerHTML = ps.map(() => '<i></i>').join('');
@@ -10359,9 +10384,9 @@ function sideways() {
   let queued = false;
   track.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; settle(); }); } }, { passive: true });
   const step = d => { const all = cards(), i = all.indexOf(cur); show(all[Math.max(0, Math.min(all.length - 1, i + d))], true); };
-  q('.p').onclick = () => step(-1);
-  q('.n').onclick = () => step(1);
-  q('.x').onclick = () => { save('kdsSideways', { on: false }); sideLabel(); location.reload(); };
+  qa('.p').forEach(b => { b.onclick = () => step(-1); });
+  qa('.n').forEach(b => { b.onclick = () => step(1); });
+  qa('.x').forEach(b => { b.onclick = () => { save('kdsSideways', { on: false }); sideLabel(); location.reload(); }; });
   document.addEventListener('keydown', e => {
     if (!track.isConnected || e.altKey || e.ctrlKey || e.metaKey || e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
@@ -10372,10 +10397,10 @@ function sideways() {
     const stray = [...wrap.children].filter(c => c.matches('div.post[id^="p_"]'));
     stray.forEach(p => track.insertBefore(p, tail));
     if (tail.nextSibling) [...track.children].slice([...track.children].indexOf(tail) + 1).forEach(c => track.insertBefore(c, tail));
-    footers();
+    fitSoon();
     draw();
   }).observe(wrap, { childList: true, subtree: false });
-  new MutationObserver(() => { if (tail.nextSibling) track.appendChild(tail); footers(); draw(); }).observe(track, { childList: true });
+  new MutationObserver(() => { if (tail.nextSibling) track.appendChild(tail); fitSoon(); draw(); }).observe(track, { childList: true });
   let lastW = innerWidth;
   addEventListener('resize', () => { size(); if (innerWidth !== lastW) { lastW = innerWidth; show(cur); } });
   size();
@@ -10386,7 +10411,8 @@ function sideways() {
     const more = box.nextElementSibling;
     if (more && more.dataset.kdsMore) more.remove();
   });
-  footers();
+  fit();
+  setTimeout(fit, 2500);   // after the theme's late dressing (Classic's post strips)
   // where to start: a post named in the address, the end (from the next page), the last place on this page, else the first post
   const ps = postsNow();
   let start = ps[0];
@@ -12292,7 +12318,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.73</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.74</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
