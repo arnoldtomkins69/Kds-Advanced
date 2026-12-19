@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.71
+// @version      2.72
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -7612,6 +7612,7 @@ function fabPaint(text, bg, title) {
       span { display:block; padding:3px 8px; border-radius:11px; font:bold 12px/16px sans-serif; color:#fff; -webkit-text-fill-color:#fff;
         white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.55); cursor:pointer; }
       span.sq { border-radius:0; font-family:Verdana, sans-serif; font-size:11px; }
+      span img { width:15px; height:15px; object-fit:contain; vertical-align:-3px; margin:0 4px 0 -2px; }
     </style><span></span>`;
     fabHost.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); openCeltic(); });
   }
@@ -7619,7 +7620,10 @@ function fabPaint(text, bg, title) {
     margin: '0', padding: '0', border: '0', background: 'none' });
   if (fabHost.parentNode !== toggle) toggle.append(fabHost);
   const sp = fabHost.shadowRoot.querySelector('span');
-  sp.textContent = text;
+  // (2.72, the user's idea) Celtic's own badge in place of the ⚽ before the countdown / kick-off
+  sp.textContent = text.replace(/^⚽\s*/, '');
+  if (/^⚽/.test(text)) { const img = document.createElement('img'); img.src = crestUrl('celtic'); img.alt = ''; img.referrerPolicy = 'no-referrer';
+    img.onerror = () => { img.replaceWith('⚽ '); }; sp.prepend(img); }
   sp.className = current === 'Classic' ? 'sq' : '';
   sp.style.background = bg;
   sp.title = title || '';
@@ -7940,10 +7944,14 @@ async function celticSeason() {
 }
 // (2.70) the player a thread title is about: the part before "||" / ":" / ";" is his whole name
 const playerHead = title => playerSlug(String(title || '').split(/\|\||[:;]/)[0]);
+// (2.72) other names his thread may go by (the user: "Tony Ralston")
+const playerAlt = { 'anthony-ralston': ['tony-ralston'] };
+const playerNames = p => [playerSlug(p.name), ...(playerAlt[playerSlug(p.name)] || [])];
+const playerIs = (head, p) => playerNames(p).some(n => head === n || (n.includes('-') && head.startsWith(n + '-')));
 function playerFor(title, all) {
   const head = playerHead(title);
   if (!head) return null;
-  return all.find(p => playerSlug(p.name) === head) || all.find(p => playerSlug(p.name).includes('-') && head.startsWith(playerSlug(p.name) + '-')) || null;
+  return all.find(p => playerSlug(p.name) === head) || all.find(p => playerIs(head, p)) || null;
 }
 // player threads seen (his own thread, the Celtic forum's topic lists, a forum search): localStorage kdsPlayerThreads {slug: {url, title, at}}
 function playerThreadSave(name, url, title) {
@@ -7984,7 +7992,7 @@ async function playerThreadFind(name) {
     if (!html) continue;
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const hit = [...doc.querySelectorAll('a.topictitle')].find(a => { const t = a.textContent; return playerHead(t) &&
-      (playerHead(t) === playerSlug(name) || playerHead(t).startsWith(playerSlug(name) + '-')) && !motmTitle.test(t) && !matchTitle.test(asMatch(t)); });
+      playerIs(playerHead(t), { name }) && !motmTitle.test(t) && !matchTitle.test(asMatch(t)); });
     if (hit) { playerThreadSave(name, (hit.getAttribute('href') || '').replace(/^\.\//, '/').replace(/[?&]sid=[^&#]*/, ''), hit.textContent); return playerThreadOf(name); }
   }
   return null;
@@ -12030,7 +12038,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.71</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.72</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
