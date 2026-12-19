@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.74
+// @version      2.75
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -10195,7 +10195,7 @@ function sideways() {
       [data-kds-side=track] { display:flex !important; flex-wrap:nowrap !important; align-items:flex-start !important; position:relative !important;
         overflow-x:auto !important; overflow-y:hidden !important; scroll-snap-type:x mandatory; gap:10px; box-sizing:border-box !important;
         padding:4px 22px 10px !important; margin:0 !important; width:auto !important; max-width:100% !important; min-width:0 !important;
-        scrollbar-width:none; overscroll-behavior-x:contain; float:none !important; }
+        scrollbar-width:none; overscroll-behavior-x:contain; float:none !important; transition:height .2s; }
       [data-kds-side=track]::-webkit-scrollbar { display:none; }
       [data-kds-side=track] > :not(div.post[id^="p_"]):not([data-kds-side-end]) { display:none !important; }
       [data-kds-side=track] > div.post[id^="p_"] { flex:0 0 calc(100% - 44px) !important; width:auto !important; max-width:none !important;
@@ -10335,6 +10335,7 @@ function sideways() {
         if (was.has(p)) p.scrollTop = was.get(p);
       }
     });
+    if (cur) track.style.setProperty('height', (cur.offsetHeight + 14) + 'px', 'important');
   };
   let fitT = 0;
   const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fit, 250); };
@@ -10349,6 +10350,8 @@ function sideways() {
     const i = ps.indexOf(cur);
     all.forEach(c => { if (c === cur) c.dataset.kdsSideCur = '1'; else delete c.dataset.kdsSideCur; });
     const n = cur && !cur.dataset.kdsSideEnd ? postNum(cur) : 0;
+    // (2.75) the row is as tall as the card on screen (taller neighbours are cut), so the lower bar sits right under it
+    if (cur) track.style.setProperty('height', (cur.offsetHeight + 14) + 'px', 'important');
     qa('.t').forEach(e => { e.textContent = cur && cur.dataset.kdsSideEnd ? (cur.dataset.kdsSideEnd === 'next' ? (nextUrl ? 'Next page' : 'The end, for now') : 'Page before')
       : 'Post ' + (i + 1) + ' of ' + ps.length + (n ? ' · #' + n : ''); });
     qa('.s').forEach(e => { e.textContent = 'Page ' + page + ' of ' + pages; });
@@ -10437,6 +10440,24 @@ function sideways() {
   setTimeout(() => { if (Math.abs(host.getBoundingClientRect().top - 4) < 40 || h) toTop(); }, 900);
   sideInfo = { track, host };
 }
+// (2.75) the forum's own JS fills each post's button row (Quote, Like...) after the page is read, and it can't find posts that
+// have been moved into the row: wait until the buttons are in (up to 6s), and posts still without any get my ❝ Quote / ↻ Like
+function sideWhenReady() {
+  if (!sideOn() || !/^t\d+$/.test(threadId || '')) return;
+  const t0 = Date.now();
+  const filled = () => [...document.querySelectorAll('div.post[id^="p_"] .postcontent_footer')].some(f => [...f.children].some(c => !c.dataset.kdsLivebtn));
+  const tryIt = () => { if (filled() || Date.now() - t0 > 6000) { sideways(); setTimeout(sideButtons, 3000); setTimeout(sideButtons, 9000); } else setTimeout(tryIt, 200); };
+  tryIt();
+}
+function sideButtons() {
+  document.querySelectorAll('[data-kds-side=track] > div.post[id^="p_"]').forEach(post => {
+    const f = post.querySelector('.postcontent_footer');
+    if (!f) return;
+    const own = [...f.children].filter(c => !c.dataset.kdsLivebtn);
+    if (own.length) f.querySelectorAll('[data-kds-livebtn]').forEach(b => b.remove());   // the forum got there after all
+    else liveButtons(post);
+  });
+}
 let sideBtn = null;
 const sideLabel = () => { if (sideBtn) setLabel(sideBtn, sideOn() ? '⇅ Down' : '⇆ Sideways'); };
 function sideToggle() {
@@ -10447,7 +10468,7 @@ function sideToggle() {
   bar.style.display = 'none';
   toggle.textContent = '☰';
   if (fabHost) toggle.append(fabHost);
-  if (/^t\d+$/.test(threadId || '')) sideways();
+  if (/^t\d+$/.test(threadId || '')) { sideways(); setTimeout(sideButtons, 3000); }
   else alert('Threads will now open sideways: one post at a time, swipe for the next. Tap ⇅ Down (or this button again) to go back.');
 }
 
@@ -12318,7 +12339,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.74</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.75</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -14357,7 +14378,7 @@ onlyApply();
 catchUp();
 livePosts();
 swipePages();
-sideways();
+sideWhenReady();
 setTimeout(tvCheck, 6000);
 setInterval(tvCheck, 10 * 6e4);
 dimPics();
