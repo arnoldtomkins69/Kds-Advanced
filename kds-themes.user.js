@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.75
+// @version      2.76
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -10193,12 +10193,12 @@ function sideways() {
     st.id = 'kds-side-css';
     st.textContent = `
       [data-kds-side=track] { display:flex !important; flex-wrap:nowrap !important; align-items:flex-start !important; position:relative !important;
-        overflow-x:auto !important; overflow-y:hidden !important; scroll-snap-type:x mandatory; gap:10px; box-sizing:border-box !important;
-        padding:4px 22px 10px !important; margin:0 !important; width:auto !important; max-width:100% !important; min-width:0 !important;
+        overflow-x:auto !important; overflow-y:hidden !important; scroll-snap-type:x mandatory; gap:6px; box-sizing:border-box !important;
+        padding:4px 14px 10px !important; margin:0 !important; width:auto !important; max-width:100% !important; min-width:0 !important;
         scrollbar-width:none; overscroll-behavior-x:contain; float:none !important; transition:height .2s; }
       [data-kds-side=track]::-webkit-scrollbar { display:none; }
       [data-kds-side=track] > :not(div.post[id^="p_"]):not([data-kds-side-end]) { display:none !important; }
-      [data-kds-side=track] > div.post[id^="p_"] { flex:0 0 calc(100% - 44px) !important; width:auto !important; max-width:none !important;
+      [data-kds-side=track] > div.post[id^="p_"] { flex:0 0 calc(100% - 28px) !important; width:auto !important; max-width:none !important;
         min-width:0 !important; height:auto !important; max-height:none !important; min-height:0 !important;
         overflow:hidden !important; scroll-snap-align:center; scroll-snap-stop:always;
         margin:0 !important; box-sizing:border-box !important; float:none !important; transition:opacity .2s;
@@ -10206,7 +10206,17 @@ function sideways() {
       [data-kds-side=track] > div.post[id^="p_"]:not([data-kds-side-cur]) { opacity:.5; }
       [data-kds-side=track] > div.post[data-kds-side-over] { max-height:var(--kds-side-h) !important; overflow-y:auto !important; }
       [data-kds-side-scroll] { overflow-y:auto !important; overflow-x:hidden !important; overscroll-behavior-y:contain; }
-      [data-kds-side-end] { flex:0 0 calc(100% - 44px); height:min(320px, var(--kds-side-h)); scroll-snap-align:center; box-sizing:border-box;
+      [data-kds-side-scroll][data-kds-side-more] { -webkit-mask-image:linear-gradient(#000 calc(100% - 44px), transparent) !important;
+        mask-image:linear-gradient(#000 calc(100% - 44px), transparent) !important; }
+      [data-kds-side=track] > div.post[id^="p_"] { position:relative !important; }
+      [data-kds-side-hint] { position:absolute; z-index:4; left:50%; transform:translateX(-50%); padding:3px 12px; border-radius:12px; white-space:nowrap;
+        font:bold 12px sans-serif; cursor:pointer; box-shadow:0 1px 5px rgba(0,0,0,.3); -webkit-tap-highlight-color:transparent; }
+      /* (2.76) quotes folded to a few lines so the reply gets the room; tap one to open it */
+      [data-kds-side=track] .content blockquote:not([data-kds-side-qopen]) { max-height:6.2em !important; overflow:hidden !important;
+        -webkit-mask-image:linear-gradient(#000 60%, transparent) !important; mask-image:linear-gradient(#000 60%, transparent) !important;
+        cursor:pointer; }
+      [data-kds-side=track] .content blockquote:not([data-kds-side-qopen]) blockquote { display:none !important; }
+      [data-kds-side-end] { flex:0 0 calc(100% - 28px); height:min(320px, var(--kds-side-h)); scroll-snap-align:center; box-sizing:border-box;
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:20px;
         border-radius:var(--kds-side-rad); font:15px/1.4 sans-serif; }
     `;
@@ -10319,7 +10329,9 @@ function sideways() {
     const ps = postsNow().map(p => [p, scrollerOf(p)]);
     const was = new Map();
     ps.forEach(([p, sc]) => {
-      if (sc && sc.dataset.kdsSideScroll) { was.set(sc, sc.scrollTop); sc.style.removeProperty('max-height'); delete sc.dataset.kdsSideScroll; }
+      if (sc && sc.dataset.kdsSideScroll) { was.set(sc, sc.scrollTop); sc.style.removeProperty('max-height'); delete sc.dataset.kdsSideScroll; delete sc.dataset.kdsSideMore; }
+      const hint = p.querySelector('[data-kds-side-hint]');
+      if (hint) hint.style.display = 'none';
       if (p.dataset.kdsSideOver) { was.set(p, p.scrollTop); delete p.dataset.kdsSideOver; }
     });
     const read = ps.map(([p, sc]) => [p, sc, p.offsetHeight, sc ? sc.offsetHeight : 0]);
@@ -10335,8 +10347,45 @@ function sideways() {
         if (was.has(p)) p.scrollTop = was.get(p);
       }
     });
-    if (cur) track.style.setProperty('height', (cur.offsetHeight + 14) + 'px', 'important');
+    // (2.76) the row keeps one height (its tallest card, at most the limit), so the bars don't move while going along
+    const tallest = Math.max(0, ...postsNow().map(p => p.offsetHeight));
+    track.style.setProperty('height', (Math.min(maxH, tallest || maxH) + 14) + 'px', 'important');
+    more();
   };
+  // a post that carries on below: its words fade out at the foot with "▼ More" (tap: down a screenful); gone at the end
+  const more = () => {
+    postsNow().forEach(p => {
+      const sc = p.querySelector('[data-kds-side-scroll]');
+      let hint = p.querySelector('[data-kds-side-hint]');
+      if (!sc) { if (hint) hint.remove(); return; }
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.dataset.kdsSideHint = '1';
+        hint.textContent = '▼ More';
+        Object.assign(hint.style, { background: pal.acc, color: pal.onacc });
+        hint.addEventListener('click', e => { e.stopPropagation(); sc.scrollBy({ top: sc.clientHeight * 0.8, behavior: 'smooth' }); });
+        p.appendChild(hint);
+      }
+      if (!sc.dataset.kdsSideWatch) {
+        sc.dataset.kdsSideWatch = '1';
+        sc.addEventListener('scroll', () => more1(sc, hint), { passive: true });
+      }
+      more1(sc, hint);
+    });
+  };
+  const more1 = (sc, hint) => {
+    const left = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 6;
+    if (left) sc.dataset.kdsSideMore = '1'; else delete sc.dataset.kdsSideMore;
+    hint.style.display = left ? '' : 'none';
+    // on the words' foot, in the card (the forum's flex layouts would put a sibling anywhere)
+    if (left) { const p = hint.parentElement; hint.style.top = (sc.getBoundingClientRect().bottom - p.getBoundingClientRect().top + p.scrollTop - 30) + 'px'; }
+  };
+  track.addEventListener('click', e => {
+    const bq = e.target.closest && e.target.closest('.content blockquote');
+    if (!bq || e.target.closest('a, button, img, video, iframe') || bq.parentElement.closest('blockquote')) return;
+    if (bq.dataset.kdsSideQopen) delete bq.dataset.kdsSideQopen; else bq.dataset.kdsSideQopen = '1';
+    fitSoon();
+  });
   let fitT = 0;
   const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fit, 250); };
   track.addEventListener('load', fitSoon, true);     // pictures arriving make posts taller
@@ -10350,8 +10399,6 @@ function sideways() {
     const i = ps.indexOf(cur);
     all.forEach(c => { if (c === cur) c.dataset.kdsSideCur = '1'; else delete c.dataset.kdsSideCur; });
     const n = cur && !cur.dataset.kdsSideEnd ? postNum(cur) : 0;
-    // (2.75) the row is as tall as the card on screen (taller neighbours are cut), so the lower bar sits right under it
-    if (cur) track.style.setProperty('height', (cur.offsetHeight + 14) + 'px', 'important');
     qa('.t').forEach(e => { e.textContent = cur && cur.dataset.kdsSideEnd ? (cur.dataset.kdsSideEnd === 'next' ? (nextUrl ? 'Next page' : 'The end, for now') : 'Page before')
       : 'Post ' + (i + 1) + ' of ' + ps.length + (n ? ' · #' + n : ''); });
     qa('.s').forEach(e => { e.textContent = 'Page ' + page + ' of ' + pages; });
@@ -12339,7 +12386,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.75</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.76</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -14454,6 +14501,12 @@ fixes.textContent = `
     overflow-wrap:anywhere !important; max-width:100% !important; height:auto !important; max-height:none !important;
     -webkit-line-clamp:unset !important; }
   h2.topic-title a, h2.topic-title span:not([data-kds-spoil]) { display:inline !important; overflow:visible !important; }
+  /* (2.76, the user: "no one really cares") a post's edit notice is just its "Last edited by ..." line: no box, no
+     "Show full history" (it showed nothing), its empty history box hidden */
+  .post .post-edit-history-notice { border:0 !important; background:none !important; box-shadow:none !important;
+    padding:2px 0 !important; margin:4px 0 !important; font-size:.85em !important; line-height:1.35 !important; opacity:.75; }
+  .post .post-edit-history-notice .history-toggle, .post .post-edit-history-notice > br,
+  .post .post-edit-history-notice:empty { display:none !important; }
 `;
 // the forum's top bar (logo, search, account picture) can go: the banner takes you home,
 // the search is in each forum, and ☰ has an Account button for the forum's account panel
