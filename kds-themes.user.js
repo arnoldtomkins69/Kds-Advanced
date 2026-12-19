@@ -8054,7 +8054,7 @@ async function playerThread() {
 // with their pictures (players/<slug>.webp, else the number), this season's Apps and Goals (keepers: Apps and Saves) over every
 // competition, and "💬 Thread" when his thread is known (kdsPlayerThreads); tap a player -> openPlayer.
 // (2.71) still on ESPN's squad lists but away from the club (the user: Kenny at Preston, Balikwisha on loan at Gent): left off the list
-const playersAway = ['johnny-kenny', 'michel-ange-balikwisha'];
+const playersAway = ['johnny-kenny', 'michel-ange-balikwisha', 'reo-hatate'];
 async function openPlayers() {
   document.querySelectorAll('kds-players').forEach(x => x.remove());
   const host = document.createElement('kds-players');
@@ -14137,6 +14137,12 @@ fixes.textContent = `
   #navbar_home .logo-pic-box, #navbar_home .logo-pic-box.showTTIDForums-bg { border:0 !important;
     box-shadow:none !important; background-color:transparent !important; }
   #navbar_home .logo-pic-box .topbar-switcher-chevron { display:none !important; }
+  /* (2.71, the user's screenshot) a long thread title stayed on one line under the bell and pin: it wraps inside the room
+     left for them (the title bar keeps padding-right for the buttons; its words and link may not run past it) */
+  h2.topic-title, h2.topic-title a, h2.topic-title span { white-space:normal !important; text-overflow:clip !important;
+    overflow-wrap:anywhere !important; max-width:100% !important; height:auto !important; max-height:none !important;
+    -webkit-line-clamp:unset !important; }
+  h2.topic-title a, h2.topic-title span:not([data-kds-spoil]) { display:inline !important; overflow:visible !important; }
 `;
 // the forum's top bar (logo, search, account picture) can go: the banner takes you home,
 // the search is in each forum, and ☰ has an Account button for the forum's account panel

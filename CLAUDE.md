@@ -308,7 +308,9 @@ Current version: 2.71. I use Violentmonkey on an Android phone, sometimes with t
   sessionStorage kdsPlayerFind; search results' markup not seen, a.topictitle assumed)); the player card shows "💬 His thread ›"
   or "Search for his thread ›". ☰ "☘️ Players" (Celtic group, openPlayers / kds-players): squad by position and number with
   pictures, apps / goals / assists (keepers saves), "💬 Thread" chip, tap -> openPlayer.
-  2.71: playersAway (slugs) left off ☘️ Players: johnny-kenny (Preston), michel-ange-balikwisha (on loan at Gent); ESPN still lists them.
+  2.71: playersAway (slugs) left off ☘️ Players: johnny-kenny (Preston), michel-ange-balikwisha (on loan at Gent), reo-hatate (left);
+  ESPN still lists them. Thread titles forced to wrap (fixes block: h2.topic-title and its a / spans white-space normal, no clamp):
+  the user's phone showed a one-line title running under the bell and pin (cause not seen; reproduced with a forced nowrap, scratch mnw).
 - League tables (2.28, tableGet / tableEl / openTable): ☰ "📊 Table" (hideable) opens a board like the scoreboard (kds-table, shadow
   DOM, dark, max 560px): season title, chips Premiership + the European competition Celtic are in (each of uefa.champions /
   uefa.europa / uefa.europa.conf asked; chip added if Celtic found; last pick in localStorage kdsTablePick), "Celtic 2nd · 40 pts ·
@@ -1150,4 +1152,4 @@ put round a name (".Celtic.", hidden on their own highlight colour) stripped fro
   GitHub job collects them), most watched this week, NEW count on the ☰ button.
 2.69: player threads get the player's picture and this season's numbers under the title (tap for the full card).
 2.70: MOTM nicknames and part-counted votes (unrecognised names listed in red), scoreboard − to make it small, "His thread" on player cards, ☰ ☘️ Players.
-2.71: Johnny Kenny (Preston) and Michel-Ange Balikwisha (on loan at Gent) left off ☘️ Players.
+2.71: Johnny Kenny, Michel-Ange Balikwisha and Reo Hatate left off ☘️ Players; long thread titles wrap instead of running under the bell and pin.
