@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.67
+// @version      2.68
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -8293,6 +8293,155 @@ async function openNews() {
   newsLabel();
 }
 
+// ---------- Celtic videos (2.68) ----------
+// ☰ "🎬 Videos": kds-videos, a board like 📰 News, with the latest YouTube videos of Celtic FC, A Celtic State of Mind, The Huddle
+// Breakdown, Ryan118 and The Cynic. YouTube's own feeds can't be read from the forum's page (no CORS), so a GitHub job in this
+// repository (tools/videos.js, .github/workflows/videos.yml, every hour) reads each channel's feed and writes videos.json to the
+// feeds branch: {at, channels [{key, name, title, url, ok}], videos [{id, title, at, views, short, ch}]} (raw.githubusercontent.com,
+// CORS *). Kept 10 min in sessionStorage kdsVideos; the newest video time seen in localStorage kdsVideoSeen; every 30 min a look
+// (kdsVideoMeta {at, ts[]}) for "🎬 Videos (3)" on the ☰ button. Tabs Latest / Most watched (last 7 days by views) + a chip per
+// channel, "Hide Shorts" (localStorage kdsVideoPick {tab, shorts}). Tap opens YouTube in a new tab. Thumbnails from i.ytimg.com
+// (may hold blue: the user's choice). Spoiler mode: highlights / score titles get their thumbnail blurred, the score masked.
+const videosUrl = 'https://raw.githubusercontent.com/arnoldtomkins69/Kds-Advanced/refs/heads/feeds/videos.json';
+let videosBtn = null;
+async function videosGet(fresh) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem('kdsVideos') || 'null');
+    if (!fresh && kept && Date.now() - kept.at < 10 * 6e4) return kept.d;
+  } catch (e) { /* none */ }
+  try {
+    const r = await fetch(videosUrl, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d || !Array.isArray(d.videos)) return null;
+    try { sessionStorage.setItem('kdsVideos', JSON.stringify({ at: Date.now(), d })); } catch (e) { /* full */ }
+    save('kdsVideoMeta', { at: Date.now(), ts: d.videos.map(v => v.at) });
+    if (load('kdsVideoSeen', 0) === 0 && d.videos.length) save('kdsVideoSeen', Math.max(...d.videos.map(v => v.at)));
+    videosLabel();
+    return d;
+  } catch (e) { return null; }
+}
+function videosLabel() {
+  if (!videosBtn) return;
+  const meta = load('kdsVideoMeta', null), seen = load('kdsVideoSeen', 0);
+  const n = meta && seen ? meta.ts.filter(t => t > seen).length : 0;
+  setLabel(videosBtn, '🎬 Videos' + (n ? ' (' + n + ')' : ''));
+}
+function videosPoll() {
+  const meta = load('kdsVideoMeta', null);
+  if (cfg.hidden.includes('🎬 Videos') || document.hidden || (meta && Date.now() - meta.at < 30 * 6e4)) { videosLabel(); return; }
+  videosGet(true);
+}
+const videoViews = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, '') + 'M views'
+  : n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, '') + 'K views' : n ? n + ' views' : '';
+async function openVideos() {
+  document.querySelectorAll('kds-videos').forEach(x => x.remove());
+  const host = document.createElement('kds-videos');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  queueMicrotask(() => spoilWatch(root));
+  root.innerHTML = `<style>
+    .back { position:fixed; inset:0; z-index:1000000; overflow:auto; background:#000c; padding:12px; box-sizing:border-box; }
+    .board { max-width:560px; margin:0 auto; border:3px solid var(--k-acc); border-radius:var(--k-rad); overflow:hidden; background:var(--k-bg);
+      font-family:sans-serif; color:var(--k-strong); -webkit-text-fill-color:currentColor; }
+    .hoops { height:10px; background:repeating-linear-gradient(90deg, var(--k-hoopA) 0 24px, var(--k-hoopB) 24px 48px); }
+    .head { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 4px; }
+    .title { font:bold 13px sans-serif; letter-spacing:2px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); text-transform:uppercase; }
+    .x { background:none; border:0; color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); font-size:20px; cursor:pointer; padding:0 4px; }
+    .chips { display:flex; flex-wrap:wrap; gap:5px; padding:4px 10px 6px; }
+    .chip { border:0; border-radius:calc(var(--k-rad) + 2px); padding:4px 10px; font:bold 11px sans-serif; background:var(--k-chip); color:var(--k-soft);
+      -webkit-text-fill-color:var(--k-soft); cursor:pointer; }
+    .chip.on { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); }
+    .opts { display:flex; justify-content:space-between; align-items:center; padding:0 12px 4px; font-size:11px; color:var(--k-muted);
+      -webkit-text-fill-color:var(--k-muted); }
+    .opts label { display:flex; gap:4px; align-items:center; cursor:pointer; }
+    .opts input { accent-color:var(--k-acc); margin:0; }
+    .body { padding:0 10px 10px; min-height:80px; }
+    .msg { text-align:center; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); font-size:12px; padding:20px 0; }
+    .it { display:flex; gap:10px; padding:8px 2px; border-top:1px solid var(--k-line); cursor:pointer; text-decoration:none; }
+    .it:first-child { border-top:0; }
+    .th { position:relative; flex:0 0 136px; height:76px; border-radius:calc(var(--k-rad) / 2); overflow:hidden; background:var(--k-chip); }
+    .th img { width:100%; height:100%; object-fit:cover; display:block; }
+    .th.blur img { filter:blur(10px); transform:scale(1.15); }
+    .th .short { position:absolute; left:4px; bottom:4px; }
+    .tx { min-width:0; flex:1; }
+    .hl { font:bold 13px/1.3 sans-serif; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); overflow:hidden;
+      display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; word-break:break-word; }
+    .ch { font-size:11px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); margin-top:3px; }
+    .tm { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:2px; }
+    .tag { font:bold 9px sans-serif; letter-spacing:.5px; text-transform:uppercase; padding:1px 5px; border-radius:3px; background:var(--k-chip);
+      color:var(--k-soft); -webkit-text-fill-color:var(--k-soft); }
+    .th .tag { background:#000b; color:#fff; -webkit-text-fill-color:#fff; }
+    .tag.new { background:var(--k-acc); color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); }
+    .rank { font:bold 12px sans-serif; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); flex:0 0 16px; align-self:center; text-align:center; }
+    .foot { text-align:center; padding:8px 10px 12px; font-size:12px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); }
+    .foot a { color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); }
+  </style><div class="back"><div class="board"><div class="hoops"></div>
+    <div class="head"><span class="title">Celtic videos</span><button class="x" title="Close">✕</button></div>
+    <div class="chips"></div><div class="opts"></div>
+    <div class="body"><div class="msg">Loading…</div></div>
+    <div class="foot"></div><div class="hoops"></div></div></div>`;
+  const q = sel => root.querySelector(sel);
+  q('.x').onclick = () => host.remove();
+  q('.back').addEventListener('click', e => { if (e.target === q('.back')) host.remove(); });
+  document.body.appendChild(host);
+  const d = await videosGet(false);
+  if (!host.isConnected) return;
+  const body = q('.body');
+  if (!d || !d.videos.length) { body.innerHTML = '<div class="msg">The videos couldn\u2019t be loaded. Try again in a minute.</div>'; return; }
+  const seen = load('kdsVideoSeen', 0);
+  const pick = Object.assign({ tab: 'all', shorts: true }, load('kdsVideoPick', {}));
+  const chans = (d.channels || []).filter(c => d.videos.some(v => v.ch === c.key));
+  if (pick.tab !== 'all' && pick.tab !== 'top' && !chans.some(c => c.key === pick.tab)) pick.tab = 'all';
+  const chName = k => { const c = (d.channels || []).find(c => c.key === k); return c ? c.name : ''; };
+  const ago = t => { const m = Math.round((Date.now() - t) / 6e4);
+    return !t ? '' : m < 60 ? Math.max(1, m) + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : m < 10080 ? Math.round(m / 1440) + 'd ago'
+      : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  const spoil = spoilOn();
+  const risky = t => /highlight|\d\s*-\s*\d|full[ -]?time|goals?\b|reaction|result|won|beat|draw|defeat/i.test(t);
+  const draw = () => {
+    const chips = q('.chips');
+    chips.textContent = '';
+    [['all', 'Latest'], ['top', 'Most watched'], ...chans.map(c => [c.key, c.name])].forEach(([k, label]) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (pick.tab === k ? ' on' : '');
+      b.textContent = label;
+      b.onclick = () => { pick.tab = k; save('kdsVideoPick', pick); draw(); };
+      chips.append(b);
+    });
+    let list = d.videos.filter(v => pick.shorts || !v.short);
+    if (pick.tab === 'top') list = list.filter(v => Date.now() - v.at < 7 * 864e5).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 25);
+    else if (pick.tab !== 'all') list = list.filter(v => v.ch === pick.tab);
+    else list = list.slice(0, 40);
+    const c = chans.find(c => c.key === pick.tab);
+    q('.opts').innerHTML = `<span>${pick.tab === 'top' ? 'Most viewed in the last 7 days' : c ? moreEsc(c.title || c.name) : 'Newest from every channel'}</span>` +
+      `<label><input type="checkbox"${pick.shorts ? ' checked' : ''}> Shorts</label>`;
+    q('.opts input').onchange = e => { pick.shorts = e.target.checked; save('kdsVideoPick', pick); draw(); };
+    body.textContent = '';
+    if (!list.length) { body.innerHTML = '<div class="msg">No videos here yet.</div>'; }
+    list.forEach((v, i) => {
+      const a = document.createElement('a');
+      a.className = 'it';
+      a.href = v.short ? 'https://www.youtube.com/shorts/' + v.id : 'https://www.youtube.com/watch?v=' + v.id;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const blur = spoil && risky(v.title);
+      a.innerHTML = (pick.tab === 'top' ? `<span class="rank">${i + 1}</span>` : '') +
+        `<span class="th${blur ? ' blur' : ''}"><img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg">` +
+        (v.short ? '<span class="tag short">Short</span>' : '') + '</span>' +
+        `<span class="tx"><span class="hl">${moreEsc(swapText(v.title))}</span>` +
+        (pick.tab === 'all' || pick.tab === 'top' ? `<div class="ch">${moreEsc(chName(v.ch))}</div>` : '') +
+        `<div class="tm">${ago(v.at)}${v.views ? ' · ' + videoViews(v.views) : ''}${v.at > seen ? '<span class="tag new">New</span>' : ''}</div></span>`;
+      a.querySelector('img').onerror = e => { e.target.style.visibility = 'hidden'; };
+      body.append(a);
+    });
+    q('.foot').innerHTML = `Updated ${ago(d.at)}` + (c ? ` · <a href="${moreEsc(c.url)}" target="_blank" rel="noopener">Open the channel ›</a>` : '');
+  };
+  draw();
+  save('kdsVideoSeen', Math.max(seen, ...d.videos.map(v => v.at)));
+  videosLabel();
+}
+
 // ---------- My player ratings (2.51) ----------
 // after full time on the scoreboard's ▾ panel (Celtic's game), "✎ Rate the players" opens kds-rate: Celtic's players who played
 // (starters, then subs who came on), each − 6.5 + (1 to 10 in halves; the first tap gives 6), "avg 7.2 (4)" from my other games.
@@ -11581,7 +11730,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.67</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.68</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -13276,6 +13425,7 @@ const barButtons = [
   ['⚽ Fixtures', makeTile('⚽ Fixtures', openCeltic)],
   ['💬 Mentions', mentionsBtn = makeTile('💬 Mentions', openMentions)],
   ['📰 News', newsBtn = makeTile('📰 News', openNews)],
+  ['🎬 Videos', videosBtn = makeTile('🎬 Videos', openVideos)],
   ['🔥 Busy', makeTile('🔥 Busy', openBusy)],
   ['🤐 Spoilers', makeTile(spoilOn() ? '🤐 Scores off' : '🤐 Hide scores', () => {
     if (spoilOn()) spoilAsk();
@@ -13299,7 +13449,7 @@ themeBtn.className = 'f';
     body.append(h, g);
   };
   group('Getting about', ['◀️ Prev', 'Next ▶️', '⏬ Latest post', '⬆️ Top', '🔎 Find', '🎞️ Pictures']);
-  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🔥 Busy', '🤐 Spoilers']);
+  group('Celtic', ['⚽ Fixtures', '📊 Table', '📰 News', '🎬 Videos', '🔥 Busy', '🤐 Spoilers']);
   group('Mine', ['🔖 Bookmarks', '📍 Pinned', '💬 Mentions', '👤 Account']);
   group('Shortcuts', pages.map(([label]) => label), cfg.links.map(link => makeTile('📌 ' + link.name, goTo(link.url), 'c')), 'chips');
   const settingsBtn = makeTile('⚙️ Settings', openSettings, 'f set');
@@ -13624,7 +13774,7 @@ warmApply();
 setInterval(() => warmApply(), 60000);
 setTimeout(watchCheck, 10000);
 setInterval(watchCheck, 3 * 6e4);
-setTimeout(newsPoll, 7000);
+setTimeout(newsPoll, 7000); setTimeout(videosPoll, 9000); setInterval(videosPoll, 10 * 6e4);
 setInterval(newsPoll, 10 * 6e4);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { warmApply(); watchCheck(); } });
 mentionsCount();

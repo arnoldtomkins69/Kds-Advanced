@@ -7,6 +7,15 @@ module.exports = (r, u) => {
     // (2.65) the user's own crests, hosted in this repository's crests/ folder: served from the checkout, so they work before they're on main
     { const m = u.hostname === 'raw.githubusercontent.com' && u.pathname.match(/\/((?:crests|game-faces|f1-logos)\/[\w-]+\.webp)$/);
       if (m) { const f = __dirname + '/../' + m[1]; return fs.existsSync(f) ? r.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' }); } }
+    // (2.68) ☰ 🎬 Videos: the GitHub job's videos.json (feeds branch), saved in Kds-Test-Pages/yt/videos.json; thumbnails (i.ytimg.com,
+    // blocked here) as grey 16:9 pictures with the video id's first letter
+    if (u.hostname === 'raw.githubusercontent.com' && /\/feeds\/videos\.json$/.test(u.pathname)) {
+      const f = (process.env.YT_FILE || '/home/user/kds-test-pages/yt/videos.json');
+      return r.fulfill({ contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: fs.existsSync(f) ? fs.readFileSync(f) : '{}' });
+    }
+    if (u.hostname === 'i.ytimg.com') { const id = (u.pathname.split('/')[2] || '?');
+      return r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#6a6a6a"/>' +
+        '<text x="160" y="110" font-size="70" text-anchor="middle" fill="#ddd" font-family="sans-serif">' + id[0].replace(/[<&]/g, '') + '</text></svg>' }); }
     // forum smilies (groups.tapatalk-cdn.com is blocked here): a stand-in orange carrot so the layout can be seen
     if (u.hostname === 'groups.tapatalk-cdn.com' && !/\/s\d\.gif$/.test(u.pathname)) return r.fulfill({ contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M4 17 L14 5 L16 7 Z" fill="#f08a1c"/><path d="M14 5 l2-3 M15 6 l4-1 M14 5 l3 0" stroke="#3a3" stroke-width="1.6"/></svg>' });
