@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kerrydale Street themes
 // @namespace    kds-themes
-// @version      2.68
+// @version      2.69
 // @description  Themes, taskbar, filters and scoreboard for Kerrydale Street
 // @match        https://kerrydalestreet.co.uk/*
 // @match        https://www.kerrydalestreet.co.uk/*
@@ -219,6 +219,7 @@ const cfg = Object.assign({
   goalMarkers: true,    // (2.43) bars between posts in Celtic match threads where goals went in (ESPN's timed events)
   quoteBit: true,       // (2.43) select words in a post -> "Quote this" puts just them in Fast Reply
   predict: true,        // (2.43) my score predictions for Celtic's games and how they went
+  playerThreads: true,  // (2.69) stats card (and picture) under a player thread's title
   motm: true,           // (2.44) man of the match: vote picker and this game's tally in MOTM threads
   fabScore: true,       // (2.46) countdown to Celtic's next game / its live score beside the ☰ button
   viewer: true,         // (2.47) tap a picture in a post: full screen, pinch to zoom, swipe for the next
@@ -7791,6 +7792,7 @@ async function openPlayer(pid, name, game) {
     if (bio.length) { const b = document.createElement('div'); b.className = 'bio'; b.innerHTML = bio.map(([k, v]) => `<span>${k} <b>${moreEsc(v)}</b></span>`).join(''); rest.append(b); }
   }
   if (!q('.no').textContent) q('.no').style.display = 'none';
+  playerPic(q('.no'), (me && me.name) || name);
   if (game) {
     const g = document.createElement('div');
     g.className = 'game';
@@ -7825,6 +7827,80 @@ async function openPlayer(pid, name, game) {
     rest.insertAdjacentHTML('beforeend', `<div class="hd">My ratings</div><div class="game"><b>${avg.toFixed(1)}</b> average over ${rated.length} game${rated.length === 1 ? '' : 's'}` +
       '<br>' + rated.slice(0, 6).map(g => `${moreEsc(swapText(g.opp ? 'v ' + g.opp : ''))} <b>${g.r[pid].v}</b>`).join(' · ') + '</div>');
   }
+}
+
+// ---------- Player threads (2.69) ----------
+// The Celtic forum's player threads start with the player's name ("Callum McGregor || He's done.", "Kasper Høgh:  not a target
+// man ."): the part before "||" / ":" / ";" is matched (accents, hyphens and case ignored: "Yang Hyun Jun" = Yang Hyun-Jun,
+// "Oliver Sorensen" = Sørensen) against the squad lists (celticSquad, every competition in Celtic's results). A match gets
+// kds-pthread under the title: his picture (players/<slug>.webp in this repository, e.g. players/callum-mcgregor.webp; the shirt
+// number if there's none), name, position · age · nationality, this season's Apps / Goals / Assists / Shots (keepers Apps / Saves /
+// Conceded / Shots faced), all competitions added up; tap -> the full player card (openPlayer, which shows the
+// picture too). Not in match / MOTM threads. Setting playerThreads.
+const playerSlug = name => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/gi, 'o').replace(/æ/gi, 'ae')
+  .replace(/ß/g, 'ss').replace(/ł/gi, 'l').toLowerCase().replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const playerPicUrl = name => ghFile('players/' + playerSlug(name) + '.webp');
+// a picture in place of the number circle once (and only if) it loads
+function playerPic(box, name) {
+  const img = new Image();
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  img.onload = () => { box.textContent = ''; box.style.display = ''; box.style.background = 'var(--k-card)'; box.style.overflow = 'hidden';
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:50% 15%;display:block'; box.append(img); };
+  img.src = playerPicUrl(name);
+}
+async function celticSeason() {
+  const res = await celticSched('res', false);
+  const order = l => { const i = celticComps.findIndex(([re]) => re.test(l)); return i < 0 ? 99 : i; };
+  const leagues = res ? [...new Set(res.games.filter(g => g.state === 'post' && !/friendly/.test(g.league)).map(g => g.league))].filter(Boolean)
+    .sort((a, b) => order(a) - order(b)) : ['sco.1'];
+  const lists = (await Promise.all(leagues.map(l => celticSquad(l).catch(() => null)))).filter(Boolean);
+  return { res, lists };
+}
+async function playerThread() {
+  if (!cfg.playerThreads || !threadId) return;
+  const heading = document.querySelector('h2.topic-title');
+  if (!heading) return;
+  const crumbs = [...document.querySelectorAll('.crumb[data-forum-id]')].map(c => c.dataset.forumId);
+  if (crumbs.length && !crumbs.includes('5')) return;
+  const title = heading.getAttribute('data-kds-title') || heading.textContent;
+  if (motmTitle.test(title) || matchTitle.test(asMatch(title)) || /pre-?match/i.test(title)) return;
+  const head = playerSlug(title.split(/\|\||[:;]/)[0]);
+  if (!head || head.split('-').length < 2) return;
+  const { res, lists } = await celticSeason();
+  const all = lists.flatMap(t => t.players || []);
+  const me = all.find(p => playerSlug(p.name) === head) || all.find(p => head.startsWith(playerSlug(p.name) + '-'));
+  if (!me || document.querySelector('kds-pthread')) return;
+  const mine = all.filter(p => String(p.id) === String(me.id));
+  const tot = {};
+  ['apps', 'g', 'a', 'sh', 'sv', 'gc', 'sf'].forEach(k => { tot[k] = mine.reduce((n, p) => n + (p[k] || 0), 0); });
+  const info = mine.find(p => p.age || p.posName) || me;
+  const gk = me.pos === 'G';
+  const big = gk ? [['apps', 'Apps'], ['sv', 'Saves'], ['gc', 'Conceded'], ['sf', 'Shots faced']] : [['apps', 'Apps'], ['g', 'Goals'], ['a', 'Assists'], ['sh', 'Shots']];
+  const host = document.createElement('kds-pthread');
+  boardPaint(host);
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .c { display:flex; gap:10px; align-items:center; margin:6px 0 8px; padding:8px 10px; background:var(--k-bg); border:2px solid var(--k-acc);
+      border-radius:var(--k-rad); font-family:sans-serif; color:var(--k-body); -webkit-text-fill-color:var(--k-body); cursor:pointer; max-width:560px; box-sizing:border-box; }
+    .pic { flex:0 0 58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--k-acc);
+      color:var(--k-onacc); -webkit-text-fill-color:var(--k-onacc); font:bold 22px sans-serif; }
+    .w { flex:1; min-width:0; }
+    .nm { font:bold 15px sans-serif; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .ps { font-size:11px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); margin-top:1px; }
+    .big { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin-top:6px; }
+    .big div { background:var(--k-card); border:1px solid var(--k-edge); border-radius:6px; text-align:center; padding:3px 1px; }
+    .big b { display:block; font:bold 16px sans-serif; color:var(--k-strong); -webkit-text-fill-color:var(--k-strong); }
+    .big span { font-size:9px; color:var(--k-muted); -webkit-text-fill-color:var(--k-muted); text-transform:uppercase; letter-spacing:.4px; }
+    .go { font-size:10px; color:var(--k-hi); -webkit-text-fill-color:var(--k-hi); margin-top:4px; }
+  </style><div class="c"><div class="pic">${moreEsc(me.no || '')}</div><div class="w">
+    <div class="nm">${moreEsc(swapText(me.name))}</div>
+    <div class="ps">${moreEsc([info.posName, me.no && '#' + me.no, info.age && 'Age ' + info.age, info.nat].filter(Boolean).join(' · '))}</div>
+    <div class="big">${big.map(([k, t]) => `<div><b>${tot[k]}</b><span>${t}</span></div>`).join('')}</div>
+    <div class="go">${moreEsc((((res && res.season) || '').match(/\d{4}-\d{2}/) || [''])[0] + ' season, all competitions · tap for the full card ›').trim()}</div></div></div>`;
+  playerPic(root.querySelector('.pic'), me.name);
+  root.querySelector('.c').onclick = () => openPlayer(me.id, me.name);
+  (heading.closest('h1, h2, h3, h4') || heading).after(host);
 }
 
 // ---------- Thread catch-up (2.48) ----------
@@ -11730,7 +11806,7 @@ function openSettings() {
       ${settingsThemeCss}
     </style>
     <div class="back"><div class="panel">
-      <div class="head"><b>Settings</b><span>Version 2.68</span></div>
+      <div class="head"><b>Settings</b><span>Version 2.69</span></div>
       <div class="sfind"><input type="text" id="sfind" placeholder="Search settings" autocomplete="off" enterkeyhint="search"><div id="sfindNote" class="note"></div></div>
       <details open><summary>Words</summary>
         <label>Word filter (one per line: word = new word)</label>
@@ -11770,6 +11846,7 @@ function openSettings() {
         <label class="check"><input type="checkbox" id="mentions"> Mentions: look for posts quoting or naming me (forum search every 30 min)</label>
         <label class="check"><input type="checkbox" id="goalMarkers"> Goal markers between posts in Celtic match threads (kick-off, goals, red cards, half and full time)</label>
         <label class="check"><input type="checkbox" id="quoteBit"> Select words in a post to quote just them in Fast Reply</label>
+        <label class="check"><input type="checkbox" id="playerThreads"> Player threads: his picture and this season's numbers under the title</label>
         <label class="check"><input type="checkbox" id="motm"> Man of the match: pick my three in MOTM threads (and after full time), with this game's vote count</label>
         <label class="check"><input type="checkbox" id="fabScore"> Countdown to Celtic's next game, then the live score, beside the ☰ button</label>
         <label class="check"><input type="checkbox" id="viewer"> Tap a picture in a post to see it full screen (pinch to zoom, swipe for the next)</label>
@@ -11919,7 +11996,7 @@ function openSettings() {
   })();
   const fields = ['swaps', 'highlights', 'board', 'banner', 'bannerShow', 'night', 'nightFrom', 'nightTo', 'koZone', 'dimLevel', 'nightWarmLevel'];
   const ticks = ['noSigs', 'noAvatars', 'tapMedia',
-    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'tvChannel', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
+    'noTapatalk', 'hideMarkRead', 'hideMarkForums', 'hideTopBar', 'oldReactions', 'markMine', 'quoteAlert', 'lastRead', 'collapseLong', 'fixtures', 'crests', 'koHideUk', 'sportPanels', 'goalCeltic', 'goalPicks', 'goalBuzz', 'goalLineups', 'topicScores', 'rangersWatch', 'drafts', 'mentions', 'goalMarkers', 'quoteBit', 'predict', 'motm', 'playerThreads', 'fabScore', 'viewer', 'playerCards', 'swipePages', 'tvChannel', 'livePosts', 'catchUp', 'dimPics', 'bookmarksNew', 'unreadJump', 'ignoreThreads', 'watchThreads', 'ratings', 'replyPreview', 'nightWarm'];
   [['', 'Off'], ...names.filter(n => n !== 'Original').map(n => [n, n])].forEach(([value, words]) => {
     const o = document.createElement('option');
     o.value = value;
@@ -13755,6 +13832,7 @@ replyDrafts();
 setTimeout(replyDrafts, 2500);
 quoteBit();
 motmThread();
+playerThread();
 setTimeout(motmArrive, 1500);
 setTimeout(fabScore, 2000);
 setInterval(fabScore, 30000);

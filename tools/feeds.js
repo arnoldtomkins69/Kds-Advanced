@@ -5,7 +5,7 @@ module.exports = (r, u) => {
   if (u.pathname.startsWith('/posting.php') && u.searchParams.get('mode') === 'smilies' && r.request().resourceType() !== 'document') { r.fulfill({ contentType: 'text/html', body: '<html><body>' + [':thumbsup:',':lol:',':heart:',':cry:',':mad:',':shock:',':lolhuns:',':carrot:'].map((c,i)=>`<img src="./forum_data/forums.er/eref/erefugees/smilies/https://groups.tapatalk-cdn.com/smilies/58782/s${i}.gif" alt="${c}">`).join('') + '</body></html>' }); return true; }
   const run = () => {
     // (2.65) the user's own crests, hosted in this repository's crests/ folder: served from the checkout, so they work before they're on main
-    { const m = u.hostname === 'raw.githubusercontent.com' && u.pathname.match(/\/((?:crests|game-faces|f1-logos)\/[\w-]+\.webp)$/);
+    { const m = u.hostname === 'raw.githubusercontent.com' && u.pathname.match(/\/((?:crests|game-faces|f1-logos|players)\/[\w-]+\.webp)$/);
       if (m) { const f = __dirname + '/../' + m[1]; return fs.existsSync(f) ? r.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' }); } }
     // (2.68) ☰ 🎬 Videos: the GitHub job's videos.json (feeds branch), saved in Kds-Test-Pages/yt/videos.json; thumbnails (i.ytimg.com,
     // blocked here) as grey 16:9 pictures with the video id's first letter
