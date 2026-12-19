@@ -14,7 +14,7 @@ const channels = [
     search: 'A Celtic State of Mind' },
   { key: 'huddle', name: 'The Huddle Breakdown', handles: ['TheHuddleBreakdown', 'huddlebreakdown', 'thehuddlebreakdownpodcast'],
     search: 'The Huddle Breakdown Celtic' },
-  { key: 'ryan118', name: 'Ryan118', handles: ['Ryan118', 'ryan118celtic', 'Ryan118Celtic', 'Ryan_118'], search: 'Ryan118 Celtic' },
+  { key: 'ryan118', name: 'Ryan118', handles: ['Ryan118', 'ryan118celtic', 'Ryan118Celtic'], search: 'Ryan118 Celtic' },
   { key: 'cynic', name: 'The Cynic', handles: ['90minutecynic'], search: '90 minute cynic' }
 ];
 
@@ -45,13 +45,16 @@ async function fromHandle(h) {
 async function fromSearch(words) {
   // sp=EgIQAg%3D%3D: channels only
   const html = await get('https://www.youtube.com/results?sp=EgIQAg%253D%253D&search_query=' + encodeURIComponent(words));
-  const m = html.match(/"channelRenderer":\{"channelId":"(UC[\w-]{22})","title":\{"simpleText":"([^"]*)"/);
-  return m ? { id: m[1], title: m[2], how: 'search "' + words + '"' } : null;
+  const all = [...html.matchAll(/"channelRenderer":\{"channelId":"(UC[\w-]{22})","title":\{"simpleText":"([^"]*)"/g)];
+  console.log('search "' + words + '":', all.slice(0, 5).map(m => m[2] + ' ' + m[1]).join(' | ') || 'nothing');
+  return all.length ? { id: all[0][1], title: all[0][2], how: 'search "' + words + '"' } : null;
 }
 
+const sig = c => [...c.handles, c.search || ''].join('|');
 async function findChannel(c, kept) {
   if (c.id) return { id: c.id, title: c.name, how: 'listed' };
-  if (kept && kept.id) return { id: kept.id, title: kept.title, how: kept.how };
+  // the id found last time, unless the handles / search listed here have changed since
+  if (kept && kept.id && kept.sig === sig(c)) return { id: kept.id, title: kept.title, how: kept.how };
   for (const h of c.handles) {
     try { const f = await fromHandle(h); if (f) return f; } catch (e) { console.log(c.key, '@' + h, String(e.message || e)); }
   }
@@ -84,7 +87,7 @@ async function feed(id) {
   const out = { at: Date.now(), channels: [], videos: [] };
   for (const c of channels) {
     const kept = prevCh[c.key];
-    const ch = { key: c.key, name: c.name, id: null, title: '', how: '', url: '', ok: false, at: kept ? kept.at || 0 : 0 };
+    const ch = { key: c.key, name: c.name, sig: sig(c), id: null, title: '', how: '', url: '', ok: false, at: kept ? kept.at || 0 : 0 };
     const found = await findChannel(c, kept);
     let vids = (prev.videos || []).filter(v => v.ch === c.key);
     if (found) {
