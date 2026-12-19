@@ -290,7 +290,9 @@ Current version: 2.77. I use Violentmonkey on an Android phone, sometimes with t
   + channel · ago · views + NEW / SHORT, tap -> YouTube in a new tab; "Updated 25m ago", "Open the channel ›". sessionStorage kdsVideos
   10 min, localStorage kdsVideoSeen (newest seen), kdsVideoMeta every 30 min for "🎬 Videos (n)". Spoiler mode: scores masked
   (spoilWatch), thumbnails of highlight / score / goal / result titles blurred. GitHub turns schedules off after 60 days without a
-  commit in the repo. Saved reply Kds-Test-Pages yt/videos.json (feeds.js serves it; i.ytimg.com as grey letter pictures).
+  commit in the repo. YouTube's 503 / 429 / 5xx asked again after 5, 15 and 30s; if no channel comes through
+  nothing is published (the last good list stays) and the run only fails (GitHub's email) once that list is over a day old (19 Dec 2026:
+  one run failed on 503s for every feed). Saved reply Kds-Test-Pages yt/videos.json (feeds.js serves it; i.ytimg.com as grey letter pictures).
 - Player threads (2.69, playerThread / playerSlug / playerPic / celticSeason, setting playerThreads): Celtic forum (crumb forum 5)
   threads whose title before "||" / ":" / ";" is a squad player's full name (playerSlug: accents, ø æ ß ł, hyphens, case ignored;
   "Yang Hyun Jun", "Oliver Sorensen"), not match / pre-match / MOTM threads, get kds-pthread under the title: picture, name,
