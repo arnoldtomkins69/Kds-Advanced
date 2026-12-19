@@ -7866,10 +7866,10 @@ async function playerThread() {
   const title = heading.getAttribute('data-kds-title') || heading.textContent;
   if (motmTitle.test(title) || matchTitle.test(asMatch(title)) || /pre-?match/i.test(title)) return;
   const head = playerSlug(title.split(/\|\||[:;]/)[0]);
-  if (!head || head.split('-').length < 2) return;
+  if (!head) return;
   const { res, lists } = await celticSeason();
   const all = lists.flatMap(t => t.players || []);
-  const me = all.find(p => playerSlug(p.name) === head) || all.find(p => head.startsWith(playerSlug(p.name) + '-'));
+  const me = all.find(p => playerSlug(p.name) === head) || all.find(p => playerSlug(p.name).includes('-') && head.startsWith(playerSlug(p.name) + '-'));
   if (!me || document.querySelector('kds-pthread')) return;
   const mine = all.filter(p => String(p.id) === String(me.id));
   const tot = {};
